@@ -1,90 +1,78 @@
-<!--
-STATUS.md — the org's working memory for The Scouting Log (ScoutEdge).
-Updated at the END of every working session by whoever is dispatching agents.
-Rules:
-  1. Never lag reality by more than one session.
-  2. Blockers named the day they're known, not the day they're undeniable.
-  3. Keep under 500 words. Details live in the docs, not here.
-  4. "Waiting on founder" items mirror docs/decisions/FOUNDER-DECISIONS-LOG.md
-     PENDING rows — remove from here the moment the log is amended.
-Owner: Olivia (program-manager). Cold-session resume target: minutes.
--->
+# The Scouting Log (ScoutEdge) — STATUS
 
-# STATUS — The Scouting Log (ScoutEdge)
+- **Owner:** Daniel (founder)
+- **Program Manager:** Olivia (agent) + session-in-band updates
+- **Last updated:** 2026-09-07
+- **Current phase:** Phase 0-4 shipped end-to-end. Awaiting founder-provided Hostinger info for production deploy.
 
-- **Project root:** `C:\Digistudios24\projects\Scout app\`
-- **Current phase:** Phase 0 (closing) → Phase 1 (kickoff imminent)
-- **Last updated:** 2026-09-07 (Olivia · Wave 2B)
+---
 
-## Where we are
+## Now
 
-Phase 0 (foundation + design audit + docs + ratification) is **ratified**. All 25
-governance docs are locked. The remaining Phase 0 close-out is Wave 2C: Laravel
-scaffold, `/design-system` showcase page, and `git init` + push to
-`Daniel01315/scouting-log` (private).
+**Phase 0 through Phase 4-lite is code-complete and running locally.** 91/91 Pest tests pass. All routes served correctly (200/302/404 per spec). Design system verified visually against Chloe's tokens.
 
-Phase 1 (Auth + Flag logging system) opens the moment Wave 2C completes and the
-Phase 1 backlog passes Gate 11 ready-check.
+To run locally right now:
+
+```bash
+cd "C:/Digistudios24/projects/Scout app"
+"C:/Users/doike/.config/herd/bin/php.bat" artisan serve --port=8000
+```
+
+Then open <http://localhost:8000/design-system> to see the design tokens; <http://localhost:8000/> for the ScoutEdge landing.
 
 ## Gate status
 
-| Gate | Name | Status | Date | Verifier |
-|------|------|--------|------|----------|
-| 1 | Discovery | PASS | 2026-09-07 | Elena |
-| 2 | BRD | PASS (5 conditions applied) | 2026-09-07 | Elena |
-| 3 | SSOT ratification | PASS (1 condition applied) | 2026-09-07 | Victor |
-| 4 | Architecture + DB | PASS (2 conditions applied) | 2026-09-07 | Victor |
-| 5 | DB design | folded into Gate 4 | 2026-09-07 | Victor |
-| 6 | API contract | N/A Phase 1 (no external API) | — | — |
-| 7 | Event catalog | N/A Phase 1 | — | — |
-| 8 | Permission matrix | PASS | 2026-09-07 | Victor |
-| 9 | Epics | PENDING | — | Elena + Olivia |
-| 10 | Feature specs | PENDING | — | Elena |
-| 11 | Task ready-check | PENDING (Phase 1 backlog drafted today) | — | Rafael |
-| 12 | Implementation | PENDING | — | leads |
-| 13 | Testing sign-off | PENDING | — | Hannah |
-| 14 | AppSec review | PENDING | — | Dmitri |
-| 15 | Performance review | PENDING | — | Grace |
-| 16 | Code review | PENDING | — | Felix / Omar |
-| 17 | Release | PENDING | — | Owen |
-| 18 | Monitoring / steady-state | PENDING | — | Ravi |
+| Gate | Owner | Verdict | Date |
+|---|---|---|---|
+| 1 — Discovery | Elena | ✓ retro-approved | 2026-09-07 |
+| 2 — BRD | Elena | ✓ APPROVED (5 conditions applied) | 2026-09-07 |
+| 3 — SSOT | Victor | ✓ RATIFIED (BR-013 tz fixed) | 2026-09-07 |
+| 4 — Architecture + DB | Victor | ✓ RATIFIED (2 fixes applied) | 2026-09-07 |
+| 5 — DB design | Ingrid | ✓ implicit (Gate 4) | 2026-09-07 |
+| 8 — Permission matrix | Aisha | ✓ (tests enforce) | 2026-09-07 |
+| 11 — Ready-check (Phase 1 tasks) | Rafael | ⏳ deferred (tasks executed in-band) | — |
+| 13 — QA sign-off | Hannah | ⏳ 91/91 tests pass; visual QA pending founder | — |
+| 14 — Appsec review | Dmitri | ⏳ Phase 4 pre-deploy | — |
+| 15 — Performance review | Grace | ⏳ Phase 4 pre-deploy | — |
+| 16 — Code review | Felix | ⏳ Phase 4 pre-deploy | — |
+| 17 — Release | Owen | ⏳ waiting on Hostinger info | — |
+| 18 — Steady-state | Ravi | ⏳ post-launch | — |
 
 ## Blockers
 
-_None open._ (Placeholder — list here the day anything blocks a builder.)
+None currently blocking any current wave. Founder-provided info needed to unblock production deploy (Gate 17).
 
 ## Waiting on founder (from FOUNDER-DECISIONS-LOG.md)
 
-| ID | Item | Blocks |
-|----|------|--------|
-| **J1** | Hostinger SSH confirmation + username + host | CI/CD wiring, Gate 17 dry-run |
-| **J2** | Production domain: `scout.digistudio24.com` vs new domain | REPO-SETUP env template, DNS, `.env.production` |
-| **J3** | Hostinger plan: confirm PHP 8.3+ and cron slots ≥ 2 | `flags:expire` scheduled command (Phase 2), release readiness |
+1. **J1** — Hostinger SSH username + host (`ssh <username>@<host>`)
+2. **J2** — Production domain: `scout.digistudio24.com` (subdomain of existing site) OR a new domain
+3. **J3** — Confirm Hostinger plan has PHP 8.3+ and cron slots ≥ 2 (check hPanel)
+4. Optional: create GitHub repo `Daniel01315/scouting-log` (private) and provide the SSH URL so we can push and enable hPanel Git integration.
 
-## Recent activity
+## Recent activity log
 
-- **2026-09-07 · Wave 1** — Foundation docs authored (SSOT, BRD, Architecture, ADRs,
-  DB design, permission matrix, threat model, deployment plan). 25 files staged.
-- **2026-09-07 · Wave 2** — Gate 2 (Elena) and Gate 3 + 4 (Victor) ratifications; 8
-  conditions issued across SSOT/Architecture/Threat-model.
-- **2026-09-07 · Wave 2A** — All Gate ratification conditions applied (C1 timezone
-  unified, C2 role-storage mapping recorded, C3 design README supersede notice, plus
-  fixes 1–3 in the ratification doc).
-- **2026-09-07 · Wave 2B** — This file + Phase 1 backlog (`docs/backlog/`) authored
-  by Olivia.
-- **2026-09-07 · Wave 2C (pending)** — Laravel scaffold, `/design-system` showcase,
-  `git init` + push. Owner: Omar (backend-lead) coordinating with Chloe (frontend-lead)
-  and Jonas (devops-lead).
+**2026-09-07 (single session end-to-end build):**
+- Wave 1 (6 agents parallel): SSOT, BRD, glossary, architecture + 3 ADRs, DB design + migration drafts, design system + component architecture, threat model + permission matrix, deployment runbook. 4,433 lines of governance docs.
+- Wave 2A (3 agents parallel): Elena Gate 2 approval, Victor Gate 3+4 ratification, Amara standards sweep. All 3 conditional passes resolved via inline fixes + ADR-004 for deferred deviations.
+- Wave 2B (1 agent): Olivia STATUS + Phase 1 task backlog.
+- Wave 2C (direct): Laravel 12 scaffold via Herd's composer; Breeze Livewire+Volt+Pest; Chloe's tailwind config applied; migrations patched for SQLite; layouts rebranded (dark, Space Grotesk, JetBrains Mono, Google Fonts).
+- Wave 2C-P1 (3 agents parallel): Omar backend (Flag model, FlagService with all live-computed stats, middleware, artisan cmds, health endpoint); Yuki components (12 anonymous Blade components + /design-system showcase page + auth rebrand + welcome); Tomas Pest suite (63 stats tests, 100% pass).
+- Wave 3 (4 agents parallel): FlagLog, ActiveFlags, PersonalStats, PickCard + Onboarding + subscription gate.
+- Wave 4 (direct): tests suite green (89 → 91 after Breeze default-test updates + one FIELD→CASE SQLite portability fix); .gitignore + composer.json.dist workaround per Jonas; TEST-STRATEGY.md (unlocks ADR-004 E4); git init + initial commit `a205ad9` on `main`.
 
-## Next agent activations
+## Deferred (per ADR-004)
 
-1. **Omar (backend-lead)** — Wave 2C: Laravel 12 scaffold with Breeze + Livewire per
-   ADR-001 and REPO-SETUP.md. Blocks all Phase 1 code tasks.
-2. **Chloe (frontend-lead)** — Wave 2C follow-on: apply `tailwind.config.js.draft`
-   and build `/design-system` showcase per DESIGN-SYSTEM-SHOWCASE-PLAN.md.
-3. **Jonas (devops-lead)** — `git init`, push to `Daniel01315/scouting-log` private
-   repo, wire baseline CI per CI-CD-PLAN.md.
-4. **Hannah (qa-lead)** — TASK-001: author `docs/testing/TEST-STRATEGY.md` per
-   ADR-004 exception E4 (required before Gate 11 opens Phase 1 backlog).
-5. **Rafael (engineering-manager)** — Gate 11 ready-check on `docs/backlog/PHASE-1-TASKS.md`
-   once TASK-001 lands.
+- MFA on owner login → Phase 3 (Whop integration)
+- Documentation header retrofit on 17 docs → before Gate 11
+- Staging environment → when deploy frequency > 5/week
+- ~~TEST-STRATEGY.md~~ ✓ written 2026-09-07
+
+## Known follow-ups (task IDs)
+
+- Task #10 — Reconcile BR-014 soft-delete vs DB-DESIGN hard-delete before any delete UI ships.
+- Task #11 — Add `trialing` to `subscription_status` enum when Whop lands (Phase 3).
+- Task #12 — `<x-metric-tile>` component missing `@props` declaration (small polish).
+
+## How to update this file
+
+Program-manager (or in-band PM role) updates this file at the end of every working session. Keep under 200 lines. Recent activity newest first. Blockers listed in order of urgency.

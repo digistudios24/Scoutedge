@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="design_doc_mode" content="canvas">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #05070E; font-family: 'Space Grotesk', sans-serif; color: #F0F4FF; -webkit-font-smoothing: antialiased; }
+  a, a:visited { color: #00FF87; }
+  a:hover { color: #7CFFC0; }
+  @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(255,181,71,0.35); } 100% { box-shadow: 0 0 0 8px rgba(255,181,71,0); } }
+  .phone-scroll::-webkit-scrollbar { width: 0; }
+</style>
+</helmet>
+
+<div style="min-height: 100vh; padding: 56px 40px 80px; background: radial-gradient(ellipse at top, #0A0E1A 0%, #05070E 60%);">
+
+  <div style="max-width: 1400px; margin: 0 auto 48px;">
+    <div style="display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px;">
+      <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: #00FF87; text-transform: uppercase;">ScoutEdge · v0.1</div>
+      <div style="height: 1px; flex: 1; background: rgba(255,255,255,0.06);"></div>
+      <div style="font-size: 11px; color: #4D5568; letter-spacing: 0.08em;">MOBILE · 390 × 844 · DARK</div>
+    </div>
+    <h1 style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 6px; color: #F0F4FF;">Three core screens</h1>
+    <p style="font-size: 14px; color: #8892A4; margin: 0; max-width: 640px;">Log a flag in under 30 seconds. Watch the window close. Prove the edge over time.</p>
+  </div>
+
+  <div style="display: flex; gap: 48px; justify-content: center; flex-wrap: wrap; align-items: flex-start;">
+
+    <!-- ═══════════════════════ SCREEN 1: DAILY FLAG LOG ═══════════════════════ -->
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 20px;">
+      <div style="position: relative; width: 390px; height: 844px; background: #0A0E1A; border-radius: 48px; padding: 12px; box-shadow: 0 0 0 2px #1E2538, 0 40px 80px -20px rgba(0,0,0,0.6), 0 0 0 12px #05070E;">
+        <div style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 120px; height: 32px; background: #05070E; border-radius: 0 0 20px 20px; z-index: 20;"></div>
+        <div class="phone-scroll" style="width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: #0A0E1A; position: relative;">
+
+          <!-- Status bar -->
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 32px 8px; font-size: 14px; font-weight: 600; color: #F0F4FF;">
+            <span>9:41</span>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x="0" y="2" width="3" height="6" rx="0.5" fill="#F0F4FF"/><rect x="5" y="0" width="3" height="8" rx="0.5" fill="#F0F4FF"/><rect x="10" y="4" width="3" height="4" rx="0.5" fill="#F0F4FF" opacity="0.4"/><rect x="15" y="6" width="3" height="2" rx="0.5" fill="#F0F4FF" opacity="0.4"/></svg>
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.5" stroke="#F0F4FF" stroke-opacity="0.6" fill="none"/><rect x="3" y="3" width="14" height="6" rx="1" fill="#00FF87"/><rect x="21" y="4" width="1.5" height="4" rx="0.5" fill="#F0F4FF" opacity="0.6"/></svg>
+            </div>
+          </div>
+
+          <!-- Header -->
+          <div style="padding: 24px 24px 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+              <div>
+                <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #00FF87; text-transform: uppercase; margin-bottom: 4px;">New Flag</div>
+                <h2 style="font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line-height: 1.1;">File a read.</h2>
+              </div>
+              <button style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); background: transparent; color: #8892A4; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;">✕</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 11px; color: #4D5568; letter-spacing: 0.06em;">
+              <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #00FF87;"></span>
+              <span style="text-transform: uppercase; font-weight: 500;">MON · SEP 6 · 9:41 PM</span>
+              <span style="color: #252D42;">·</span>
+              <span style="font-family: 'JetBrains Mono', monospace; color: #8892A4;">auto</span>
+            </div>
+          </div>
+
+          <!-- Form -->
+          <div style="padding: 0 24px; display: flex; flex-direction: column; gap: 22px;">
+
+            <!-- Sport toggle -->
+            <div>
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 10px;">Sport</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 4px; background: #141928; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+                <button style="padding: 10px; background: #00FF87; color: #05070E; border: none; border-radius: 7px; font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; cursor: pointer;">MLB</button>
+                <button style="padding: 10px; background: transparent; color: #8892A4; border: none; border-radius: 7px; font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0.02em; cursor: pointer;">NBA</button>
+                <button style="padding: 10px; background: transparent; color: #4D5568; border: none; border-radius: 7px; font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0.02em; cursor: pointer;">NFL</button>
+              </div>
+            </div>
+
+            <!-- Player name -->
+            <div>
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 10px;">Player</div>
+              <div style="position: relative;">
+                <input type="text" value="Yordan Alvarez" style="width: 100%; padding: 16px 18px 16px 44px; background: #141928; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; font-family: inherit; font-size: 17px; font-weight: 500; color: #F0F4FF; outline: none;">
+                <svg style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%);" width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="#4D5568" stroke-width="1.5"/><path d="M11 11l3 3" stroke="#4D5568" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <div style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #4D5568; letter-spacing: 0.06em;">HOU · DH</div>
+              </div>
+            </div>
+
+            <!-- Observation -->
+            <div>
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 10px; display: flex; justify-content: space-between;">
+                <span>What you saw</span>
+                <span style="color: #252D42; font-family: 'JetBrains Mono', monospace; letter-spacing: 0;">62 / 200</span>
+              </div>
+              <textarea style="width: 100%; padding: 16px 18px; background: #141928; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; font-family: inherit; font-size: 15px; font-weight: 400; color: #F0F4FF; outline: none; resize: none; height: 90px; line-height: 1.5;">Squaring up differently — 3 of last 5 ABs. Deep fly-out to CF, launch angle looks corrected.</textarea>
+            </div>
+
+            <!-- Confidence -->
+            <div>
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 10px;">Confidence</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+                <button style="padding: 14px 8px; background: rgba(0,255,135,0.1); border: 1px solid #00FF87; border-radius: 12px; text-align: left; cursor: pointer; position: relative;">
+                  <div style="width: 6px; height: 6px; border-radius: 50%; background: #00FF87; margin-bottom: 8px; box-shadow: 0 0 8px #00FF87;"></div>
+                  <div style="font-family: inherit; font-size: 13px; font-weight: 600; color: #F0F4FF; letter-spacing: 0.02em;">High</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #00FF87; letter-spacing: 0.06em; margin-top: 2px;">TIER 1</div>
+                </button>
+                <button style="padding: 14px 8px; background: #141928; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; text-align: left; cursor: pointer;">
+                  <div style="width: 6px; height: 6px; border-radius: 50%; background: #FFB547; margin-bottom: 8px;"></div>
+                  <div style="font-family: inherit; font-size: 13px; font-weight: 600; color: #8892A4; letter-spacing: 0.02em;">Medium</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #4D5568; letter-spacing: 0.06em; margin-top: 2px;">TIER 2</div>
+                </button>
+                <button style="padding: 14px 8px; background: #141928; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; text-align: left; cursor: pointer;">
+                  <div style="width: 6px; height: 6px; border-radius: 50%; background: #6B7A99;margin-bottom: 8px;"></div>
+                  <div style="font-family: inherit; font-size: 13px; font-weight: 600; color: #8892A4; letter-spacing: 0.02em;">Watch</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #4D5568; letter-spacing: 0.06em; margin-top: 2px;">TIER 3</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Window -->
+            <div>
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 10px;">Conversion window</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+                <button style="padding: 14px; background: #141928; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; text-align: center; cursor: pointer;">
+                  <div style="font-size: 22px; font-weight: 600; color: #8892A4; line-height: 1;">1</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #4D5568; letter-spacing: 0.08em; margin-top: 4px;">DAY</div>
+                </button>
+                <button style="padding: 14px; background: rgba(0,255,135,0.08); border: 1px solid #00FF87; border-radius: 12px; text-align: center; cursor: pointer;">
+                  <div style="font-size: 22px; font-weight: 600; color: #00FF87; line-height: 1;">2</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #00FF87; letter-spacing: 0.08em; margin-top: 4px;">DAYS</div>
+                </button>
+                <button style="padding: 14px; background: #141928; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; text-align: center; cursor: pointer;">
+                  <div style="font-size: 22px; font-weight: 600; color: #8892A4; line-height: 1;">3</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #4D5568; letter-spacing: 0.08em; margin-top: 4px;">DAYS</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sticky file button -->
+          <div style="position: absolute; bottom: 0; left: 0; right: 0; padding: 20px 24px 32px; background: linear-gradient(to top, #0A0E1A 60%, rgba(10,14,26,0));">
+            <button style="width: 100%; padding: 18px; background: #00FF87; color: #05070E; border: none; border-radius: 14px; font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 8px 24px rgba(0,255,135,0.2);">
+              <span>File Flag</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; opacity: 0.6; letter-spacing: 0.1em;">↵</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div style="text-align: center;">
+        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase;">01 · Daily Flag Log</div>
+        <div style="font-size: 12px; color: #6B7A99; margin-top: 4px;">Under 30 seconds, one thumb.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════ SCREEN 2: ACTIVE FLAGS ═══════════════════════ -->
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 20px;">
+      <div style="position: relative; width: 390px; height: 844px; background: #0A0E1A; border-radius: 48px; padding: 12px; box-shadow: 0 0 0 2px #1E2538, 0 40px 80px -20px rgba(0,0,0,0.6), 0 0 0 12px #05070E;">
+        <div style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 120px; height: 32px; background: #05070E; border-radius: 0 0 20px 20px; z-index: 20;"></div>
+        <div class="phone-scroll" style="width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: #0A0E1A; position: relative;">
+
+          <!-- Status bar -->
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 32px 8px; font-size: 14px; font-weight: 600; color: #F0F4FF;">
+            <span>9:41</span>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x="0" y="2" width="3" height="6" rx="0.5" fill="#F0F4FF"/><rect x="5" y="0" width="3" height="8" rx="0.5" fill="#F0F4FF"/><rect x="10" y="4" width="3" height="4" rx="0.5" fill="#F0F4FF" opacity="0.4"/><rect x="15" y="6" width="3" height="2" rx="0.5" fill="#F0F4FF" opacity="0.4"/></svg>
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.5" stroke="#F0F4FF" stroke-opacity="0.6" fill="none"/><rect x="3" y="3" width="14" height="6" rx="1" fill="#00FF87"/><rect x="21" y="4" width="1.5" height="4" rx="0.5" fill="#F0F4FF" opacity="0.6"/></svg>
+            </div>
+          </div>
+
+          <!-- Header -->
+          <div style="padding: 20px 24px 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #00FF87; text-transform: uppercase; margin-bottom: 4px;">Active Board</div>
+                <h2 style="font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line-height: 1.1;">12 flags open.</h2>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 600; color: #FFB547; letter-spacing: -0.02em;">03</div>
+                <div style="font-size: 9px; color: #FFB547; letter-spacing: 0.14em; text-transform: uppercase; margin-top: 2px;">Verdict due</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filter chips -->
+          <div style="display: flex; gap: 6px; padding: 0 24px 20px; overflow-x: auto;">
+            <button style="padding: 6px 12px; background: #F0F4FF; color: #05070E; border: none; border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;">All · 12</button>
+            <button style="padding: 6px 12px; background: transparent; color: #8892A4; border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;">MLB · 8</button>
+            <button style="padding: 6px 12px; background: transparent; color: #8892A4; border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;">NBA · 4</button>
+            <button style="padding: 6px 12px; background: transparent; color: #8892A4; border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;">High · 5</button>
+          </div>
+
+          <!-- TODAY'S ATTENTION -->
+          <div style="padding: 0 24px 12px;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+              <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #FFB547; animation: pulse-dot 1.6s ease-in-out infinite;"></span>
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #FFB547; text-transform: uppercase;">Today's Attention</div>
+              <div style="flex: 1; height: 1px; background: rgba(255,181,71,0.15);"></div>
+            </div>
+          </div>
+
+          <!-- Urgent flag card -->
+          <div style="margin: 0 24px 10px; background: linear-gradient(180deg, #1E1810 0%, #141928 100%); border: 1px solid rgba(255,181,71,0.25); border-radius: 14px; padding: 16px; position: relative; overflow: hidden;">
+            <div style="position: absolute; top: 0; left: 0; width: 3px; height: 100%; background: #FFB547;"></div>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+              <div>
+                <div style="display: flex; align-items: baseline; gap: 8px;">
+                  <div style="font-size: 17px; font-weight: 600; color: #F0F4FF; letter-spacing: -0.01em;">Aaron Judge</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B7A99; letter-spacing: 0.06em;">NYY · RF</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+                  <span style="width: 5px; height: 5px; border-radius: 50%; background: #00FF87;"></span>
+                  <span style="font-size: 11px; color: #8892A4; font-weight: 500;">MLB · HR prop</span>
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 600; color: #FFB547; line-height: 1; letter-spacing: -0.02em;">0d</div>
+                <div style="font-size: 9px; color: #FFB547; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 3px;">Closes tonight</div>
+              </div>
+            </div>
+            <div style="font-size: 13px; color: #B8C0D0; line-height: 1.5; margin-bottom: 14px;">Barrel% up sharply last 3 games. Yankee Stadium wind out to RF 8mph...</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <button style="padding: 11px; background: rgba(0,255,135,0.1); color: #00FF87; border: 1px solid rgba(0,255,135,0.3); border-radius: 10px; font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;">✓ Hit</button>
+              <button style="padding: 11px; background: rgba(255,92,92,0.05); color: #FF5C5C; border: 1px solid rgba(255,92,92,0.25); border-radius: 10px; font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;">✕ Miss</button>
+            </div>
+          </div>
+
+          <!-- Second urgent -->
+          <div style="margin: 0 24px 20px; background: #141928; border: 1px solid rgba(255,181,71,0.15); border-radius: 14px; padding: 14px 16px; position: relative;">
+            <div style="position: absolute; top: 0; left: 0; width: 3px; height: 100%; background: rgba(255,181,71,0.6); border-radius: 14px 0 0 14px;"></div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px;">
+                  <div style="font-size: 15px; font-weight: 600; color: #F0F4FF;">Kyle Tucker</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B7A99;">HOU · RF</div>
+                </div>
+                <div style="font-size: 12px; color: #8892A4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;">Timing back on breaking balls, launch angle...</div>
+              </div>
+              <div style="text-align: right; margin-left: 12px;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 600; color: #FFB547; line-height: 1;">0d</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- REST OF BOARD -->
+          <div style="padding: 0 24px 12px;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase;">In Window</div>
+              <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.05);"></div>
+            </div>
+          </div>
+
+          <div style="margin: 0 24px 8px; background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 14px 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px;">
+                  <span style="width: 5px; height: 5px; border-radius: 50%; background: #00FF87;"></span>
+                  <div style="font-size: 15px; font-weight: 600; color: #F0F4FF;">Yordan Alvarez</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B7A99;">HOU</div>
+                </div>
+                <div style="font-size: 12px; color: #8892A4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;">Squaring up differently — 3 of last 5 ABs...</div>
+              </div>
+              <div style="text-align: right; margin-left: 12px;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 600; color: #F0F4FF; line-height: 1;">2d</div>
+                <div style="font-size: 9px; color: #4D5568; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px;">left</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin: 0 24px 8px; background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 14px 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px;">
+                  <span style="width: 5px; height: 5px; border-radius: 50%; background: #FFB547;"></span>
+                  <div style="font-size: 15px; font-weight: 600; color: #F0F4FF;">Corbin Carroll</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B7A99;">ARI</div>
+                </div>
+                <div style="font-size: 12px; color: #8892A4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;">Contact quality trending up vs LHP...</div>
+              </div>
+              <div style="text-align: right; margin-left: 12px;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 600; color: #F0F4FF; line-height: 1;">1d</div>
+                <div style="font-size: 9px; color: #4D5568; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px;">left</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin: 0 24px 8px; background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 14px 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="flex: 1;">
+                <div style="display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px;">
+                  <span style="width: 5px; height: 5px; border-radius: 50%; background: #6B7A99;"></span>
+                  <div style="font-size: 15px; font-weight: 600; color: #F0F4FF;">Riley Greene</div>
+                  <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B7A99;">DET</div>
+                </div>
+                <div style="font-size: 12px; color: #8892A4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px;">Watching — bat speed subtle uptick...</div>
+              </div>
+              <div style="text-align: right; margin-left: 12px;">
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 600; color: #F0F4FF; line-height: 1;">3d</div>
+                <div style="font-size: 9px; color: #4D5568; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px;">left</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom nav -->
+          <div style="position: absolute; bottom: 0; left: 0; right: 0; padding: 12px 32px 28px; background: rgba(10,14,26,0.85); backdrop-filter: blur(20px); border-top: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-around; align-items: center;">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #F0F4FF;">
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.5" fill="#F0F4FF"/><rect x="12" y="3" width="7" height="7" rx="1.5" stroke="#F0F4FF" stroke-width="1.5"/><rect x="3" y="12" width="7" height="7" rx="1.5" stroke="#F0F4FF" stroke-width="1.5"/><rect x="12" y="12" width="7" height="7" rx="1.5" stroke="#F0F4FF" stroke-width="1.5"/></svg>
+              <span style="font-size: 9px; font-weight: 600; letter-spacing: 0.06em;">BOARD</span>
+            </div>
+            <button style="width: 48px; height: 48px; border-radius: 14px; background: #00FF87; border: none; color: #05070E; font-size: 24px; font-weight: 400; cursor: pointer; box-shadow: 0 8px 20px rgba(0,255,135,0.3); display: flex; align-items: center; justify-content: center;">+</button>
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; color: #4D5568;">
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 18V10M9 18V4M15 18V13M21 18H1" stroke="#4D5568" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <span style="font-size: 9px; font-weight: 600; letter-spacing: 0.06em; color: #4D5568;">STATS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="text-align: center;">
+        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase;">02 · Active Flags</div>
+        <div style="font-size: 12px; color: #6B7A99; margin-top: 4px;">Command center. Urgent at the top.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════ SCREEN 3: PERSONAL STATS ═══════════════════════ -->
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 20px;">
+      <div style="position: relative; width: 390px; height: 844px; background: #0A0E1A; border-radius: 48px; padding: 12px; box-shadow: 0 0 0 2px #1E2538, 0 40px 80px -20px rgba(0,0,0,0.6), 0 0 0 12px #05070E;">
+        <div style="position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: 120px; height: 32px; background: #05070E; border-radius: 0 0 20px 20px; z-index: 20;"></div>
+        <div class="phone-scroll" style="width: 100%; height: 100%; border-radius: 38px; overflow-y: auto; background: #0A0E1A; position: relative;">
+
+          <!-- Status bar -->
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 32px 8px; font-size: 14px; font-weight: 600; color: #F0F4FF;">
+            <span>9:41</span>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x="0" y="2" width="3" height="6" rx="0.5" fill="#F0F4FF"/><rect x="5" y="0" width="3" height="8" rx="0.5" fill="#F0F4FF"/><rect x="10" y="4" width="3" height="4" rx="0.5" fill="#F0F4FF" opacity="0.4"/><rect x="15" y="6" width="3" height="2" rx="0.5" fill="#F0F4FF" opacity="0.4"/></svg>
+              <svg width="24" height="12" viewBox="0 0 24 12" fill="none"><rect x="1" y="1" width="19" height="10" rx="2.5" stroke="#F0F4FF" stroke-opacity="0.6" fill="none"/><rect x="3" y="3" width="14" height="6" rx="1" fill="#00FF87"/><rect x="21" y="4" width="1.5" height="4" rx="0.5" fill="#F0F4FF" opacity="0.6"/></svg>
+            </div>
+          </div>
+
+          <!-- Header -->
+          <div style="padding: 20px 24px 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #00FF87; text-transform: uppercase; margin-bottom: 4px;">Performance</div>
+                <h2 style="font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; line-height: 1.1;">The record.</h2>
+              </div>
+              <div style="display: flex; gap: 2px; padding: 3px; background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 8px;">
+                <button style="padding: 6px 10px; background: transparent; color: #4D5568; border: none; border-radius: 5px; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer;">30d</button>
+                <button style="padding: 6px 10px; background: #1E2538; color: #F0F4FF; border: none; border-radius: 5px; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer;">60d</button>
+                <button style="padding: 6px 10px; background: transparent; color: #4D5568; border: none; border-radius: 5px; font-family: inherit; font-size: 11px; font-weight: 600; cursor: pointer;">90d</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Headline number -->
+          <div style="margin: 0 24px 20px; padding: 24px; background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 16px; position: relative; overflow: hidden;">
+            <div style="position: absolute; top: 0; right: 0; width: 120px; height: 120px; background: radial-gradient(circle, rgba(0,255,135,0.08) 0%, transparent 70%); pointer-events: none;"></div>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase;">Hit Rate · 60d</div>
+              <div style="display: flex; align-items: center; gap: 4px; padding: 3px 7px; background: rgba(0,255,135,0.1); border-radius: 4px;">
+                <svg width="8" height="8" viewBox="0 0 8 8" fill="none"><path d="M4 1L7 5H1L4 1Z" fill="#00FF87"/></svg>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; color: #00FF87; letter-spacing: 0.02em;">+3.2</span>
+              </div>
+            </div>
+            <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 8px;">
+              <div style="font-family: 'JetBrains Mono', monospace; font-size: 64px; font-weight: 600; color: #00FF87; letter-spacing: -0.04em; line-height: 1;">27.4</div>
+              <div style="font-size: 22px; font-weight: 500; color: #00FF87; opacity: 0.5;">%</div>
+            </div>
+            <div style="display: flex; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.05);">
+              <div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: #F0F4FF; line-height: 1;">73</div>
+                <div style="font-size: 10px; color: #4D5568; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 3px;">Logged</div>
+              </div>
+              <div style="width: 1px; background: rgba(255,255,255,0.05);"></div>
+              <div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: #F0F4FF; line-height: 1;">58</div>
+                <div style="font-size: 10px; color: #4D5568; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 3px;">Decided</div>
+              </div>
+              <div style="width: 1px; background: rgba(255,255,255,0.05);"></div>
+              <div>
+                <div style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: #FFB547; line-height: 1;">15</div>
+                <div style="font-size: 10px; color: #4D5568; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 3px;">Pending</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trend sparkline -->
+          <div style="margin: 0 24px 20px; padding: 18px 20px; background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase;">Trend</div>
+              <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B7A99;">7-day rolling</div>
+            </div>
+            <svg viewBox="0 0 320 70" style="width: 100%; height: 70px;">
+              <defs>
+                <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#00FF87" stop-opacity="0.3"/>
+                  <stop offset="100%" stop-color="#00FF87" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="35" x2="320" y2="35" stroke="#252D42" stroke-width="1" stroke-dasharray="2,3"/>
+              <path d="M0,45 L23,42 L46,48 L69,40 L92,35 L115,38 L138,30 L161,32 L184,25 L207,28 L230,20 L253,22 L276,18 L299,15 L320,12" stroke="#00FF87" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M0,45 L23,42 L46,48 L69,40 L92,35 L115,38 L138,30 L161,32 L184,25 L207,28 L230,20 L253,22 L276,18 L299,15 L320,12 L320,70 L0,70 Z" fill="url(#sparkGrad)"/>
+              <circle cx="320" cy="12" r="3" fill="#00FF87"/>
+              <circle cx="320" cy="12" r="6" fill="none" stroke="#00FF87" stroke-opacity="0.3" stroke-width="1"/>
+            </svg>
+            <div style="display: flex; justify-content: space-between; margin-top: 6px; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #4D5568; letter-spacing: 0.06em;">
+              <span>JUL 8</span>
+              <span>AUG 8</span>
+              <span>SEP 6</span>
+            </div>
+          </div>
+
+          <!-- By Confidence -->
+          <div style="padding: 0 24px 12px;">
+            <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 12px;">By Confidence</div>
+          </div>
+          <div style="margin: 0 24px 20px; background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; overflow: hidden;">
+            <div style="padding: 14px 18px; display: grid; grid-template-columns: 90px 1fr 60px; gap: 12px; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05);">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="width: 6px; height: 6px; border-radius: 50%; background: #00FF87;"></span>
+                <span style="font-size: 12px; font-weight: 500; color: #F0F4FF;">High</span>
+              </div>
+              <div style="height: 4px; background: #1E2538; border-radius: 2px; overflow: hidden;">
+                <div style="width: 34%; height: 100%; background: #00FF87; border-radius: 2px;"></div>
+              </div>
+              <div style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; color: #00FF87;">34%</div>
+            </div>
+            <div style="padding: 14px 18px; display: grid; grid-template-columns: 90px 1fr 60px; gap: 12px; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05);">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="width: 6px; height: 6px; border-radius: 50%; background: #FFB547;"></span>
+                <span style="font-size: 12px; font-weight: 500; color: #F0F4FF;">Medium</span>
+              </div>
+              <div style="height: 4px; background: #1E2538; border-radius: 2px; overflow: hidden;">
+                <div style="width: 24%; height: 100%; background: #FFB547; border-radius: 2px;"></div>
+              </div>
+              <div style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; color: #F0F4FF;">24%</div>
+            </div>
+            <div style="padding: 14px 18px; display: grid; grid-template-columns: 90px 1fr 60px; gap: 12px; align-items: center;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="width: 6px; height: 6px; border-radius: 50%; background: #6B7A99;"></span>
+                <span style="font-size: 12px; font-weight: 500; color: #F0F4FF;">Watch</span>
+              </div>
+              <div style="height: 4px; background: #1E2538; border-radius: 2px; overflow: hidden;">
+                <div style="width: 18%; height: 100%; background: #6B7A99; border-radius: 2px;"></div>
+              </div>
+              <div style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; color: #8892A4;">18%</div>
+            </div>
+          </div>
+
+          <!-- Split grid: By Sport / By Window -->
+          <div style="padding: 0 24px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div style="background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 14px;">
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 12px;">By Sport</div>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                  <span style="font-size: 11px; color: #8892A4; letter-spacing: 0.04em;">MLB</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #00FF87;">29%</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                  <span style="font-size: 11px; color: #8892A4; letter-spacing: 0.04em;">NBA</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #F0F4FF;">22%</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                  <span style="font-size: 11px; color: #4D5568; letter-spacing: 0.04em;">NFL</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #4D5568;">—</span>
+                </div>
+              </div>
+            </div>
+            <div style="background: #141928; border: 1px solid rgba(255,255,255,0.05); border-radius: 12px; padding: 14px;">
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase; margin-bottom: 12px;">By Window</div>
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                  <span style="font-size: 11px; color: #8892A4; letter-spacing: 0.04em;">1 day</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #00FF87;">31%</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                  <span style="font-size: 11px; color: #8892A4; letter-spacing: 0.04em;">2 day</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #F0F4FF;">28%</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                  <span style="font-size: 11px; color: #8892A4; letter-spacing: 0.04em;">3 day</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; color: #F0F4FF;">21%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Streak -->
+          <div style="margin: 0 24px 32px; padding: 16px 20px; background: rgba(0,255,135,0.04); border: 1px solid rgba(0,255,135,0.15); border-radius: 12px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; color: #00FF87; text-transform: uppercase; margin-bottom: 4px;">Current streak</div>
+              <div style="font-size: 13px; color: #B8C0D0;">4 hits in a row · MLB</div>
+            </div>
+            <div style="display: flex; gap: 4px;">
+              <div style="width: 10px; height: 22px; background: #00FF87; border-radius: 2px;"></div>
+              <div style="width: 10px; height: 22px; background: #00FF87; border-radius: 2px;"></div>
+              <div style="width: 10px; height: 22px; background: #00FF87; border-radius: 2px;"></div>
+              <div style="width: 10px; height: 22px; background: #00FF87; border-radius: 2px;"></div>
+              <div style="width: 10px; height: 22px; background: #252D42; border-radius: 2px;"></div>
+            </div>
+          </div>
+
+          <div style="height: 40px;"></div>
+        </div>
+      </div>
+      <div style="text-align: center;">
+        <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.14em; color: #4D5568; text-transform: uppercase;">03 · Personal Stats</div>
+        <div style="font-size: 12px; color: #6B7A99; margin-top: 4px;">The proof engine. Numbers-first.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</x-dc>
+</body>
+</html>

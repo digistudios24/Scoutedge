@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScoutEdge — Single Source of Truth</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy:        #0A0E1A;
+    --slate:       #141928;
+    --slate-mid:   #1E2538;
+    --slate-edge:  #252D42;
+    --green:       #00FF87;
+    --green-dim:   #00C869;
+    --green-glow:  rgba(0,255,135,0.12);
+    --text:        #F0F4FF;
+    --text-mid:    #8892A4;
+    --text-dim:    #4D5568;
+    --amber:       #FFB547;
+    --red:         #FF5C5C;
+    --border:      rgba(255,255,255,0.07);
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--navy);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── LAYOUT ── */
+  .page { max-width: 960px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ── HEADER ── */
+  .header {
+    padding: 48px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+  .header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .wordmark {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--green);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .header h1 {
+    font-size: clamp(28px, 5vw, 42px);
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text);
+    max-width: 560px;
+  }
+  .header h1 span { color: var(--green); }
+  .doc-meta {
+    text-align: right;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.8;
+    flex-shrink: 0;
+  }
+  .doc-meta strong { color: var(--text-mid); font-weight: 500; }
+  .tagline {
+    margin-top: 16px;
+    font-size: 16px;
+    color: var(--text-mid);
+    max-width: 600px;
+  }
+
+  /* ── SECTION WRAPPER ── */
+  .section { margin-bottom: 52px; }
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--green-dim);
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section h2 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 12px;
+    line-height: 1.3;
+  }
+  .section p {
+    color: var(--text-mid);
+    max-width: 680px;
+    margin-bottom: 10px;
+  }
+  .section p:last-child { margin-bottom: 0; }
+
+  /* ── PITCH BLOCK ── */
+  .pitch-block {
+    background: var(--green-glow);
+    border: 1px solid rgba(0,255,135,0.2);
+    border-radius: 6px;
+    padding: 24px 28px;
+    margin-bottom: 28px;
+  }
+  .pitch-block p {
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.5;
+    max-width: 100%;
+  }
+
+  /* ── STAT ROW ── */
+  .stat-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .stat-cell {
+    background: var(--slate);
+    padding: 20px 24px;
+  }
+  .stat-num {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--green);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .stat-label {
+    font-size: 12px;
+    color: var(--text-mid);
+    font-weight: 400;
+  }
+
+  /* ── FEATURE GRID ── */
+  .feature-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .feature-card {
+    background: var(--slate);
+    padding: 24px;
+  }
+  .feature-card:hover { background: var(--slate-mid); }
+  .feature-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: var(--green-glow);
+    border: 1px solid rgba(0,255,135,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    font-size: 15px;
+  }
+  .feature-card h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .feature-card p {
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.55;
+    max-width: 100%;
+    margin: 0;
+  }
+  .feature-tag {
+    display: inline-block;
+    margin-top: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--green-dim);
+    background: var(--green-glow);
+    padding: 2px 8px;
+    border-radius: 3px;
+  }
+
+  /* ── PHASE TABLE ── */
+  .phase-list { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .phase-row {
+    display: grid;
+    grid-template-columns: 120px 1fr 120px;
+    gap: 0;
+    background: var(--slate);
+    align-items: stretch;
+  }
+  .phase-row:hover { background: var(--slate-mid); }
+  .phase-num {
+    padding: 18px 20px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--green);
+    border-right: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+  }
+  .phase-content { padding: 18px 24px; }
+  .phase-content h4 { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .phase-content p { font-size: 13px; color: var(--text-mid); margin: 0; }
+  .phase-time {
+    padding: 18px 20px;
+    font-size: 12px;
+    color: var(--text-mid);
+    border-left: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  /* ── SCREENS ── */
+  .screen-list { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 28px; }
+  .screen-row {
+    background: var(--slate);
+    padding: 20px 24px;
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  .screen-row:hover { background: var(--slate-mid); }
+  .screen-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .screen-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+  .screen-desc {
+    font-size: 13px;
+    color: var(--text-mid);
+    line-height: 1.55;
+  }
+  .screen-fields {
+    margin-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .field-tag {
+    font-size: 11px;
+    color: var(--text-mid);
+    background: var(--slate-edge);
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 3px;
+  }
+
+  /* ── SPORT TABLE ── */
+  .sport-table { width: 100%; border-collapse: collapse; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 28px; }
+  .sport-table th {
+    background: var(--slate-mid);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-mid);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .sport-table td {
+    background: var(--slate);
+    font-size: 13px;
+    color: var(--text-mid);
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .sport-table tr:last-child td { border-bottom: none; }
+  .sport-table td:first-child { color: var(--text); font-weight: 500; }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-now { background: var(--green-glow); color: var(--green); border: 1px solid rgba(0,255,135,0.2); }
+  .badge-soon { background: rgba(255,181,71,0.12); color: var(--amber); border: 1px solid rgba(255,181,71,0.2); }
+  .badge-later { background: rgba(255,255,255,0.05); color: var(--text-dim); border: 1px solid var(--border); }
+
+  /* ── MONO STACK ── */
+  .stack {
+    background: var(--slate);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .stack-col h4 {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-mid);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+  .stack-item {
+    font-size: 13px;
+    color: var(--text);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  .stack-item:last-child { border-bottom: none; }
+  .stack-item span { color: var(--text-dim); font-size: 12px; }
+
+  /* ── RISK TABLE ── */
+  .risk-list { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 28px; }
+  .risk-row {
+    background: var(--slate);
+    padding: 16px 24px;
+    display: grid;
+    grid-template-columns: 200px 1fr 120px;
+    gap: 20px;
+    align-items: center;
+  }
+  .risk-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .risk-desc { font-size: 13px; color: var(--text-mid); }
+  .risk-level {
+    font-size: 11px;
+    font-weight: 700;
+    text-align: right;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .risk-high { color: var(--red); }
+  .risk-med { color: var(--amber); }
+  .risk-low { color: var(--green-dim); }
+
+  /* ── MONO ── */
+  .mono {
+    font-family: 'Space Grotesk', monospace;
+    font-size: 12px;
+    background: var(--slate);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 18px;
+    color: var(--green-dim);
+    line-height: 1.8;
+    margin-bottom: 28px;
+  }
+
+  /* ── VERDICT ── */
+  .verdict {
+    background: var(--slate);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    border-radius: 6px;
+    padding: 24px 28px;
+    margin-bottom: 28px;
+  }
+  .verdict h3 { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
+  .verdict p { font-size: 14px; color: var(--text-mid); margin-bottom: 8px; max-width: 100%; }
+  .verdict p:last-child { margin-bottom: 0; }
+  .verdict strong { color: var(--text); font-weight: 500; }
+
+  /* ── FOOTER ── */
+  .footer {
+    margin-top: 60px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-dim);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .footer-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    margin-right: 8px;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 680px) {
+    .stat-row { grid-template-columns: 1fr 1fr; }
+    .stat-row .stat-cell:last-child { grid-column: span 2; }
+    .feature-grid { grid-template-columns: 1fr; }
+    .phase-row { grid-template-columns: 90px 1fr; }
+    .phase-time { display: none; }
+    .screen-row { grid-template-columns: 1fr; }
+    .stack { grid-template-columns: 1fr; }
+    .risk-row { grid-template-columns: 1fr; gap: 4px; }
+    .risk-level { text-align: left; }
+    .sport-table { font-size: 12px; }
+    .doc-meta { text-align: left; }
+    .header-top { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-top">
+      <div>
+        <div class="wordmark">ScoutEdge</div>
+        <h1>Single Source of <span>Truth</span></h1>
+      </div>
+      <div class="doc-meta">
+        <strong>Version</strong> 1.0<br>
+        <strong>Date</strong> September 2026<br>
+        <strong>Status</strong> Pre-build<br>
+        <strong>Author</strong> Founder
+      </div>
+    </div>
+    <p class="tagline">The complete product reference for a personal sports betting scouting log built on game observation — not stats.</p>
+  </header>
+
+  <!-- PITCH -->
+  <section class="section">
+    <div class="section-label">01 — The Concept</div>
+    <div class="pitch-block">
+      <p>A daily scouting log that turns your game-observation method — flagging players based on what you <em>see</em>, not what you read — into trackable, improvable data. It proves whether your edge is real, shows you where your best picks live, and eventually becomes a product other bettors pay for.</p>
+    </div>
+    <p>Every existing betting tool starts from stats: ERA, batting average, implied odds. ScoutEdge starts from observation. You watched a hitter square up three deep fly outs. You know he's due. No database captures that. This tool does.</p>
+    <p>The gap it fills: bettors who develop genuine pattern recognition have no way to systematically track, validate, or improve that skill. This gives them one.</p>
+  </section>
+
+  <!-- KEY NUMBERS -->
+  <section class="section">
+    <div class="section-label">02 — Key Numbers</div>
+    <div class="stat-row">
+      <div class="stat-cell">
+        <div class="stat-num">3–4</div>
+        <div class="stat-label">Days to build v1</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-num">$29</div>
+        <div class="stat-label">Starting monthly price</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-num">$0</div>
+        <div class="stat-label">Cost to validate first</div>
+      </div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-cell">
+        <div class="stat-num">21</div>
+        <div class="stat-label">MLB days left — testing window</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-num">Oct 22</div>
+        <div class="stat-label">NBA opens — real launch date</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-num">$1,160</div>
+        <div class="stat-label">Month 1 target (40 subs × $29)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- THE PROBLEM -->
+  <section class="section">
+    <div class="section-label">03 — The Problem</div>
+    <h2>The edge disappears when you stop writing it down</h2>
+    <p>You've hit +5000 and +80000 odds parlays. You watch games every day and flag players based on batted ball quality — deep fly outs, hard contact, hitters squaring up before results follow. That's a real, developed skill.</p>
+    <p>But without a log, three things break:</p>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📋</div>
+        <h3>No discipline filter</h3>
+        <p>Writing down a prediction forces commitment before the outcome. Without it, hindsight bias makes every loss feel like a near-miss and every win feel like confirmation. The log is the only way to separate real signal from noise.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⏱</div>
+        <h3>No lag data</h3>
+        <p>Your reads don't convert the same day — a player you flagged Monday might go deep Wednesday. Without tracking the window, you can't know your actual timing, which leg types convert fastest, or which confidence tier is real.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>No honest hit rate</h3>
+        <p>During losing stretches, "coming close" feels like almost winning. It isn't. Without a hit rate by bet type, you can't distinguish genuine edge from variance. Four months of losses might mean the method broke, or it might mean normal variance at long odds.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💸</div>
+        <h3>No sellable proof</h3>
+        <p>Anyone can claim they have an edge. A 90-day log showing your MLB HR flag hit rate at 27% against implied odds of 19% is a completely different proposition — it's documented, verifiable, and worth paying for.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CORE SCREENS -->
+  <section class="section">
+    <div class="section-label">04 — Core Screens (v1)</div>
+    <div class="screen-list">
+      <div class="screen-row">
+        <div>
+          <div class="screen-name">Daily Flag Log</div>
+          <div class="screen-sub">Primary input</div>
+        </div>
+        <div class="screen-desc">
+          Log a player you've flagged based on what you observed. Under 60 seconds per entry. Each flag gets a confidence level, a conversion window, and optional notes.
+          <div class="screen-fields">
+            <span class="field-tag">Player name</span>
+            <span class="field-tag">Sport</span>
+            <span class="field-tag">What you saw</span>
+            <span class="field-tag">Confidence: High / Med</span>
+            <span class="field-tag">Window: 1 / 2 / 3 days</span>
+            <span class="field-tag">Tonight's pitcher</span>
+            <span class="field-tag">Notes</span>
+          </div>
+        </div>
+      </div>
+      <div class="screen-row">
+        <div>
+          <div class="screen-name">Active Flags</div>
+          <div class="screen-sub">Live dashboard</div>
+        </div>
+        <div class="screen-desc">
+          Every flag you've entered that hasn't expired or resolved. Shows days remaining in the window. One tap to mark hit or miss when the window closes. Sorted by urgency — flags expiring today appear first.
+          <div class="screen-fields">
+            <span class="field-tag">Days remaining</span>
+            <span class="field-tag">Mark hit / miss</span>
+            <span class="field-tag">Confidence badge</span>
+            <span class="field-tag">Sport filter</span>
+          </div>
+        </div>
+      </div>
+      <div class="screen-row">
+        <div>
+          <div class="screen-name">Your Stats</div>
+          <div class="screen-sub">Personal analytics</div>
+        </div>
+        <div class="screen-desc">
+          The core value of the app. Hit rate overall, broken down by sport, confidence tier, and average day lag to conversion. This is the data that tells you whether your edge is real — and where it's strongest.
+          <div class="screen-fields">
+            <span class="field-tag">Overall hit %</span>
+            <span class="field-tag">By sport</span>
+            <span class="field-tag">High vs Med confidence</span>
+            <span class="field-tag">Avg day lag</span>
+            <span class="field-tag">Last 30 / 60 / 90 days</span>
+          </div>
+        </div>
+      </div>
+      <div class="screen-row">
+        <div>
+          <div class="screen-name">Today's Card</div>
+          <div class="screen-sub">Daily picks</div>
+        </div>
+        <div class="screen-desc">
+          Pulls your highest-confidence active flags and surfaces today's top plays. Maximum 3 per day. Designed for one-glance decision-making before you place bets. Not a data wall — just your best reads for today.
+          <div class="screen-fields">
+            <span class="field-tag">Top 3 flags today</span>
+            <span class="field-tag">Confidence level</span>
+            <span class="field-tag">Key reason</span>
+            <span class="field-tag">Suggested parlay build</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SPORT COVERAGE -->
+  <section class="section">
+    <div class="section-label">05 — Sports Coverage</div>
+    <table class="sport-table">
+      <thead>
+        <tr>
+          <th>Sport</th>
+          <th>Priority</th>
+          <th>Bet Types</th>
+          <th>Observation Signal</th>
+          <th>Season</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>MLB</td>
+          <td><span class="badge badge-now">Now</span></td>
+          <td>HR props, parlays</td>
+          <td>Deep fly outs, exit velocity, pitcher matchup, park factor, wind</td>
+          <td>Ends Sept 27</td>
+        </tr>
+        <tr>
+          <td>NBA</td>
+          <td><span class="badge badge-soon">Oct 22</span></td>
+          <td>Points, rebounds, assists props</td>
+          <td>Rim attempts not converting, contact without fouls, usage spike, lineup changes</td>
+          <td>Oct – Jun</td>
+        </tr>
+        <tr>
+          <td>NFL</td>
+          <td><span class="badge badge-later">Later</span></td>
+          <td>Receiver props, RB touches</td>
+          <td>Target share spikes, open routes QB missed, high carry counts, low efficiency</td>
+          <td>Sep – Jan</td>
+        </tr>
+      </tbody>
+    </table>
+    <p>Start MLB. Use the remaining 21 games to learn the logging habit and debug the app with zero pressure. Hit NBA opening night October 22 with a tool you've already used for three weeks.</p>
+  </section>
+
+  <!-- BUILD PHASES -->
+  <section class="section">
+    <div class="section-label">06 — Build Phases</div>
+    <div class="phase-list">
+      <div class="phase-row">
+        <div class="phase-num">Phase 1</div>
+        <div class="phase-content">
+          <h4>Today — Restart the log manually</h4>
+          <p>Apple Notes or Google Sheets. Flag every player you observe today. Start building the habit before the app exists.</p>
+        </div>
+        <div class="phase-time">Today</div>
+      </div>
+      <div class="phase-row">
+        <div class="phase-num">Phase 2</div>
+        <div class="phase-content">
+          <h4>Days 1–4 — Build v1 with AI coding tools</h4>
+          <p>React frontend, Supabase backend. Three screens: log, active flags, stats dashboard. Manual outcome entry. No real-time data feeds needed.</p>
+        </div>
+        <div class="phase-time">Week 1</div>
+      </div>
+      <div class="phase-row">
+        <div class="phase-num">Phase 3</div>
+        <div class="phase-content">
+          <h4>Sept 6–27 — Use it on remaining MLB games</h4>
+          <p>Debug the flow. Build the habit. Generate 21 days of real data. Fix anything that slows you down before NBA matters.</p>
+        </div>
+        <div class="phase-time">Sept</div>
+      </div>
+      <div class="phase-row">
+        <div class="phase-num">Phase 4</div>
+        <div class="phase-content">
+          <h4>Oct 1–21 — Set up public presence + Whop</h4>
+          <p>Post daily flags on TikTok and X. Set up free and paid tiers on Whop. Start building an audience before NBA tips off.</p>
+        </div>
+        <div class="phase-time">Oct 1–21</div>
+      </div>
+      <div class="phase-row">
+        <div class="phase-num">Phase 5</div>
+        <div class="phase-content">
+          <h4>Oct 22 — NBA opening night launch</h4>
+          <p>Go live on Whop at $29/month. Post your hit rate from MLB testing. Target 25–40 subscribers in month one.</p>
+        </div>
+        <div class="phase-time">Oct 22</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TECH STACK -->
+  <section class="section">
+    <div class="section-label">07 — Technical Stack</div>
+    <div class="stack">
+      <div class="stack-col">
+        <h4>Frontend</h4>
+        <div class="stack-item">React <span>UI framework</span></div>
+        <div class="stack-item">Tailwind CSS <span>Styling</span></div>
+        <div class="stack-item">Vercel <span>Hosting</span></div>
+      </div>
+      <div class="stack-col">
+        <h4>Backend</h4>
+        <div class="stack-item">Supabase <span>Database + auth</span></div>
+        <div class="stack-item">PostgreSQL <span>Data storage</span></div>
+        <div class="stack-item">Supabase Auth <span>User login</span></div>
+      </div>
+      <div class="stack-col">
+        <h4>Monetization</h4>
+        <div class="stack-item">Whop <span>Subscriptions</span></div>
+        <div class="stack-item">Stripe <span>Payments</span></div>
+        <div class="stack-item">TikTok / X <span>Distribution</span></div>
+      </div>
+    </div>
+    <p>No real-time odds feed required for v1. No sports data API needed at launch — outcomes entered manually. This keeps build time at 3–4 days and monthly costs near zero until there's revenue to justify data subscriptions.</p>
+  </section>
+
+  <!-- MONETIZATION -->
+  <section class="section">
+    <div class="section-label">08 — Monetization</div>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🆓</div>
+        <h3>Free tier</h3>
+        <p>Public daily pick recap. Hit rate tracker (last 30 days, overall only). Community access on Whop. Exists to prove the method works and convert followers to paid.</p>
+        <span class="feature-tag">Discovery layer</span>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔒</div>
+        <h3>VIP — $29/month</h3>
+        <p>Full daily card before games start. Complete scouting notes per flag. Hit rate broken down by sport, confidence, and day lag. Direct Q&A access. App access when live.</p>
+        <span class="feature-tag">Primary revenue</span>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📈</div>
+        <h3>Price increase path</h3>
+        <p>Start at $29. Raise to $49 once 20+ subscribers and documented hit rate. Premium tier at $79 for app + picks combined once app is live and validated.</p>
+        <span class="feature-tag">Growth lever</span>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔗</div>
+        <h3>Affiliate revenue</h3>
+        <p>Kalshi affiliate program pays $25–100 per qualified signup. Sportsbook affiliate links (DraftKings, FanDuel) embedded in pick posts. Secondary income, not primary.</p>
+        <span class="feature-tag">Passive layer</span>
+      </div>
+    </div>
+    <div class="mono">
+      Month 1 target:  25 subs × $29  =  $725/mo
+      Month 2 target:  40 subs × $29  =  $1,160/mo
+      Month 3 target:  30 subs × $49  =  $1,470/mo  (after price raise)
+      Break-even:      ~8 subscribers at $29/mo covers Supabase + Vercel costs
+    </div>
+  </section>
+
+  <!-- RISKS -->
+  <section class="section">
+    <div class="section-label">09 — Honest Risks</div>
+    <div class="risk-list">
+      <div class="risk-row">
+        <div class="risk-name">The data might show no edge</div>
+        <div class="risk-desc">If 60 days of logging reveals your HR flags hit at 15% against 20% implied odds, the method doesn't have a mathematical edge. The log will tell you the truth whether you want to hear it or not.</div>
+        <div class="risk-level risk-high">High — face it</div>
+      </div>
+      <div class="risk-row">
+        <div class="risk-name">Parlay math is brutal</div>
+        <div class="risk-desc">Sportsbooks hold 19.7% on parlays on average — roughly 4–5× what they hold on straight bets. No tool eliminates this. The app reduces self-inflicted mistakes; it doesn't change the house edge.</div>
+        <div class="risk-level risk-high">High — real</div>
+      </div>
+      <div class="risk-row">
+        <div class="risk-name">Crowded picks market</div>
+        <div class="risk-desc">Hundreds of cappers already sell picks on Whop. Most earn very little. Your wedge is the observation method + public hit rate tracking. That differentiates you — but you still need to earn trust first.</div>
+        <div class="risk-level risk-med">Medium</div>
+      </div>
+      <div class="risk-row">
+        <div class="risk-name">Logging discipline breaks down</div>
+        <div class="risk-desc">You've stopped logging before. The app makes it easier, but the habit still has to hold. If you only log wins, the data is useless. Complete logging — hits and misses — is the whole point.</div>
+        <div class="risk-level risk-med">Medium</div>
+      </div>
+      <div class="risk-row">
+        <div class="risk-name">App store gambling restrictions</div>
+        <div class="risk-desc">Apple and Google are strict about gambling-adjacent apps. This is framed as a personal scouting and performance tracker, not a gambling tool. That framing is accurate and is how every competitor handles it.</div>
+        <div class="risk-level risk-low">Low — manageable</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VERDICT -->
+  <section class="section">
+    <div class="section-label">10 — Verdict</div>
+    <div class="verdict">
+      <h3>Build it. Use it for yourself first.</h3>
+      <p>The scouting log is the right product because it's the honest one. It doesn't promise wins. It promises truth — data on whether your edge is real, where it's strongest, and how to stop bleeding it on weak picks.</p>
+      <p><strong>The 21 days of MLB left are not a reason to wait.</strong> They're a free testing runway. Build the app this week. Use it on real games with no pressure. Hit NBA opening night October 22 with a tool you've already been using for three weeks and a hit rate you can show publicly.</p>
+      <p><strong>The picks service starts today, before any code.</strong> Post your MLB flags on TikTok and X tonight. Your first Whop subscriber could come before you write a single line of code. The app makes it scalable. The picks make it credible.</p>
+      <p>One person. Three to four days of building. A genuine method nobody else has. That's the entire formula.</p>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div><span class="footer-dot"></span>ScoutEdge — Single Source of Truth v1.0</div>
+    <div>September 2026 · Pre-build · Confidential</div>
+  </footer>
+
+</div>
+</body>
+</html>

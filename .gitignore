@@ -1,0 +1,53 @@
+# .gitignore for ScoutEdge — The Scouting Log
+# Owner: devops-lead (Jonas). Source: docs/deployment/REPO-SETUP.md §5.
+# NOTE the Hostinger workarounds — vendor/ and public/build/ are INTENTIONALLY
+# TRACKED (see docs/deployment/HOSTINGER-DEPLOY.md §3 + §4).
+
+# --- Framework runtime state ---
+/.phpunit.cache
+/node_modules
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitkeep
+/storage/framework/testing/*
+!/storage/framework/testing/.gitkeep
+/storage/framework/views/*
+!/storage/framework/views/.gitkeep
+/vendor/bin/.phpunit
+/.phpunit.result.cache
+/coverage
+
+# --- Local database (SQLite for local dev) ---
+/database/*.sqlite
+/database/*.sqlite-journal
+
+# --- Secrets ---
+.env
+.env.backup
+.env.production
+.env.*.local
+auth.json
+
+# --- IDE / OS junk ---
+.idea
+.vscode/*
+!.vscode/settings.json.dist
+*.iml
+.DS_Store
+Thumbs.db
+
+# --- Hostinger workaround (see docs/deployment/HOSTINGER-DEPLOY.md §3) ---
+# composer.json is renamed to composer.json.dist for deploys so Hostinger's
+# auto-build never runs. Local dev copies .dist -> composer.json before
+# running composer, then removes it before commit.
+/composer.json
+
+# --- INTENTIONALLY TRACKED (do NOT ignore these — Hostinger workarounds) ---
+# /vendor         <-- committed on purpose (Hostinger can't reliably composer install)
+# /public/build   <-- committed on purpose (no Node on Hostinger shared)

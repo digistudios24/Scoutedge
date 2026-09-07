@@ -1,0 +1,288 @@
+{{--
+    FlagLog — 30-second flag entry form.
+    Mirrors design/design_handoff_scoutedge/ScoutEdge.dc.html Screen 1.
+
+    Layout note: layouts.app renders the owner bottom nav after this slot.
+    On this screen the sticky "File Flag" CTA IS the bottom action; the
+    fixed positioning + navy gradient below cover the nav visually. Users
+    exit via the top-right close button.
+--}}
+@php
+    $sportValue = $this->sport->value;
+    $tierValue = $this->confidence_tier->value;
+    $window = $this->conversion_window_days;
+
+    $count = $this->noteCharCount;
+    $counterColor = $count >= 200
+        ? 'text-red'
+        : ($count >= 180 ? 'text-amber' : 'text-slate-edge');
+
+    // Optional right-aligned player metadata tag ("HOU · DH").
+    $meta = trim($this->team);
+    if (trim((string) $this->position) !== '') {
+        $meta = $meta === ''
+            ? trim((string) $this->position)
+            : $meta . ' · ' . trim((string) $this->position);
+    }
+@endphp
+
+<div class="min-h-screen bg-navy pb-40">
+    {{-- Header ----------------------------------------------------- --}}
+    <div class="px-6 pt-6 pb-5">
+        <div class="flex justify-between items-start mb-5">
+            <div>
+                <x-eyebrow color="green" class="mb-1">New Flag</x-eyebrow>
+                <h1 class="text-title text-text m-0">File a read.</h1>
+            </div>
+            <a
+                href="{{ route('flags.index') }}"
+                wire:navigate
+                aria-label="Cancel"
+                class="w-8 h-8 rounded-r8 border border-border-soft bg-transparent text-text-mid text-lg flex items-center justify-center hover:text-text transition-colors"
+            >
+                <span aria-hidden="true">&times;</span>
+            </a>
+        </div>
+
+        <div class="flex items-center gap-2 text-micro text-text-dim">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-green" aria-hidden="true"></span>
+            <span class="uppercase font-medium">{{ $this->nowLabel }}</span>
+            <span class="text-slate-edge" aria-hidden="true">·</span>
+            <x-mono-number size="xs" color="text-mid">auto</x-mono-number>
+        </div>
+    </div>
+
+    {{-- Form -------------------------------------------------------- --}}
+    <form wire:submit.prevent="save" class="px-6 space-y-5.5">
+
+        {{-- 1. Sport segmented control --------------------------- --}}
+        <div>
+            <x-eyebrow class="mb-2.5">Sport</x-eyebrow>
+            <div
+                class="grid grid-cols-3 gap-1.5 p-1 bg-slate rounded-r10 border border-border"
+                role="radiogroup"
+                aria-label="Sport"
+            >
+                @foreach (\App\Enums\Sport::cases() as $s)
+                    @php $active = $sportValue === $s->value; @endphp
+                    <button
+                        type="button"
+                        wire:click="$set('sport', '{{ $s->value }}')"
+                        role="radio"
+                        aria-checked="{{ $active ? 'true' : 'false' }}"
+                        class="py-2.5 rounded-r7 text-[13px] tracking-[0.02em] transition-all duration-150
+                            @if($active) bg-green text-canvas font-semibold shadow-glow-high
+                            @else bg-transparent text-text-mid font-medium hover:text-text
+                            @endif"
+                    >
+                        {{ $s->value }}
+                    </button>
+                @endforeach
+            </div>
+            @error('sport')
+                <p class="mt-2 text-meta text-red">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- 2. Player name --------------------------------------- --}}
+        <div>
+            <x-eyebrow class="mb-2.5">Player</x-eyebrow>
+            <div class="relative">
+                <svg
+                    class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    width="16" height="16" viewBox="0 0 16 16" fill="none"
+                    aria-hidden="true"
+                >
+                    <circle cx="7" cy="7" r="5" stroke="#4D5568" stroke-width="1.5"/>
+                    <path d="M11 11l3 3" stroke="#4D5568" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <input
+                    type="text"
+                    wire:model.blur="player_name"
+                    autocomplete="off"
+                    maxlength="120"
+                    placeholder="Search player…"
+                    aria-label="Player name"
+                    class="w-full pl-11 pr-24 py-4 bg-slate border border-border-soft rounded-r12
+                        text-[17px] font-medium text-text placeholder:text-text-dim
+                        outline-none focus:border-green/60 transition-colors"
+                >
+                @if ($meta !== '')
+                    <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                        <x-mono-number size="xs" color="text-dim">{{ $meta }}</x-mono-number>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Team + position: inline compact row so BR-008 required fields
+                 are reachable without hiding them. Design shows the team via
+                 the metadata slot only; capturing it explicitly keeps input
+                 minimal. --}}
+            <div class="mt-2 grid grid-cols-[1fr_1fr] gap-2">
+                <input
+                    type="text"
+                    wire:model.blur="team"
+                    maxlength="8"
+                    placeholder="Team (HOU)"
+                    aria-label="Team"
+                    class="w-full px-3 py-2 bg-slate border border-border rounded-r10
+                        font-mono text-mono-sm uppercase tracking-[0.06em] text-text-mid
+                        placeholder:text-text-dim outline-none focus:border-green/40 transition-colors"
+                >
+                <input
+                    type="text"
+                    wire:model.blur="position"
+                    maxlength="6"
+                    placeholder="Pos (DH)"
+                    aria-label="Position"
+                    class="w-full px-3 py-2 bg-slate border border-border rounded-r10
+                        font-mono text-mono-sm uppercase tracking-[0.06em] text-text-mid
+                        placeholder:text-text-dim outline-none focus:border-green/40 transition-colors"
+                >
+            </div>
+
+            @error('player_name')
+                <p class="mt-2 text-meta text-red">{{ $message }}</p>
+            @enderror
+            @error('team')
+                <p class="mt-1 text-meta text-red">{{ $message }}</p>
+            @enderror
+            @error('position')
+                <p class="mt-1 text-meta text-red">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- 3. Observation textarea ------------------------------ --}}
+        <div>
+            <div class="flex justify-between items-center mb-2.5">
+                <x-eyebrow>What you saw</x-eyebrow>
+                <span class="font-mono text-mono-xs {{ $counterColor }} tracking-normal">
+                    {{ $count }} / 200
+                </span>
+            </div>
+            <textarea
+                wire:model.live.debounce.150ms="observation_note"
+                maxlength="200"
+                rows="4"
+                placeholder="What did you see? Bat speed, timing, matchup, weather…"
+                aria-label="Observation"
+                class="w-full px-4 py-4 bg-slate border border-border-soft rounded-r12
+                    text-[15px] leading-[1.5] text-text placeholder:text-text-dim
+                    outline-none resize-none h-22.5 focus:border-green/60 transition-colors"
+            ></textarea>
+            @error('observation_note')
+                <p class="mt-2 text-meta text-red">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- 4. Confidence tier ----------------------------------- --}}
+        <div>
+            <x-eyebrow class="mb-2.5">Confidence</x-eyebrow>
+            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Confidence">
+                @php
+                    $tiers = [
+                        ['value' => 'high',   'label' => 'High',   'sub' => 'TIER 1'],
+                        ['value' => 'medium', 'label' => 'Medium', 'sub' => 'TIER 2'],
+                        ['value' => 'watch',  'label' => 'Watch',  'sub' => 'TIER 3'],
+                    ];
+                @endphp
+                @foreach ($tiers as $t)
+                    @php $active = $tierValue === $t['value']; @endphp
+                    <button
+                        type="button"
+                        wire:click="$set('confidence_tier', '{{ $t['value'] }}')"
+                        role="radio"
+                        aria-checked="{{ $active ? 'true' : 'false' }}"
+                        class="py-3.5 px-2 rounded-r12 text-left border transition-all duration-150
+                            @if($active) bg-green/10 border-green
+                            @else bg-slate border-border-soft hover:border-border-soft/80
+                            @endif"
+                    >
+                        <x-tier-dot
+                            :tier="$t['value']"
+                            :glow="$active && $t['value'] === 'high'"
+                            :srLabel="false"
+                            class="mb-2"
+                        />
+                        <div class="text-[13px] font-semibold tracking-[0.02em]
+                            @if($active) text-text @else text-text-mid @endif">
+                            {{ $t['label'] }}
+                        </div>
+                        <div class="font-mono text-mono-nano mt-0.5
+                            @if($active && $t['value'] === 'high') text-green
+                            @elseif($active) text-text-mid
+                            @else text-text-dim @endif">
+                            {{ $t['sub'] }}
+                        </div>
+                    </button>
+                @endforeach
+            </div>
+            @error('confidence_tier')
+                <p class="mt-2 text-meta text-red">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- 5. Conversion window --------------------------------- --}}
+        <div>
+            <x-eyebrow class="mb-2.5">Conversion window</x-eyebrow>
+            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Conversion window">
+                @foreach ([1, 2, 3] as $days)
+                    @php $active = $window === $days; @endphp
+                    <button
+                        type="button"
+                        wire:click="$set('conversion_window_days', {{ $days }})"
+                        role="radio"
+                        aria-checked="{{ $active ? 'true' : 'false' }}"
+                        class="py-3.5 rounded-r12 text-center border transition-all duration-150
+                            @if($active) bg-green/[0.08] border-green
+                            @else bg-slate border-border-soft
+                            @endif"
+                    >
+                        <div class="text-[22px] font-semibold leading-none
+                            @if($active) text-green @else text-text-mid @endif">
+                            {{ $days }}
+                        </div>
+                        <div class="font-mono text-mono-nano mt-1 tracking-[0.08em]
+                            @if($active) text-green @else text-text-dim @endif">
+                            {{ $days === 1 ? 'DAY' : 'DAYS' }}
+                        </div>
+                    </button>
+                @endforeach
+            </div>
+            @error('conversion_window_days')
+                <p class="mt-2 text-meta text-red">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- Non-visible submit — lets Return-key submit the form
+             per README.md ("return-key submit"). --}}
+        <button type="submit" class="sr-only" tabindex="-1">Submit</button>
+    </form>
+
+    {{-- Sticky File Flag CTA ---------------------------------------- --}}
+    {{-- Covers the layout's owner bottom nav on this screen. --}}
+    <div class="fixed bottom-0 left-0 right-0 z-50 px-6 pt-5 pb-8 pointer-events-none"
+         style="background: linear-gradient(to top, #0A0E1A 60%, rgba(10,14,26,0) 100%);">
+        <div class="max-w-2xl mx-auto pointer-events-auto">
+            <button
+                type="button"
+                wire:click="save"
+                wire:loading.attr="disabled"
+                wire:loading.class="opacity-70"
+                @disabled(! $this->canSubmit)
+                class="w-full py-4.5 rounded-r14 bg-green text-canvas
+                    text-[15px] font-bold tracking-[0.06em] uppercase
+                    flex items-center justify-center gap-2.5 shadow-cta
+                    transition-opacity
+                    disabled:opacity-40 disabled:cursor-not-allowed
+                    disabled:shadow-none"
+            >
+                <span wire:loading.remove wire:target="save">File Flag</span>
+                <span wire:loading wire:target="save">Filing…</span>
+                <span class="font-mono text-[11px] opacity-60 tracking-[0.1em] text-canvas"
+                      wire:loading.remove wire:target="save"
+                      aria-hidden="true">&#x21B5;</span>
+            </button>
+        </div>
+    </div>
+</div>

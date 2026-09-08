@@ -44,13 +44,14 @@
     @else
         {{-- ---- PICKS LIST ----------------------------------------- --}}
         <section class="flex flex-col gap-3" aria-label="Today's picks">
-            @foreach ($picks as $pick)
+            @foreach ($picks as $i => $pick)
                 {{-- Map DTO → array with keys the flag-card pick-card
                      variant expects. observation_note carries the already-
                      redacted summary; team is stringly-typed, confidence
                      tier is fixed 'high' (subscribers only ever see HIGH).
                      Never pass the raw Flag model here. --}}
                 <x-flag-card
+                    wire:key="pick-{{ $i }}-{{ $pick->player }}"
                     :flag="[
                         'player_name'            => $pick->player,
                         'team'                   => $pick->team,

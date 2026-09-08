@@ -84,12 +84,16 @@
             @enderror
         </div>
 
-        {{-- 2. Player name --------------------------------------- --}}
-        <div>
+        {{-- 2. Player name (with Alpine client-side autocomplete) ------ --}}
+        <div
+            x-data="playerAutocomplete()"
+            x-init="init()"
+            x-effect="onSportChange($wire.sport)"
+        >
             <x-eyebrow class="mb-2.5">Player</x-eyebrow>
             <div class="relative">
                 <svg
-                    class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    class="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none z-10"
                     width="16" height="16" viewBox="0 0 16 16" fill="none"
                     aria-hidden="true"
                 >
@@ -98,11 +102,19 @@
                 </svg>
                 <input
                     type="text"
-                    wire:model.blur="player_name"
+                    x-model="query"
+                    @input.debounce.100ms="filter()"
+                    @focus="showList = true; filter()"
+                    @blur="closeSoon()"
+                    @keydown.arrow-down.prevent="highlight = Math.min(highlight + 1, matches.length - 1)"
+                    @keydown.arrow-up.prevent="highlight = Math.max(highlight - 1, 0)"
+                    @keydown.enter.prevent="matches[highlight] ? select(matches[highlight]) : $wire.set('player_name', query)"
+                    @keydown.escape="showList = false"
                     autocomplete="off"
                     maxlength="120"
                     placeholder="Search player…"
                     aria-label="Player name"
+                    aria-autocomplete="list"
                     class="w-full pl-11 pr-24 py-4 bg-slate border border-border-soft rounded-r12
                         text-[17px] font-medium text-text placeholder:text-text-dim
                         outline-none focus:border-green/60 transition-colors"
@@ -112,12 +124,59 @@
                         <x-mono-number size="xs" color="text-dim">{{ $meta }}</x-mono-number>
                     </div>
                 @endif
+
+                {{-- Autocomplete dropdown --}}
+                <div
+                    x-show="showList && matches.length > 0"
+                    x-transition.opacity.duration.100ms
+                    @click.outside="showList = false"
+                    class="absolute left-0 right-0 top-full mt-1 z-30
+                        bg-slate-mid border border-border-soft rounded-r12
+                        overflow-hidden shadow-cta"
+                    style="display: none"
+                >
+                    <ul role="listbox">
+                        <template x-for="(p, i) in matches" :key="p.name">
+                            <li
+                                @mousedown.prevent="select(p)"
+                                @mouseenter="highlight = i"
+                                role="option"
+                                :aria-selected="highlight === i"
+                                class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer
+                                    transition-colors"
+                                :class="highlight === i ? 'bg-slate-edge' : ''"
+                            >
+                                <span class="text-[14px] font-medium text-text" x-text="p.name"></span>
+                                <span
+                                    class="font-mono text-mono-xs text-text-dim tracking-[0.06em]"
+                                    x-text="p.team + ' · ' + p.pos"
+                                ></span>
+                            </li>
+                        </template>
+                    </ul>
+                    <div class="px-4 py-2 border-t border-border text-mono-nano font-mono text-text-dim tracking-[0.06em] uppercase">
+                        <span x-text="matches.length"></span> matches
+                        <template x-if="all.length > matches.length">
+                            <span> · showing top 8</span>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- "No match" hint (still allows free typing) --}}
+                <div
+                    x-show="showList && query.length >= 2 && matches.length === 0 && !loading"
+                    x-transition.opacity.duration.100ms
+                    class="absolute left-0 right-0 top-full mt-1 z-30
+                        bg-slate-mid border border-border-soft rounded-r12
+                        px-4 py-3 text-body text-text-mid"
+                    style="display: none"
+                >
+                    No match — will file "<span class="text-text" x-text="query"></span>" as typed.
+                </div>
             </div>
 
-            {{-- Team + position: inline compact row so BR-008 required fields
-                 are reachable without hiding them. Design shows the team via
-                 the metadata slot only; capturing it explicitly keeps input
-                 minimal. --}}
+            {{-- Team + position: auto-filled on autocomplete select, still
+                 editable manually. BR-008 required fields visible + reachable. --}}
             <div class="mt-2 grid grid-cols-[1fr_1fr] gap-2">
                 <input
                     type="text"
@@ -258,6 +317,82 @@
              per README.md ("return-key submit"). --}}
         <button type="submit" class="sr-only" tabindex="-1">Submit</button>
     </form>
+
+    {{-- Alpine player-autocomplete component ------------------------- --}}
+    {{-- Loads the sport-appropriate JSON from /public/players/*.json, --}}
+    {{-- filters client-side, auto-fills team + position on select.    --}}
+    <script>
+        function playerAutocomplete() {
+            return {
+                query:      @js($this->player_name ?? ''),
+                all:        [],
+                matches:    [],
+                showList:   false,
+                highlight:  0,
+                loading:    false,
+                loadedSport: null,
+                closeTimer: null,
+
+                init() {
+                    // Fire the initial load; x-effect will keep it in sync with sport.
+                    this.load(this.$wire.get('sport'));
+                },
+
+                onSportChange(sport) {
+                    if (sport !== this.loadedSport) {
+                        this.load(sport);
+                    }
+                },
+
+                async load(sport) {
+                    if (!sport) return;
+                    this.loading = true;
+                    this.loadedSport = sport;
+                    try {
+                        const res = await fetch(`/players/${sport.toLowerCase()}.json`, {cache: 'default'});
+                        if (!res.ok) throw new Error('roster load ' + res.status);
+                        const j = await res.json();
+                        this.all = j.players || [];
+                    } catch (e) {
+                        console.warn('Player roster load failed:', e);
+                        this.all = [];
+                    }
+                    this.loading = false;
+                    // Re-filter in case user is already typing.
+                    this.filter();
+                },
+
+                filter() {
+                    const q = (this.query || '').trim().toLowerCase();
+                    if (q.length < 2) { this.matches = []; return; }
+                    this.matches = this.all
+                        .filter(p => p.name.toLowerCase().includes(q))
+                        .slice(0, 8);
+                    this.highlight = 0;
+                },
+
+                select(p) {
+                    this.query = p.name;
+                    this.matches = [];
+                    this.showList = false;
+                    // Batch-update Livewire so the team + position tags render immediately.
+                    this.$wire.set('player_name', p.name);
+                    this.$wire.set('team', p.team);
+                    this.$wire.set('position', p.pos);
+                },
+
+                closeSoon() {
+                    // Delay so click-select can fire before the list vanishes.
+                    clearTimeout(this.closeTimer);
+                    this.closeTimer = setTimeout(() => {
+                        this.showList = false;
+                        // Sync free-typed value to Livewire on blur.
+                        if (this.query) this.$wire.set('player_name', this.query);
+                    }, 180);
+                },
+            };
+        }
+    </script>
 
     {{-- Sticky File Flag CTA ---------------------------------------- --}}
     {{-- Covers the layout's owner bottom nav on this screen. --}}

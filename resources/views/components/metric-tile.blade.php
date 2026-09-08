@@ -1,4 +1,6 @@
 @props([
+    'value' => '',       // stat value shown large (mono)
+    'label' => '',       // small uppercase label below
     'color' => 'text',   // token key for value color: text, amber, green, watch, text-mid, red
 ])
 

@@ -5,8 +5,9 @@
     style="background: rgba(10,14,26,0.85);"
 >
     <a
-        href="{{ url('/board') }}"
-        class="flex flex-col items-center gap-1 text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-3 py-1"
+        href="{{ route('flags.index') }}"
+        wire:navigate
+        class="flex flex-col items-center gap-1 {{ request()->routeIs('flags.index') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-3 py-1"
         aria-label="Board"
     >
         <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
@@ -19,7 +20,8 @@
     </a>
 
     <a
-        href="{{ url('/flags/new') }}"
+        href="{{ route('flags.new') }}"
+        wire:navigate
         class="flex items-center justify-center bg-green text-canvas rounded-r14 shadow-fab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
         style="width: 48px; height: 48px; font-size: 24px; line-height: 1;"
         aria-label="File a new flag"
@@ -28,8 +30,9 @@
     </a>
 
     <a
-        href="{{ url('/stats') }}"
-        class="flex flex-col items-center gap-1 text-text-dim focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-3 py-1"
+        href="{{ route('stats') }}"
+        wire:navigate
+        class="flex flex-col items-center gap-1 {{ request()->routeIs('stats') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-3 py-1"
         aria-label="Stats"
     >
         <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">

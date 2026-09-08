@@ -61,6 +61,17 @@ class FlagLog extends Component
         // silently leak the form.
         abort_unless(auth()->user()?->role === 'owner', 403);
 
+        // Explicit resets. Class-property defaults only apply on first
+        // instantiation; Livewire's snapshot cache can restore stale state
+        // from a previous session's form, so we re-baseline every mount.
+        $this->sport = Sport::MLB;
+        $this->player_name = '';
+        $this->team = '';
+        $this->position = null;
+        $this->observation_note = '';
+        $this->confidence_tier = ConfidenceTier::High;
+        $this->conversion_window_days = 2;
+
         $this->flagged_date = CarbonImmutable::now(config('app.timezone'))
             ->toDateString();
     }
@@ -73,13 +84,15 @@ class FlagLog extends Component
     protected function rules(): array
     {
         return [
-            'sport' => ['required', Rule::in(Sport::values())],
+            // Enum props are validated with Rule::enum(), NOT Rule::in() —
+            // the latter tries to cast the enum instance to string and dies.
+            'sport' => ['required', Rule::enum(Sport::class)],
             'player_name' => ['required', 'string', 'max:120'],
             'team' => ['required', 'string', 'max:8'],
             'position' => ['nullable', 'string', 'max:6'],
             // BR-007 hard cap of 200 chars.
             'observation_note' => ['nullable', 'string', 'max:200'],
-            'confidence_tier' => ['required', Rule::in(ConfidenceTier::values())],
+            'confidence_tier' => ['required', Rule::enum(ConfidenceTier::class)],
             // BR-004 — closed set {1, 2, 3}.
             'conversion_window_days' => ['required', 'integer', Rule::in([1, 2, 3])],
             'flagged_date' => ['required', 'date'],

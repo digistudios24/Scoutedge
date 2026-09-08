@@ -6,6 +6,12 @@
 ])
 
 @php
+    // Accept either the string ("high") or the ConfidenceTier enum instance
+    // from callers; both resolve to a string key here.
+    $tierKey = $tier instanceof \App\Enums\ConfidenceTier
+        ? $tier->value
+        : (string) $tier;
+
     $bgMap = [
         'high'   => 'bg-green',
         'medium' => 'bg-amber',
@@ -16,8 +22,8 @@
         'medium' => 'Medium confidence',
         'watch'  => 'Watch',
     ];
-    $bg = $bgMap[$tier] ?? $bgMap['high'];
-    $glowCls = ($glow && $tier === 'high') ? 'shadow-glow-high' : '';
+    $bg = $bgMap[$tierKey] ?? $bgMap['high'];
+    $glowCls = ($glow && $tierKey === 'high') ? 'shadow-glow-high' : '';
     $style = "width: {$size}px; height: {$size}px;";
 @endphp
 
@@ -27,5 +33,5 @@
     aria-hidden="true"
 ></span>
 @if($srLabel)
-    <span class="sr-only">{{ $labelMap[$tier] ?? 'Confidence' }}</span>
+    <span class="sr-only">{{ $labelMap[$tierKey] ?? 'Confidence' }}</span>
 @endif

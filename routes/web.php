@@ -27,6 +27,9 @@ Route::middleware(['auth', 'owner'])->group(function () {
 
     // Phase 1 — Daily Flag Log (the 30-second logging form).
     Route::get('/flags/new', FlagLog::class)->name('flags.new');
+    // Same component in edit mode — Flag is route-model-bound and
+    // FlagLog::mount() enforces ownership + verdict-lock (BR-005).
+    Route::get('/flags/{flag}/edit', FlagLog::class)->name('flags.edit');
 
     // Phase 2 — Active Flags dashboard (the command center).
     Route::get('/flags', ActiveFlags::class)->name('flags.index');

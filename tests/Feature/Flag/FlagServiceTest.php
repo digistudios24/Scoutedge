@@ -145,7 +145,7 @@ it('createFlag rejects conversion_window_days = 4 (BR-004)', function () {
     ]);
 })->throws(InvalidArgumentException::class);
 
-it('createFlag accepts each valid conversion window (1, 2, 3)', function (int $window) {
+it('createFlag accepts each valid conversion window (1, 2)', function (int $window) {
     $user = User::factory()->create();
 
     $flag = svc()->createFlag($user, [
@@ -158,7 +158,7 @@ it('createFlag accepts each valid conversion window (1, 2, 3)', function (int $w
     ]);
 
     expect($flag->conversion_window_days)->toBe($window);
-})->with([1, 2, 3]);
+})->with([1, 2]);
 
 // -----------------------------------------------------------------------------
 // recordVerdict

@@ -10,6 +10,9 @@
     $bySport      = $this->bySport;
     $byConfidence = $this->byConfidence;
     $byWindow     = $this->byWindow;
+    $byObsType    = $this->byObservationType;
+    $byDayLag     = $this->byDayLag;
+    $avgClv       = $this->averageCLV;
     $trend        = $this->trend;
     $streak       = $this->streak;
     $enough       = $this->hasEnoughData;
@@ -85,7 +88,9 @@
     // --- Streak strip copy. ---
     $streakCount = (int) ($streak['count'] ?? 0);
     $streakType  = $streak['type'] ?? null; // 'hit' | 'miss' | null
-    $streakSport = $streak['sport'] ?? null;
+    $streakSportRaw = $streak['sport'] ?? null;
+    // BackedEnum → its string value; anything else falls through unchanged.
+    $streakSport = $streakSportRaw instanceof \BackedEnum ? $streakSportRaw->value : $streakSportRaw;
 
     if ($streakType === null || $streakCount === 0) {
         $streakText = 'No streak yet — file a read.';
@@ -105,10 +110,42 @@
         ['label' => 'NBA', 'rate' => $bySport['NBA'] ?? null],
         ['label' => 'NFL', 'rate' => $bySport['NFL'] ?? null],
     ];
+    // SSOT amended 2026-09-11: only 1-day and 2-day windows exist.
     $windowRows = [
         ['label' => '1 day', 'rate' => $byWindow[1] ?? null],
         ['label' => '2 day', 'rate' => $byWindow[2] ?? null],
-        ['label' => '3 day', 'rate' => $byWindow[3] ?? null],
+    ];
+
+    // ---- New: observation-type rows for Panel A. ---------------------
+    $obsRows = [
+        [
+            'key'   => 'both',
+            'label' => 'Both (data + eye test)',
+            'tier'  => 'high',
+            'bar'   => 'bg-green',
+            'valueColor' => 'green',
+        ],
+        [
+            'key'   => 'eye_test_only',
+            'label' => 'Eye test only',
+            'tier'  => 'medium',
+            'bar'   => 'bg-amber',
+            'valueColor' => 'text',
+        ],
+        [
+            'key'   => 'data_backed',
+            'label' => 'Data-backed only',
+            'tier'  => 'watch',
+            'bar'   => 'bg-watch',
+            'valueColor' => 'text-mid',
+        ],
+    ];
+
+    // ---- New: day-lag rows for Panel C. -------------------------------
+    $lagRows = [
+        ['key' => '0d',  'label' => '0 days',  'rate' => $byDayLag['0d']  ?? null],
+        ['key' => '1d',  'label' => '1 day',   'rate' => $byDayLag['1d']  ?? null],
+        ['key' => '2d+', 'label' => '2+ days', 'rate' => $byDayLag['2d+'] ?? null],
     ];
 
     // Confidence tiers in display order (SSOT tier ordering).
@@ -340,9 +377,89 @@
         </section>
 
         {{-- ------------------------------------------------------------
-             Split grid: By Sport | By Window
+             Panel A — Hit rate by observation type
              ------------------------------------------------------------ --}}
-        <section class="grid grid-cols-2 gap-2.5" aria-label="Hit rate splits">
+        <section aria-label="Hit rate by observation type">
+            <div class="mb-3">
+                <x-eyebrow>By Observation</x-eyebrow>
+            </div>
+
+            <div class="bg-slate border border-border rounded-r12 overflow-hidden">
+                @foreach ($obsRows as $i => $row)
+                    @php
+                        $rate = $byObsType[$row['key']] ?? null;
+                        $pct  = $rate === null ? 0 : max(0, min(100, $rate * 100));
+                    @endphp
+                    <div class="grid items-center gap-3"
+                         style="grid-template-columns: 180px 1fr 60px; padding: 14px 18px;
+                                {{ $i < count($obsRows) - 1 ? 'border-bottom: 1px solid rgba(255,255,255,0.05);' : '' }}">
+
+                        <div class="flex items-center gap-2">
+                            <x-tier-dot :tier="$row['tier']" :srLabel="false" />
+                            <span class="text-meta font-medium text-text">{{ $row['label'] }}</span>
+                        </div>
+
+                        <div class="h-1 bg-slate-edge rounded-full overflow-hidden">
+                            <div class="h-full {{ $row['bar'] }} rounded-full transition-all duration-500"
+                                 style="width: {{ number_format($pct, 2, '.', '') }}%;"></div>
+                        </div>
+
+                        <div class="text-right">
+                            @if ($rate === null)
+                                <span class="font-mono text-mono-md text-text-dim">—</span>
+                            @else
+                                <x-mono-number size="md" :color="$row['valueColor']">
+                                    {{ number_format($rate * 100, 0) }}%
+                                </x-mono-number>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
+        {{-- ------------------------------------------------------------
+             Panel B — Closing-line value strip
+             ------------------------------------------------------------ --}}
+        <section
+            class="flex justify-between items-center rounded-r12 bg-green/[0.04] border border-green/15"
+            style="padding: 16px 20px;"
+            aria-label="Average closing-line value"
+        >
+            <div>
+                <x-eyebrow color="green">Closing Line Value</x-eyebrow>
+                <div class="text-[13px] text-text-strong mt-1">
+                    Avg delta vs closing line · {{ $range }}-day range
+                </div>
+                <div class="text-nano text-text-dim mt-0.5">Positive = you beat the market</div>
+            </div>
+
+            <div class="text-right">
+                @if ($avgClv === null)
+                    <span class="font-mono text-mono-xl text-text-dim">—</span>
+                @else
+                    @php
+                        $clvPositive = $avgClv >= 0;
+                        $clvSign = $clvPositive ? '+' : '';
+                        // Whole American-odds points read cleaner than 2 decimals here.
+                        $clvDisplay = $clvSign . number_format($avgClv, 0);
+                    @endphp
+                    <x-mono-number
+                        size="xl"
+                        :color="$clvPositive ? 'green' : 'red'"
+                        aria-label="Average closing-line-value delta: {{ $clvDisplay }} American-odds points"
+                    >
+                        {{ $clvDisplay }}
+                    </x-mono-number>
+                @endif
+            </div>
+        </section>
+
+        {{-- ------------------------------------------------------------
+             Split grid: By Sport | By Window | By Day Lag
+             (2-col on mobile, 3-col from md up)
+             ------------------------------------------------------------ --}}
+        <section class="grid grid-cols-2 md:grid-cols-3 gap-2.5" aria-label="Hit rate splits">
             {{-- By Sport --}}
             <div class="bg-slate border border-border rounded-r12 p-[14px]">
                 <div class="mb-3"><x-eyebrow>By Sport</x-eyebrow></div>
@@ -386,6 +503,32 @@
                                     $isBest = $row['rate'] === max(array_filter(array_column($windowRows, 'rate'), fn ($v) => $v !== null));
                                 @endphp
                                 <x-mono-number size="base" :color="$isBest ? 'green' : 'text'">
+                                    {{ number_format($row['rate'] * 100, 0) }}%
+                                </x-mono-number>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            {{-- By Day Lag --}}
+            <div class="bg-slate border border-border rounded-r12 p-[14px]">
+                <div class="mb-3"><x-eyebrow>By Day Lag</x-eyebrow></div>
+                <div class="flex flex-col gap-2.5">
+                    @foreach ($lagRows as $row)
+                        <div class="flex justify-between items-baseline">
+                            <span class="text-[11px] tracking-[0.04em]
+                                {{ $row['rate'] === null ? 'text-text-dim' : 'text-text-mid' }}">
+                                {{ $row['label'] }}
+                            </span>
+                            @if ($row['rate'] === null)
+                                <span class="font-mono text-[13px] text-text-dim">—</span>
+                            @else
+                                @php
+                                    // Green when the bucket is meeting/beating the 50% benchmark.
+                                    $isStrong = $row['rate'] >= 0.5;
+                                @endphp
+                                <x-mono-number size="base" :color="$isStrong ? 'green' : 'text'">
                                     {{ number_format($row['rate'] * 100, 0) }}%
                                 </x-mono-number>
                             @endif

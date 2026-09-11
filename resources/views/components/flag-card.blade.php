@@ -12,15 +12,19 @@
         return $default;
     };
 
+    // Coerce backed-enum instances (from Eloquent-cast Flag models) to string —
+    // Blade helpers like strtoupper() throw TypeError on enum instances.
+    $enumVal = fn ($v) => $v instanceof \BackedEnum ? $v->value : $v;
+
     $playerName   = $get('player_name', '—');
     $team         = $get('team', '');
     $position     = $get('position', '');
-    $sport        = $get('sport', '');
+    $sport        = (string) $enumVal($get('sport', ''));
     $observation  = (string) $get('observation_note', '');
-    $tier         = $get('confidence_tier', 'medium');   // high|medium|watch
+    $tier         = $enumVal($get('confidence_tier', 'medium'));  // high|medium|watch
     $window       = (int)    $get('conversion_window_days', 0);
     $closesAt     = $get('window_closes_at', null);
-    $verdict      = $get('verdict', null);               // hit|miss|expired|null
+    $verdict      = $enumVal($get('verdict', null));              // hit|miss|expired|null
 
     // --- Days-remaining math (safe on strings / DateTime / Carbon) -------------
     $daysLeft = null;

@@ -54,7 +54,27 @@
 
             @foreach($this->todayFlags as $index => $flag)
                 {{-- wire:key survives DOM re-order after a verdict lands. --}}
-                <div wire:key="today-{{ $flag->id }}">
+                <div wire:key="today-{{ $flag->id }}" class="relative">
+                    {{-- Subtle edit affordance. Only active flags (verdict===null)
+                         are ever in this list, so no guard needed — but keep the
+                         @if for parity with the in-window band below. --}}
+                    @if($flag->verdict === null)
+                        <a
+                            href="{{ route('flags.edit', $flag) }}"
+                            wire:navigate
+                            aria-label="Edit read for {{ $flag->player_name }}"
+                            title="Edit"
+                            class="absolute top-2 right-2 z-20 w-7 h-7 rounded-r7
+                                border border-border-soft bg-slate/70 backdrop-blur
+                                text-text-dim hover:text-text
+                                flex items-center justify-center
+                                transition-colors"
+                        >
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                    @endif
                     @if($index === 0)
                         {{-- Featured urgent card. showActions=false because the
                              anonymous shell's Hit/Miss buttons don't own the
@@ -107,7 +127,24 @@
             <x-section-divider color="border">In Window</x-section-divider>
 
             @foreach($this->inWindowFlags as $flag)
-                <div wire:key="in-window-{{ $flag->id }}">
+                <div wire:key="in-window-{{ $flag->id }}" class="relative">
+                    @if($flag->verdict === null)
+                        <a
+                            href="{{ route('flags.edit', $flag) }}"
+                            wire:navigate
+                            aria-label="Edit read for {{ $flag->player_name }}"
+                            title="Edit"
+                            class="absolute top-2 right-2 z-20 w-7 h-7 rounded-r7
+                                border border-border-soft bg-slate/70 backdrop-blur
+                                text-text-dim hover:text-text
+                                flex items-center justify-center
+                                transition-colors"
+                        >
+                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                            </svg>
+                        </a>
+                    @endif
                     <x-flag-card :flag="$flag" variant="in-window" />
                 </div>
             @endforeach

@@ -162,13 +162,19 @@ it('FlagLog Livewire mounts and saves a flag', function () {
     $owner = qaMakeOwner();
     $this->actingAs($owner);
 
+    // BR-008 amended: observation_note required.
+    // BR-016 amended: odds_at_flag required.
+    // BR-018: tier is derived from factor toggles, not manually set.
     Livewire::test(FlagLog::class)
         ->assertOk()
         ->set('sport', 'MLB')
         ->set('player_name', 'Test Player')
         ->set('team', 'HOU')
-        ->set('confidence_tier', 'high')
+        ->set('observation_note', 'Squaring balls up all series.')
         ->set('conversion_window_days', 2)
+        ->set('odds_at_flag', 450)
+        ->call('toggleFactor', 'platoon_advantage')
+        ->call('toggleFactor', 'wind_out')
         ->call('save')
         ->assertRedirect('/flags');
 
@@ -178,6 +184,7 @@ it('FlagLog Livewire mounts and saves a flag', function () {
     expect($flag->team)->toBe('HOU');
     expect($flag->sport->value)->toBe('MLB');
     expect($flag->verdict)->toBeNull();
+    expect($flag->odds_at_flag)->toBe(450);
 });
 
 it('ActiveFlags Livewire renders with a seeded flag', function () {

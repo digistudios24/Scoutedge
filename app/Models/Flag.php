@@ -42,6 +42,14 @@ class Flag extends Model
         'window_closes_at',
         'verdict',
         'verdict_date',
+        // BR-016 — odds tracking
+        'odds_at_flag',
+        'odds_at_close',
+        // BR-017 — sport-specific factor snapshot
+        'sport_data',
+        // BR-018 — mechanical tier assignment
+        'factors_aligned',
+        'factors_total',
     ];
 
     protected function casts(): array
@@ -54,6 +62,11 @@ class Flag extends Model
             'flagged_date' => 'date',
             'window_closes_at' => 'date',
             'verdict_date' => 'date',
+            'odds_at_flag' => 'integer',
+            'odds_at_close' => 'integer',
+            'sport_data' => 'array',
+            'factors_aligned' => 'integer',
+            'factors_total' => 'integer',
         ];
     }
 

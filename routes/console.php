@@ -14,3 +14,11 @@ Artisan::command('inspire', function () {
 Schedule::command('flags:expire')
     ->dailyAt('00:05')
     ->timezone(config('scoutedge.timezone'));
+
+// Player-roster refresh. Fetches MLB (StatsAPI), NBA + NFL (ESPN) and writes
+// public/players/*.json. Runs before the day's slate so the autocomplete
+// always reflects same-day trades / call-ups.
+Schedule::command('players:sync all')
+    ->dailyAt('05:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onFailure(fn () => \Log::warning('players:sync failed — autocomplete will keep the last-cached roster'));

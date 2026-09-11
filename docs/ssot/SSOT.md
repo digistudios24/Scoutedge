@@ -77,11 +77,16 @@ Rules are numbered `BR-nnn` and are testable (input → condition → outcome).
   and trend series are computed live from the flags table on every read. No
   materialized stats table, no cached aggregates, no denormalized counters in
   v1. Slow queries are fixed with indexes or views, not stored aggregates.
-- **BR-003 — Confidence tiers are fixed.** Exactly three: `high`, `medium`,
-  `watch`. Colors are green / amber / slate respectively and are identical across
-  every screen. Introducing a fourth tier is a SSOT change, not a config change.
-- **BR-004 — Conversion window is fixed.** Exactly three integer values: `1`,
-  `2`, `3` (days). No other values, no fractional windows, no "no window."
+- **BR-003 — Confidence tiers are fixed** (amended 2026-09-11). Exactly three:
+  `high`, `medium`, `watch`. Colors are green / amber / slate respectively and are
+  identical across every screen. Introducing a fourth tier is a SSOT change, not
+  a config change. **Tier is derived mechanically from `factors_aligned` /
+  `factors_total`** (BR-018), NOT set by gut feel: `watch` = ≤ 2 factors align;
+  `medium` = 3 to (total − 1) align; `high` = ALL factors align (== total).
+- **BR-004 — Conversion window is fixed** (amended 2026-09-11). Exactly **two**
+  integer values: `1`, `2` (days). The 3-day option was dropped because a 3-day
+  window lets the reader forget the flag before the outcome arrives; 24-48h keeps
+  data honest. Existing 3-day flags were migrated down to 2-day.
 - **BR-005 — Verdict states.** A flag's `verdict` is `null` while active, and
   becomes exactly one of `hit`, `miss`, or `expired`. Once set, it can be
   changed by the owner (correction), but a flag with a non-null verdict never
@@ -96,9 +101,33 @@ Rules are numbered `BR-nnn` and are testable (input → condition → outcome).
 - **BR-007 — Observation note limit.** The observation text is capped at 200
   characters. The UI shows a live counter (amber at 90%, red at 100%). The
   server rejects longer submissions.
-- **BR-008 — Required fields to file a flag.** `sport`, `player_name`,
-  `confidence`, `window`. `observation` and any team/position/pitcher metadata
-  are optional in v1.
+- **BR-008 — Required fields to file a flag** (amended 2026-09-11). `sport`,
+  `player_name`, `team`, `window`, `observation_note`, `odds_at_flag`. The
+  observation is now required — without a written "why" the flag has no
+  post-hoc educational value. Sport-specific factor toggles (BR-017) are
+  captured but not individually required; the total `factors_aligned` drives
+  the tier per BR-003 amended. `odds_at_close` is optional at flag time (captured
+  later, at game start).
+- **BR-016 — Odds tracking** (added 2026-09-11). Every flag captures
+  `odds_at_flag` (American odds integer at the moment of filing, required).
+  `odds_at_close` captures the American odds at game start (optional, filled in
+  later). The CLV delta (odds_at_flag − odds_at_close) is the strongest single
+  proof the read was ahead of the market, and averages across decided flags
+  become a headline stat on the PersonalStats page.
+- **BR-017 — Sport-specific factor snapshot** (added 2026-09-11). Every flag
+  carries a `sport_data` JSON payload capturing the boolean factor state for
+  its sport at flag time: MLB → 8 factors (platoon_advantage,
+  pitcher_fb_rate_favorable, pitcher_hr9_favorable, bullpen_favorable,
+  park_hr_factor_favorable, wind_out, temperature_favorable,
+  matchup_notes_favorable); NBA → 5 factors; NFL → 4 factors. The exact key set
+  is in `app/Livewire/FlagLog.php::factorKeys()`. Changing the set is a SSOT
+  amendment.
+- **BR-018 — Mechanical confidence tier from factor count** (added 2026-09-11).
+  The `factors_aligned` and `factors_total` columns are populated automatically
+  from `sport_data` at write time. `confidence_tier` is derived from that ratio
+  per BR-003 amended. The owner cannot manually override the tier — this
+  removes emotion from the pipeline and lets the stats page tell the truth about
+  whether Tier 3 actually outperforms Tier 2.
 - **BR-009 — Sports enum.** Exactly three: `MLB`, `NBA`, `NFL`. All three are
   selectable from day 1 (see Section 7). Adding a sport is a SSOT change.
 - **BR-010 — Owner provisioning.** In Phase 1 the sole owner account is created

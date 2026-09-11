@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * players:sync {sport?} — pulls the active roster for the given sport from
+ * an official public API and writes it to public/players/{sport}.json.
+ *
+ * Sources
+ *   MLB — MLB StatsAPI  https://statsapi.mlb.com (no auth, free, official)
+ *   NBA — ESPN feed     https://site.api.espn.com (no auth, per-team roster)
+ *   NFL — ESPN feed     https://site.api.espn.com (no auth, per-team roster)
+ *
+ * The file layout is identical to the seeded rosters — same `_meta` block and
+ * `players` array of `{name, team, pos}` — so the Alpine autocomplete
+ * component keeps working with no view changes.
+ *
+ * The command is registered in the scheduler to run daily at 05:00 America/New_York
+ * so the roster refreshes overnight with no manual step.
+ */
+class PlayersSyncCommand extends Command
+{
+    protected $signature = 'players:sync {sport? : mlb, nba, nfl, or omit for all}';
+
+    protected $description = 'Sync active player rosters from official APIs into public/players/*.json';
+
+    public function handle(): int
+    {
+        $sport = strtolower((string) $this->argument('sport')) ?: 'all';
+        $sports = $sport === 'all' ? ['mlb', 'nba', 'nfl'] : [$sport];
+
+        $exitOk = true;
+        foreach ($sports as $s) {
+            try {
+                $players = match ($s) {
+                    'mlb'   => $this->fetchMlb(),
+                    'nba'   => $this->fetchEspn('basketball', 'nba'),
+                    'nfl'   => $this->fetchEspn('football', 'nfl'),
+                    default => throw new \InvalidArgumentException("Unknown sport: {$s}"),
+                };
+                $this->writeJson($s, $players);
+                $this->info(sprintf('%s %s: %d players', '[OK]', strtoupper($s), count($players)));
+            } catch (\Throwable $e) {
+                $this->error(sprintf('%s %s: %s', '[FAIL]', strtoupper($s), $e->getMessage()));
+                $exitOk = false;
+            }
+        }
+
+        return $exitOk ? self::SUCCESS : self::FAILURE;
+    }
+
+    // ---------- MLB ------------------------------------------------------
+
+    /**
+     * StatsAPI returns `currentTeam.id` not the abbreviation, so we fetch the
+     * team directory first and map id → abbr.
+     *
+     * @return array<int, array{name:string, team:string, pos:string}>
+     */
+    protected function fetchMlb(): array
+    {
+        $season = (int) date('Y');
+
+        $teams = Http::timeout(30)
+            ->get('https://statsapi.mlb.com/api/v1/teams', [
+                'sportId' => 1,
+                'season'  => $season,
+            ])
+            ->throw()
+            ->json('teams', []);
+
+        $teamAbbr = [];
+        foreach ($teams as $t) {
+            if (! empty($t['id']) && ! empty($t['abbreviation'])) {
+                $teamAbbr[$t['id']] = $t['abbreviation'];
+            }
+        }
+
+        $people = Http::timeout(60)
+            ->get('https://statsapi.mlb.com/api/v1/sports/1/players', [
+                'season' => $season,
+            ])
+            ->throw()
+            ->json('people', []);
+
+        $out = [];
+        foreach ($people as $p) {
+            $name = trim((string) ($p['fullName'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $teamId = $p['currentTeam']['id'] ?? null;
+            $abbr = $teamId ? ($teamAbbr[$teamId] ?? '') : '';
+            $pos = trim((string) ($p['primaryPosition']['abbreviation'] ?? ''));
+
+            $out[] = [
+                'name' => $name,
+                'team' => $abbr,
+                'pos'  => $pos,
+            ];
+        }
+
+        return $this->uniqueSorted($out);
+    }
+
+    // ---------- ESPN (NBA + NFL) ----------------------------------------
+
+    /**
+     * @param string $sportKey  ESPN sport key (`basketball` | `football`)
+     * @param string $leagueKey ESPN league key (`nba` | `nfl`)
+     * @return array<int, array{name:string, team:string, pos:string}>
+     */
+    protected function fetchEspn(string $sportKey, string $leagueKey): array
+    {
+        $teamsResp = Http::timeout(30)
+            ->get("https://site.api.espn.com/apis/site/v2/sports/{$sportKey}/{$leagueKey}/teams")
+            ->throw()
+            ->json();
+
+        $teams = data_get($teamsResp, 'sports.0.leagues.0.teams', []);
+
+        $out = [];
+        foreach ($teams as $t) {
+            $team   = $t['team'] ?? [];
+            $teamId = $team['id'] ?? null;
+            $abbr   = trim((string) ($team['abbreviation'] ?? ''));
+            if (! $teamId || $abbr === '') {
+                continue;
+            }
+
+            try {
+                $roster = Http::timeout(30)
+                    ->get("https://site.api.espn.com/apis/site/v2/sports/{$sportKey}/{$leagueKey}/teams/{$teamId}/roster")
+                    ->throw()
+                    ->json();
+            } catch (\Throwable $e) {
+                $this->warn("  {$abbr} roster fetch failed — skipped ({$e->getMessage()})");
+                continue;
+            }
+
+            $athletes = data_get($roster, 'athletes', []);
+            // ESPN groups by position on some leagues (NFL). Flatten either shape.
+            foreach ($athletes as $group) {
+                $items = isset($group['items']) && is_array($group['items'])
+                    ? $group['items']
+                    : [$group];
+                foreach ($items as $a) {
+                    $name = trim((string) ($a['fullName'] ?? ''));
+                    $pos  = trim((string) ($a['position']['abbreviation'] ?? ''));
+                    if ($name === '') {
+                        continue;
+                    }
+                    $out[] = [
+                        'name' => $name,
+                        'team' => $abbr,
+                        'pos'  => $pos,
+                    ];
+                }
+            }
+        }
+
+        return $this->uniqueSorted($out);
+    }
+
+    // ---------- writer ---------------------------------------------------
+
+    /**
+     * @param array<int, array{name:string, team:string, pos:string}> $players
+     */
+    protected function writeJson(string $sport, array $players): void
+    {
+        $payload = [
+            '_meta' => [
+                'sport'      => strtoupper($sport),
+                'seeded_on'  => date('Y-m-d'),
+                'source'     => $sport === 'mlb'
+                    ? 'MLB StatsAPI (statsapi.mlb.com)'
+                    : 'ESPN public roster feed (site.api.espn.com)',
+                'note'       => 'Auto-synced by `php artisan players:sync '.$sport
+                    .'`. Runs daily at 05:00 America/New_York via the scheduler.',
+            ],
+            'players' => $players,
+        ];
+
+        $path = public_path("players/{$sport}.json");
+        if (! is_dir(dirname($path))) {
+            mkdir(dirname($path), 0o755, true);
+        }
+
+        // Atomic write so the browser never fetches a half-written file.
+        $tmp = $path.'.tmp';
+        file_put_contents($tmp, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)."\n");
+        rename($tmp, $path);
+    }
+
+    /**
+     * De-duplicate by (name, team) and sort by name for stable diffs.
+     *
+     * @param array<int, array{name:string, team:string, pos:string}> $in
+     * @return array<int, array{name:string, team:string, pos:string}>
+     */
+    protected function uniqueSorted(array $in): array
+    {
+        $seen = [];
+        $out  = [];
+        foreach ($in as $p) {
+            $key = mb_strtolower($p['name']).'|'.$p['team'];
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = $p;
+        }
+        usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+        return $out;
+    }
+}

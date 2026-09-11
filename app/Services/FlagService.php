@@ -45,37 +45,141 @@ class FlagService
      */
     public function createFlag(User $user, array $data): Flag
     {
-        $sport = $data['sport'] ?? null;
-        $tier = $data['confidence_tier'] ?? null;
-        $window = isset($data['conversion_window_days'])
-            ? (int) $data['conversion_window_days']
-            : null;
-        $note = $data['observation_note'] ?? '';
-
-        if (! in_array($sport, Sport::values(), true)) {
-            throw new InvalidArgumentException("Invalid sport: {$sport}");
-        }
-        if (! in_array($tier, ConfidenceTier::values(), true)) {
-            throw new InvalidArgumentException("Invalid confidence tier: {$tier}");
-        }
-        if (! in_array($window, [1, 2, 3], true)) {
-            throw new InvalidArgumentException("conversion_window_days must be 1, 2, or 3.");
-        }
-        if (mb_strlen((string) $note) > 200) {
-            throw new InvalidArgumentException('observation_note exceeds 200 characters.');
-        }
-
-        // flagged_date defaults to today in app TZ; window_closes_at is
-        // computed by the model's `creating` hook if omitted.
-        if (empty($data['flagged_date'])) {
-            $data['flagged_date'] = Carbon::today(config('app.timezone'));
-        }
+        $data = $this->normalizeWriteData($data);
 
         // Verdict fields never flow in through create — set via
         // recordVerdict() / markExpired() only. Strip defensively.
         unset($data['verdict'], $data['verdict_date'], $data['user_id']);
 
         return $user->flags()->create($data);
+    }
+
+    /**
+     * Update an active flag (verdict IS NULL). Per SSOT BR-005 a decided
+     * flag is locked — corrections go through a separate ADR'd path.
+     * Recomputes window_closes_at when flagged_date or window changes.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateFlag(Flag $flag, array $data): Flag
+    {
+        if ($flag->verdict !== null) {
+            throw new InvalidArgumentException(
+                "Flag {$flag->id} is decided (verdict={$flag->verdict->value}); edits are locked."
+            );
+        }
+
+        $data = $this->normalizeWriteData($data, forUpdate: true);
+
+        // Never allow verdict or ownership to flow through edit.
+        unset($data['verdict'], $data['verdict_date'], $data['user_id']);
+
+        // Recompute window_closes_at when the inputs change.
+        $flaggedDate = $data['flagged_date'] ?? $flag->flagged_date;
+        $window = $data['conversion_window_days'] ?? $flag->conversion_window_days;
+        if (isset($data['flagged_date']) || isset($data['conversion_window_days'])) {
+            $base = $flaggedDate instanceof \DateTimeInterface
+                ? Carbon::parse($flaggedDate)
+                : Carbon::parse((string) $flaggedDate);
+            $data['window_closes_at'] = $base->addDays((int) $window)->toDateString();
+        }
+
+        $flag->fill($data)->save();
+
+        return $flag->refresh();
+    }
+
+    /**
+     * Shared write-path normaliser: validates the closed sets (BR-003/004/
+     * 007/008/009) and coerces the sport_data / factor counts / odds fields.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function normalizeWriteData(array $data, bool $forUpdate = false): array
+    {
+        $sport = $data['sport'] ?? null;
+        $tier = $data['confidence_tier'] ?? null;
+        $window = isset($data['conversion_window_days'])
+            ? (int) $data['conversion_window_days']
+            : null;
+        $note = $data['observation_note'] ?? null;
+
+        // On create every closed-set field must be present. On update, only
+        // validate the ones the caller actually included.
+        if ($sport !== null && ! in_array($sport, Sport::values(), true)) {
+            throw new InvalidArgumentException("Invalid sport: {$sport}");
+        } elseif (! $forUpdate && $sport === null) {
+            throw new InvalidArgumentException('sport is required.');
+        }
+
+        if ($tier !== null && ! in_array($tier, ConfidenceTier::values(), true)) {
+            throw new InvalidArgumentException("Invalid confidence tier: {$tier}");
+        } elseif (! $forUpdate && $tier === null) {
+            throw new InvalidArgumentException('confidence_tier is required.');
+        }
+
+        // BR-004 amended — window is {1, 2} only. 3-day rejected outright.
+        if ($window !== null && ! in_array($window, [1, 2], true)) {
+            throw new InvalidArgumentException('conversion_window_days must be 1 or 2 (BR-004 as amended 2026-09-11).');
+        } elseif (! $forUpdate && $window === null) {
+            throw new InvalidArgumentException('conversion_window_days is required.');
+        }
+
+        // BR-008 amended — observation_note is now required (empty = misuse).
+        if ($note !== null && mb_strlen((string) $note) > 200) {
+            throw new InvalidArgumentException('observation_note exceeds 200 characters.');
+        }
+        if (! $forUpdate && (! is_string($note) || trim($note) === '')) {
+            throw new InvalidArgumentException('observation_note is required (BR-008 as amended 2026-09-11).');
+        }
+
+        // Odds — American odds integer, e.g. -110, +250. Reject 0 and unrealistically large.
+        foreach (['odds_at_flag', 'odds_at_close'] as $col) {
+            if (array_key_exists($col, $data) && $data[$col] !== null) {
+                $v = (int) $data[$col];
+                if ($v === 0 || abs($v) > 30000) {
+                    throw new InvalidArgumentException("Invalid {$col}: must be a nonzero American-odds integer within ±30000.");
+                }
+                $data[$col] = $v;
+            }
+        }
+
+        // Sport-specific factor snapshot — accept any shape here; the form
+        // layer validates per-sport keys. Just refuse strings/objects.
+        if (array_key_exists('sport_data', $data) && $data['sport_data'] !== null && ! is_array($data['sport_data'])) {
+            throw new InvalidArgumentException('sport_data must be an associative array.');
+        }
+
+        // Factor counts — bounded 0..factors_total.
+        if (isset($data['factors_aligned'])) {
+            $data['factors_aligned'] = max(0, min(20, (int) $data['factors_aligned']));
+        }
+        if (isset($data['factors_total'])) {
+            $data['factors_total'] = max(0, min(20, (int) $data['factors_total']));
+        }
+
+        if (! $forUpdate && empty($data['flagged_date'])) {
+            $data['flagged_date'] = Carbon::today(config('app.timezone'));
+        }
+
+        return $data;
+    }
+
+    /**
+     * Total canonical factor slots for a sport — used by the UI to compute
+     * `factors_total` and by the pick card to render "5/5". Adjust when
+     * the sport's schema changes.
+     */
+    public static function factorsTotalForSport(string|Sport $sport): int
+    {
+        $key = $sport instanceof Sport ? $sport->value : $sport;
+        return match ($key) {
+            'MLB' => 8,   // pitcher hand, batter hand, FB%, HR/9, bullpen, park, wind, temp
+            'NBA' => 5,   // DvP, pace, rest, minutes context, starter
+            'NFL' => 4,   // def rank, snap trend, blowout risk, share trend
+            default => 0,
+        };
     }
 
     /**
@@ -349,6 +453,133 @@ class FlagService
         }
 
         return $series;
+    }
+
+    /**
+     * Hit rate broken down by observation type (BR-018 amended).
+     *   'eye_test_only' — observation_note filled, sport_data absent/empty
+     *   'data_backed'   — sport_data present, observation_note empty (rare)
+     *   'both'          — both filled (the default target for tier 3)
+     *
+     * NULL bucket means no decided flags of that type in range.
+     *
+     * @return array{eye_test_only:?float, data_backed:?float, both:?float}
+     */
+    public function hitRateByObservationType(User $user, int $days = 60): array
+    {
+        $flags = Flag::query()
+            ->select(['verdict', 'observation_note', 'sport_data'])
+            ->where('user_id', $user->id)
+            ->whereIn('verdict', Verdict::decided())
+            ->where('verdict_date', '>=', $this->windowStart($days))
+            ->get();
+
+        $buckets = [
+            'eye_test_only' => ['hits' => 0, 'misses' => 0],
+            'data_backed'   => ['hits' => 0, 'misses' => 0],
+            'both'          => ['hits' => 0, 'misses' => 0],
+        ];
+
+        foreach ($flags as $f) {
+            $hasNote = is_string($f->observation_note) && trim($f->observation_note) !== '';
+            $hasData = is_array($f->sport_data) && ! empty($f->sport_data);
+            $bucket = match (true) {
+                $hasNote && $hasData => 'both',
+                $hasNote             => 'eye_test_only',
+                $hasData             => 'data_backed',
+                default              => null,
+            };
+            if ($bucket === null) {
+                continue;
+            }
+            $verdictVal = $f->verdict instanceof Verdict ? $f->verdict->value : $f->verdict;
+            if ($verdictVal === 'hit') {
+                $buckets[$bucket]['hits']++;
+            } elseif ($verdictVal === 'miss') {
+                $buckets[$bucket]['misses']++;
+            }
+        }
+
+        return array_map(function ($b) {
+            $denom = $b['hits'] + $b['misses'];
+            return $denom === 0 ? null : round($b['hits'] / $denom, 4);
+        }, $buckets);
+    }
+
+    /**
+     * Hit rate broken down by day-lag = verdict_date − flagged_date.
+     * Buckets: '0d' (same day), '1d' (next day), '2d+' (2 or more days).
+     *
+     * @return array{'0d':?float, '1d':?float, '2d+':?float}
+     */
+    public function hitRateByDayLag(User $user, int $days = 60): array
+    {
+        $rows = Flag::query()
+            ->select(['verdict', 'flagged_date', 'verdict_date'])
+            ->where('user_id', $user->id)
+            ->whereIn('verdict', Verdict::decided())
+            ->where('verdict_date', '>=', $this->windowStart($days))
+            ->get();
+
+        $buckets = [
+            '0d'  => ['hits' => 0, 'misses' => 0],
+            '1d'  => ['hits' => 0, 'misses' => 0],
+            '2d+' => ['hits' => 0, 'misses' => 0],
+        ];
+
+        foreach ($rows as $r) {
+            // Carbon 3's diffInDays returns a float; cast so the bucket
+            // matcher below doesn't silently drop 1-day-lag rows.
+            $diff = (int) Carbon::parse($r->flagged_date)->diffInDays(Carbon::parse($r->verdict_date));
+            $bucket = match (true) {
+                $diff <= 0 => '0d',
+                $diff === 1 => '1d',
+                default => '2d+',
+            };
+            $v = $r->verdict instanceof Verdict ? $r->verdict->value : $r->verdict;
+            if ($v === 'hit') {
+                $buckets[$bucket]['hits']++;
+            } elseif ($v === 'miss') {
+                $buckets[$bucket]['misses']++;
+            }
+        }
+
+        return array_map(function ($b) {
+            $d = $b['hits'] + $b['misses'];
+            return $d === 0 ? null : round($b['hits'] / $d, 4);
+        }, $buckets);
+    }
+
+    /**
+     * Average closing-line-value delta across decided flags with BOTH
+     * odds_at_flag AND odds_at_close set. Positive value = your flag beat
+     * the closing line, which is the strongest evidence your read was
+     * ahead of the market. Returns NULL if no qualifying flags.
+     *
+     * CLV = odds_at_flag - odds_at_close (in American-odds points, positive
+     * means you got a better price than the closing line).
+     */
+    public function averageCLV(User $user, int $days = 60): ?float
+    {
+        $rows = Flag::query()
+            ->select(['odds_at_flag', 'odds_at_close'])
+            ->where('user_id', $user->id)
+            ->whereIn('verdict', Verdict::decided())
+            ->whereNotNull('odds_at_flag')
+            ->whereNotNull('odds_at_close')
+            ->where('verdict_date', '>=', $this->windowStart($days))
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        $sum = 0;
+        foreach ($rows as $r) {
+            $sum += ((int) $r->odds_at_flag) - ((int) $r->odds_at_close);
+        }
+
+        return round($sum / $rows->count(), 2);
     }
 
     /**

@@ -59,6 +59,9 @@ class PersonalStats extends Component
             $this->bySport,
             $this->byConfidence,
             $this->byWindow,
+            $this->byObservationType,
+            $this->byDayLag,
+            $this->averageCLV,
             $this->trend,
             $this->streak,
             $this->hasEnoughData,
@@ -153,6 +156,43 @@ class PersonalStats extends Component
     public function byWindow(): array
     {
         return $this->svc()->hitRateByWindow(auth()->user(), $this->range);
+    }
+
+    /**
+     * Hit rate by observation type (SSOT BR-018 amended):
+     * eye_test_only | data_backed | both. NULL bucket = no decided
+     * flags of that type in range.
+     *
+     * @return array{eye_test_only:?float, data_backed:?float, both:?float}
+     */
+    #[Computed]
+    public function byObservationType(): array
+    {
+        return $this->svc()->hitRateByObservationType(auth()->user(), $this->range);
+    }
+
+    /**
+     * Hit rate by day lag (verdict_date − flagged_date). Buckets:
+     * '0d' | '1d' | '2d+'. NULL bucket = no decided flags in that
+     * lag within range.
+     *
+     * @return array{'0d':?float, '1d':?float, '2d+':?float}
+     */
+    #[Computed]
+    public function byDayLag(): array
+    {
+        return $this->svc()->hitRateByDayLag(auth()->user(), $this->range);
+    }
+
+    /**
+     * Average closing-line-value delta across decided flags with both
+     * odds_at_flag and odds_at_close present. Positive = you beat the
+     * closing line. NULL when no qualifying flags in range.
+     */
+    #[Computed]
+    public function averageCLV(): ?float
+    {
+        return $this->svc()->averageCLV(auth()->user(), $this->range);
     }
 
     /** @return array<int, array{date:string, rate:float|null}> */

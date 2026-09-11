@@ -1,29 +1,45 @@
 {{--
-    FlagLog — 30-second flag entry form.
-    Mirrors design/design_handoff_scoutedge/ScoutEdge.dc.html Screen 1.
+    FlagLog — 30-second flag entry form (amended 2026-09-11).
 
-    Layout note: layouts.app renders the owner bottom nav after this slot.
-    On this screen the sticky "File Flag" CTA IS the bottom action; the
-    fixed positioning + navy gradient below cover the nav visually. Users
-    exit via the top-right close button.
+    Serves TWO modes off the same component:
+      · CREATE — /flags/new     (title "File a read.", CTA "File Flag")
+      · EDIT   — /flags/{flag}/edit (title "Edit read.", CTA "Save Changes")
+
+    SSOT amendments reflected here:
+      · window is {1, 2} only — no 3-day button.
+      · observation_note is REQUIRED.
+      · confidence tier is DERIVED from the sport-specific factor toggles;
+        the tier row is read-only + labelled auto.
+      · new odds row: odds_at_flag (required), odds_at_close (optional).
 --}}
 @php
     $sportValue = $this->sport->value;
     $tierValue = $this->confidence_tier->value;
     $window = $this->conversion_window_days;
+    $isEdit = $this->isEditMode;
 
     $count = $this->noteCharCount;
     $counterColor = $count >= 200
         ? 'text-red'
         : ($count >= 180 ? 'text-amber' : 'text-slate-edge');
 
-    // Optional right-aligned player metadata tag ("HOU · DH").
+    $aligned = $this->factorsAligned;
+    $total = $this->factorsTotal;
+
+    $tierMeta = [
+        'high'   => ['label' => 'High',   'sub' => 'TIER 3'],
+        'medium' => ['label' => 'Medium', 'sub' => 'TIER 2'],
+        'watch'  => ['label' => 'Watch',  'sub' => 'TIER 1'],
+    ];
+
     $meta = trim($this->team);
     if (trim((string) $this->position) !== '') {
         $meta = $meta === ''
             ? trim((string) $this->position)
             : $meta . ' · ' . trim((string) $this->position);
     }
+
+    $factors = $this->factorKeys();
 @endphp
 
 <div class="min-h-screen bg-navy pb-40">
@@ -31,8 +47,12 @@
     <div class="px-6 pt-6 pb-5">
         <div class="flex justify-between items-start mb-5">
             <div>
-                <x-eyebrow color="green" class="mb-1">New Flag</x-eyebrow>
-                <h1 class="text-title text-text m-0">File a read.</h1>
+                <x-eyebrow color="green" class="mb-1">
+                    {{ $isEdit ? 'Edit Flag' : 'New Flag' }}
+                </x-eyebrow>
+                <h1 class="text-title text-text m-0">
+                    {{ $isEdit ? 'Edit read.' : 'File a read.' }}
+                </h1>
             </div>
             <a
                 href="{{ route('flags.index') }}"
@@ -84,7 +104,62 @@
             @enderror
         </div>
 
-        {{-- 2. Player name (with Alpine client-side autocomplete) ------ --}}
+        {{-- 2. Sport-specific factor panel ------------------------ --}}
+        <div>
+            <div class="flex justify-between items-center mb-2.5">
+                <x-eyebrow>Factors</x-eyebrow>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono text-mono-lg text-text leading-none">
+                        {{ $aligned }} / {{ $total }}
+                    </span>
+                    <span class="text-nano uppercase text-text-dim tracking-widest">factors</span>
+                    <span class="text-slate-edge" aria-hidden="true">·</span>
+                    <span class="font-mono text-mono-xs uppercase tracking-widest
+                        @if($tierValue === 'high') text-green
+                        @elseif($tierValue === 'medium') text-amber
+                        @else text-watch
+                        @endif">
+                        {{ $tierMeta[$tierValue]['sub'] }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2" role="group" aria-label="Sport-specific factors">
+                @foreach ($factors as $f)
+                    @php $on = (bool) ($this->sport_data[$f['key']] ?? false); @endphp
+                    <button
+                        type="button"
+                        wire:click="toggleFactor('{{ $f['key'] }}')"
+                        aria-pressed="{{ $on ? 'true' : 'false' }}"
+                        class="flex items-center justify-between gap-2 px-3 py-2.5
+                            rounded-r10 border text-left transition-all duration-150
+                            @if($on) bg-green/[0.08] border-green
+                            @else bg-slate border-border-soft hover:border-border-soft/80
+                            @endif"
+                    >
+                        <span class="text-[12px] font-medium leading-tight
+                            @if($on) text-text @else text-text-mid @endif">
+                            {{ $f['label'] }}
+                        </span>
+                        <span
+                            aria-hidden="true"
+                            class="flex-none w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold border
+                                @if($on) bg-green text-canvas border-green
+                                @else bg-transparent text-text-dim border-border-soft
+                                @endif"
+                        >
+                            @if($on)
+                                &check;
+                            @else
+                                &nbsp;
+                            @endif
+                        </span>
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        {{-- 3. Player name (with Alpine client-side autocomplete) ------ --}}
         <div
             x-data="playerAutocomplete()"
             x-init="init()"
@@ -162,7 +237,7 @@
                     </div>
                 </div>
 
-                {{-- "No match" hint (still allows free typing) --}}
+                {{-- "No match" hint --}}
                 <div
                     x-show="showList && query.length >= 2 && matches.length === 0 && !loading"
                     x-transition.opacity.duration.100ms
@@ -175,8 +250,6 @@
                 </div>
             </div>
 
-            {{-- Team + position: auto-filled on autocomplete select, still
-                 editable manually. BR-008 required fields visible + reachable. --}}
             <div class="mt-2 grid grid-cols-[1fr_1fr] gap-2">
                 <input
                     type="text"
@@ -211,10 +284,54 @@
             @enderror
         </div>
 
-        {{-- 3. Observation textarea ------------------------------ --}}
+        {{-- 4. Odds row ------------------------------------------- --}}
+        <div>
+            <x-eyebrow class="mb-2.5">Odds</x-eyebrow>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <input
+                        type="text"
+                        wire:model.blur="odds_at_flag"
+                        inputmode="numeric"
+                        placeholder="-110"
+                        aria-label="Odds at flag"
+                        required
+                        class="w-full px-3 py-3 bg-slate border border-border-soft rounded-r10
+                            font-mono text-mono-md text-text placeholder:text-text-dim
+                            outline-none focus:border-green/60 transition-colors"
+                    >
+                    <p class="mt-1 text-nano uppercase text-text-dim tracking-widest">
+                        Odds at flag · required
+                    </p>
+                </div>
+                <div>
+                    <input
+                        type="text"
+                        wire:model.blur="odds_at_close"
+                        inputmode="numeric"
+                        placeholder="+250"
+                        aria-label="Odds at close"
+                        class="w-full px-3 py-3 bg-slate border border-border-soft rounded-r10
+                            font-mono text-mono-md text-text placeholder:text-text-dim
+                            outline-none focus:border-green/60 transition-colors"
+                    >
+                    <p class="mt-1 text-nano uppercase text-text-dim tracking-widest">
+                        Odds at close · add later
+                    </p>
+                </div>
+            </div>
+            @error('odds_at_flag')
+                <p class="mt-2 text-meta text-red">{{ $message }}</p>
+            @enderror
+            @error('odds_at_close')
+                <p class="mt-1 text-meta text-red">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- 5. Observation textarea ------------------------------ --}}
         <div>
             <div class="flex justify-between items-center mb-2.5">
-                <x-eyebrow>What you saw</x-eyebrow>
+                <x-eyebrow>What you saw · required</x-eyebrow>
                 <span class="font-mono text-mono-xs {{ $counterColor }} tracking-normal">
                     {{ $count }} / 200
                 </span>
@@ -223,6 +340,7 @@
                 wire:model.live.debounce.150ms="observation_note"
                 maxlength="200"
                 rows="4"
+                required
                 placeholder="What did you see? Bat speed, timing, matchup, weather…"
                 aria-label="Observation"
                 class="w-full px-4 py-4 bg-slate border border-border-soft rounded-r12
@@ -234,58 +352,56 @@
             @enderror
         </div>
 
-        {{-- 4. Confidence tier ----------------------------------- --}}
+        {{-- 6. Confidence tier (auto, read-only) ----------------- --}}
         <div>
-            <x-eyebrow class="mb-2.5">Confidence</x-eyebrow>
-            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Confidence">
-                @php
-                    $tiers = [
-                        ['value' => 'high',   'label' => 'High',   'sub' => 'TIER 1'],
-                        ['value' => 'medium', 'label' => 'Medium', 'sub' => 'TIER 2'],
-                        ['value' => 'watch',  'label' => 'Watch',  'sub' => 'TIER 3'],
-                    ];
-                @endphp
-                @foreach ($tiers as $t)
-                    @php $active = $tierValue === $t['value']; @endphp
-                    <button
-                        type="button"
-                        wire:click="$set('confidence_tier', '{{ $t['value'] }}')"
-                        role="radio"
-                        aria-checked="{{ $active ? 'true' : 'false' }}"
-                        class="py-3.5 px-2 rounded-r12 text-left border transition-all duration-150
+            <div class="flex justify-between items-baseline mb-2.5">
+                <x-eyebrow>Confidence</x-eyebrow>
+                <span class="text-nano uppercase text-text-dim tracking-widest">
+                    Auto · from factors
+                </span>
+            </div>
+            <div class="grid grid-cols-3 gap-2" role="group" aria-label="Confidence (derived)">
+                @foreach (['watch', 'medium', 'high'] as $tv)
+                    @php $active = $tierValue === $tv; @endphp
+                    <div
+                        aria-current="{{ $active ? 'true' : 'false' }}"
+                        class="py-3.5 px-2 rounded-r12 text-left border transition-all duration-150 cursor-default
                             @if($active) bg-green/10 border-green
-                            @else bg-slate border-border-soft hover:border-border-soft/80
+                            @else bg-slate border-border-soft opacity-60
                             @endif"
                     >
                         <x-tier-dot
-                            :tier="$t['value']"
-                            :glow="$active && $t['value'] === 'high'"
+                            :tier="$tv"
+                            :glow="$active && $tv === 'high'"
                             :srLabel="false"
                             class="mb-2"
                         />
                         <div class="text-[13px] font-semibold tracking-[0.02em]
                             @if($active) text-text @else text-text-mid @endif">
-                            {{ $t['label'] }}
+                            {{ $tierMeta[$tv]['label'] }}
                         </div>
                         <div class="font-mono text-mono-nano mt-0.5
-                            @if($active && $t['value'] === 'high') text-green
+                            @if($active && $tv === 'high') text-green
                             @elseif($active) text-text-mid
                             @else text-text-dim @endif">
-                            {{ $t['sub'] }}
+                            {{ $tierMeta[$tv]['sub'] }}
                         </div>
-                    </button>
+                    </div>
                 @endforeach
             </div>
+            <p class="mt-2 text-nano uppercase text-text-dim tracking-widest">
+                Tier is set automatically by factor count.
+            </p>
             @error('confidence_tier')
                 <p class="mt-2 text-meta text-red">{{ $message }}</p>
             @enderror
         </div>
 
-        {{-- 5. Conversion window --------------------------------- --}}
+        {{-- 7. Conversion window (1 / 2 only) -------------------- --}}
         <div>
             <x-eyebrow class="mb-2.5">Conversion window</x-eyebrow>
-            <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Conversion window">
-                @foreach ([1, 2, 3] as $days)
+            <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Conversion window">
+                @foreach ([1, 2] as $days)
                     @php $active = $window === $days; @endphp
                     <button
                         type="button"
@@ -313,14 +429,11 @@
             @enderror
         </div>
 
-        {{-- Non-visible submit — lets Return-key submit the form
-             per README.md ("return-key submit"). --}}
+        {{-- Non-visible submit — Return-key form submit. --}}
         <button type="submit" class="sr-only" tabindex="-1">Submit</button>
     </form>
 
-    {{-- Alpine player-autocomplete component ------------------------- --}}
-    {{-- Loads the sport-appropriate JSON from /public/players/*.json, --}}
-    {{-- filters client-side, auto-fills team + position on select.    --}}
+    {{-- Alpine player-autocomplete component (unchanged). --}}
     <script>
         function playerAutocomplete() {
             return {
@@ -334,7 +447,6 @@
                 closeTimer: null,
 
                 init() {
-                    // Fire the initial load; x-effect will keep it in sync with sport.
                     this.load(this.$wire.get('sport'));
                 },
 
@@ -358,7 +470,6 @@
                         this.all = [];
                     }
                     this.loading = false;
-                    // Re-filter in case user is already typing.
                     this.filter();
                 },
 
@@ -375,18 +486,15 @@
                     this.query = p.name;
                     this.matches = [];
                     this.showList = false;
-                    // Batch-update Livewire so the team + position tags render immediately.
                     this.$wire.set('player_name', p.name);
                     this.$wire.set('team', p.team);
                     this.$wire.set('position', p.pos);
                 },
 
                 closeSoon() {
-                    // Delay so click-select can fire before the list vanishes.
                     clearTimeout(this.closeTimer);
                     this.closeTimer = setTimeout(() => {
                         this.showList = false;
-                        // Sync free-typed value to Livewire on blur.
                         if (this.query) this.$wire.set('player_name', this.query);
                     }, 180);
                 },
@@ -394,8 +502,7 @@
         }
     </script>
 
-    {{-- Sticky File Flag CTA ---------------------------------------- --}}
-    {{-- Covers the layout's owner bottom nav on this screen. --}}
+    {{-- Sticky File Flag / Save Changes CTA -------------------------- --}}
     <div class="fixed bottom-0 left-0 right-0 z-50 px-6 pt-5 pb-8 pointer-events-none"
          style="background: linear-gradient(to top, #0A0E1A 60%, rgba(10,14,26,0) 100%);">
         <div class="max-w-2xl mx-auto pointer-events-auto">
@@ -412,8 +519,12 @@
                     disabled:opacity-40 disabled:cursor-not-allowed
                     disabled:shadow-none"
             >
-                <span wire:loading.remove wire:target="save">File Flag</span>
-                <span wire:loading wire:target="save">Filing…</span>
+                <span wire:loading.remove wire:target="save">
+                    {{ $isEdit ? 'Save Changes' : 'File Flag' }}
+                </span>
+                <span wire:loading wire:target="save">
+                    {{ $isEdit ? 'Saving…' : 'Filing…' }}
+                </span>
                 <span class="font-mono text-[11px] opacity-60 tracking-[0.1em] text-canvas"
                       wire:loading.remove wire:target="save"
                       aria-hidden="true">&#x21B5;</span>

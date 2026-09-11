@@ -1,55 +1,7260 @@
 {
-  "_meta": {
-    "sport": "MLB",
-    "seeded_on": "2026-09-07",
-    "note": "Seed list of active MLB players commonly used for HR prop reads. Add/edit as needed — file is served statically from /players/mlb.json. Full roster refresh is a season-open task."
-  },
-  "players": [
-    {"name": "Aaron Judge",         "team": "NYY", "pos": "RF"},
-    {"name": "Yordan Alvarez",      "team": "HOU", "pos": "DH"},
-    {"name": "Kyle Tucker",         "team": "HOU", "pos": "RF"},
-    {"name": "Shohei Ohtani",       "team": "LAD", "pos": "DH"},
-    {"name": "Mookie Betts",        "team": "LAD", "pos": "RF"},
-    {"name": "Freddie Freeman",     "team": "LAD", "pos": "1B"},
-    {"name": "Juan Soto",           "team": "NYM", "pos": "RF"},
-    {"name": "Bryce Harper",        "team": "PHI", "pos": "1B"},
-    {"name": "Kyle Schwarber",      "team": "PHI", "pos": "DH"},
-    {"name": "Corbin Carroll",      "team": "ARI", "pos": "LF"},
-    {"name": "Ronald Acuña Jr.",    "team": "ATL", "pos": "RF"},
-    {"name": "Matt Olson",          "team": "ATL", "pos": "1B"},
-    {"name": "Austin Riley",        "team": "ATL", "pos": "3B"},
-    {"name": "Marcell Ozuna",       "team": "ATL", "pos": "DH"},
-    {"name": "Riley Greene",        "team": "DET", "pos": "CF"},
-    {"name": "Kerry Carpenter",     "team": "DET", "pos": "DH"},
-    {"name": "Jose Ramirez",        "team": "CLE", "pos": "3B"},
-    {"name": "Rafael Devers",       "team": "BOS", "pos": "3B"},
-    {"name": "Vladimir Guerrero Jr.","team": "TOR", "pos": "1B"},
-    {"name": "Bo Bichette",         "team": "TOR", "pos": "SS"},
-    {"name": "Julio Rodriguez",     "team": "SEA", "pos": "CF"},
-    {"name": "Cal Raleigh",         "team": "SEA", "pos": "C"},
-    {"name": "Adley Rutschman",     "team": "BAL", "pos": "C"},
-    {"name": "Gunnar Henderson",    "team": "BAL", "pos": "SS"},
-    {"name": "Anthony Santander",   "team": "TOR", "pos": "RF"},
-    {"name": "William Contreras",   "team": "MIL", "pos": "C"},
-    {"name": "Christian Yelich",    "team": "MIL", "pos": "LF"},
-    {"name": "Pete Alonso",         "team": "NYM", "pos": "1B"},
-    {"name": "Francisco Lindor",    "team": "NYM", "pos": "SS"},
-    {"name": "Elly De La Cruz",     "team": "CIN", "pos": "SS"},
-    {"name": "Spencer Steer",       "team": "CIN", "pos": "1B"},
-    {"name": "Bobby Witt Jr.",      "team": "KC",  "pos": "SS"},
-    {"name": "Salvador Perez",      "team": "KC",  "pos": "C"},
-    {"name": "Manny Machado",       "team": "SD",  "pos": "3B"},
-    {"name": "Fernando Tatis Jr.",  "team": "SD",  "pos": "RF"},
-    {"name": "Xander Bogaerts",     "team": "SD",  "pos": "SS"},
-    {"name": "Mike Trout",          "team": "LAA", "pos": "CF"},
-    {"name": "Luis Robert Jr.",     "team": "CWS", "pos": "CF"},
-    {"name": "Yandy Diaz",          "team": "TB",  "pos": "1B"},
-    {"name": "Josh Naylor",         "team": "ARI", "pos": "1B"},
-    {"name": "CJ Abrams",           "team": "WSH", "pos": "SS"},
-    {"name": "James Wood",          "team": "WSH", "pos": "LF"},
-    {"name": "Wyatt Langford",      "team": "TEX", "pos": "LF"},
-    {"name": "Marcus Semien",       "team": "TEX", "pos": "2B"},
-    {"name": "Adolis Garcia",       "team": "TEX", "pos": "RF"},
-    {"name": "Willy Adames",        "team": "SF",  "pos": "SS"}
-  ]
+    "_meta": {
+        "sport": "MLB",
+        "seeded_on": "2026-09-11",
+        "source": "MLB StatsAPI (statsapi.mlb.com)",
+        "note": "Auto-synced by `php artisan players:sync mlb`. Runs daily at 05:00 America\/New_York via the scheduler."
+    },
+    "players": [
+        {
+            "name": "A.J. Ewing",
+            "team": "NYM",
+            "pos": "CF"
+        },
+        {
+            "name": "A.J. Minter",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Aaron Ashby",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Aaron Brooks",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Aaron Bummer",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Aaron Civale",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Aaron Judge",
+            "team": "NYY",
+            "pos": "RF"
+        },
+        {
+            "name": "Aaron Nola",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Abimelec Ortiz",
+            "team": "WSH",
+            "pos": "1B"
+        },
+        {
+            "name": "Abner Uribe",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Adael Amador",
+            "team": "COL",
+            "pos": "2B"
+        },
+        {
+            "name": "Adam Frazier",
+            "team": "LAA",
+            "pos": "2B"
+        },
+        {
+            "name": "Adam Macko",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Addison Barger",
+            "team": "TOR",
+            "pos": "RF"
+        },
+        {
+            "name": "Adley Rutschman",
+            "team": "BOS",
+            "pos": "C"
+        },
+        {
+            "name": "Adolis García",
+            "team": "PHI",
+            "pos": "RF"
+        },
+        {
+            "name": "Adrian Del Castillo",
+            "team": "AZ",
+            "pos": "DH"
+        },
+        {
+            "name": "Adrian Houser",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Adrian Morejon",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Agustín Ramírez",
+            "team": "MIA",
+            "pos": "DH"
+        },
+        {
+            "name": "AJ Blubaugh",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "AJ Smith-Shawver",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Alan Rangel",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Alan Roden",
+            "team": "MIN",
+            "pos": "RF"
+        },
+        {
+            "name": "Albert Suárez",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Alec Bohm",
+            "team": "PHI",
+            "pos": "3B"
+        },
+        {
+            "name": "Alec Burleson",
+            "team": "STL",
+            "pos": "1B"
+        },
+        {
+            "name": "Alec Gamboa",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Alejandro Kirk",
+            "team": "TOR",
+            "pos": "C"
+        },
+        {
+            "name": "Alejandro Osuna",
+            "team": "TEX",
+            "pos": "LF"
+        },
+        {
+            "name": "Alek Jacob",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Alek Manoah",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Alek Thomas",
+            "team": "LAD",
+            "pos": "CF"
+        },
+        {
+            "name": "Alex Bregman",
+            "team": "CHC",
+            "pos": "3B"
+        },
+        {
+            "name": "Alex Call",
+            "team": "LAD",
+            "pos": "LF"
+        },
+        {
+            "name": "Alex Cook",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Alex Freeland",
+            "team": "LAD",
+            "pos": "2B"
+        },
+        {
+            "name": "Alex Hoppe",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Alex Jackson",
+            "team": "MIN",
+            "pos": "C"
+        },
+        {
+            "name": "Alex Lange",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Alex McFarlane",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Alex Vesia",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Ali Sánchez",
+            "team": "NYY",
+            "pos": "C"
+        },
+        {
+            "name": "Alika Williams",
+            "team": "ATH",
+            "pos": "SS"
+        },
+        {
+            "name": "Alimber Santa",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Amed Rosario",
+            "team": "NYY",
+            "pos": "3B"
+        },
+        {
+            "name": "Andre Granillo",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Andre Pallante",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Abbott",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Alvarez",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Benintendi",
+            "team": "CWS",
+            "pos": "DH"
+        },
+        {
+            "name": "Andrew Hoffmann",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Kittredge",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Knizner",
+            "team": "SF",
+            "pos": "C"
+        },
+        {
+            "name": "Andrew McCutchen",
+            "team": "TEX",
+            "pos": "DH"
+        },
+        {
+            "name": "Andrew Morris",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Nardi",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Painter",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Pinckney",
+            "team": "WSH",
+            "pos": "LF"
+        },
+        {
+            "name": "Andrew Sears",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Andrew Vaughn",
+            "team": "MIL",
+            "pos": "1B"
+        },
+        {
+            "name": "Andrew Velazquez",
+            "team": "KC",
+            "pos": "SS"
+        },
+        {
+            "name": "Andrew Wantz",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Andruw Monasterio",
+            "team": "BOS",
+            "pos": "SS"
+        },
+        {
+            "name": "Andrés Chaparro",
+            "team": "WSH",
+            "pos": "1B"
+        },
+        {
+            "name": "Andrés Giménez",
+            "team": "TOR",
+            "pos": "SS"
+        },
+        {
+            "name": "Andrés Muñoz",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Andy Ibáñez",
+            "team": "NYM",
+            "pos": "2B"
+        },
+        {
+            "name": "Andy Pages",
+            "team": "LAD",
+            "pos": "CF"
+        },
+        {
+            "name": "Angel Chivilli",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Angel Genao",
+            "team": "CLE",
+            "pos": "2B"
+        },
+        {
+            "name": "Angel Martínez",
+            "team": "CLE",
+            "pos": "LF"
+        },
+        {
+            "name": "Angel Zerpa",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Anthony Banda",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Anthony Bender",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Anthony Gose",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Anthony Kay",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Anthony Molina",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Anthony Nunez",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Anthony Seigler",
+            "team": "BOS",
+            "pos": "2B"
+        },
+        {
+            "name": "Anthony Volpe",
+            "team": "NYY",
+            "pos": "SS"
+        },
+        {
+            "name": "Antoine Kelly",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Antonio Senzatela",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Antwone Kelly",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Aramis Garcia",
+            "team": "AZ",
+            "pos": "C"
+        },
+        {
+            "name": "Aroldis Chapman",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Austin Hays",
+            "team": "SD",
+            "pos": "LF"
+        },
+        {
+            "name": "Austin Hedges",
+            "team": "CLE",
+            "pos": "C"
+        },
+        {
+            "name": "Austin Martin",
+            "team": "MIN",
+            "pos": "RF"
+        },
+        {
+            "name": "Austin Peterson",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Austin Riley",
+            "team": "ATL",
+            "pos": "3B"
+        },
+        {
+            "name": "Austin Slater",
+            "team": "TB",
+            "pos": "RF"
+        },
+        {
+            "name": "Austin Voth",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Austin Warren",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Austin Wells",
+            "team": "NYY",
+            "pos": "C"
+        },
+        {
+            "name": "Austin Wynns",
+            "team": "TEX",
+            "pos": "C"
+        },
+        {
+            "name": "Bailey Falter",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Bailey Ober",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Beau Brieske",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Beck Way",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Ben Bowden",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Ben Brown",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Ben Casparius",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Ben Joyce",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Ben Malgeri",
+            "team": "DET",
+            "pos": "RF"
+        },
+        {
+            "name": "Ben Peoples",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Ben Rice",
+            "team": "NYY",
+            "pos": "DH"
+        },
+        {
+            "name": "Ben Rortvedt",
+            "team": "LAD",
+            "pos": "C"
+        },
+        {
+            "name": "Ben Ross",
+            "team": "MIN",
+            "pos": "SS"
+        },
+        {
+            "name": "Ben Williamson",
+            "team": "TB",
+            "pos": "2B"
+        },
+        {
+            "name": "Bennett Sousa",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Billy Cook",
+            "team": "PIT",
+            "pos": "CF"
+        },
+        {
+            "name": "BJ Murray Jr.",
+            "team": "CHC",
+            "pos": "3B"
+        },
+        {
+            "name": "Blade Tidwell",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Blake Adams",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Blake Burkhalter",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Blake Dunn",
+            "team": "CIN",
+            "pos": "CF"
+        },
+        {
+            "name": "Blake Hunt",
+            "team": "SD",
+            "pos": "C"
+        },
+        {
+            "name": "Blake Perkins",
+            "team": "MIL",
+            "pos": "CF"
+        },
+        {
+            "name": "Blake Snell",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Blake Treinen",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Blake Walston",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Blake Weiman",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Blas Castaño",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Blaze Alexander",
+            "team": "BAL",
+            "pos": "3B"
+        },
+        {
+            "name": "Blaze Jordan",
+            "team": "STL",
+            "pos": "3B"
+        },
+        {
+            "name": "Bo Bichette",
+            "team": "NYM",
+            "pos": "3B"
+        },
+        {
+            "name": "Bo Naylor",
+            "team": "MIL",
+            "pos": "C"
+        },
+        {
+            "name": "Bobby Miller",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Bobby Witt Jr.",
+            "team": "KC",
+            "pos": "SS"
+        },
+        {
+            "name": "Brad Keller",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Brad Lord",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Braden Montgomery",
+            "team": "CWS",
+            "pos": "RF"
+        },
+        {
+            "name": "Braden Shewmake",
+            "team": "MIL",
+            "pos": "SS"
+        },
+        {
+            "name": "Bradgley Rodriguez",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Bradley Blalock",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Bradley Hanner",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Brady Basso",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Brady House",
+            "team": "WSH",
+            "pos": "3B"
+        },
+        {
+            "name": "Brady Singer",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Brandan Bidois",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Brandon Eisert",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Brandon Leibrandt",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Brandon Lockridge",
+            "team": "MIL",
+            "pos": "LF"
+        },
+        {
+            "name": "Brandon Lowe",
+            "team": "PIT",
+            "pos": "2B"
+        },
+        {
+            "name": "Brandon Marsh",
+            "team": "PHI",
+            "pos": "LF"
+        },
+        {
+            "name": "Brandon Nimmo",
+            "team": "TEX",
+            "pos": "RF"
+        },
+        {
+            "name": "Brandon Pfaadt",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Brandon Sproat",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Brandon Valenzuela",
+            "team": "TOR",
+            "pos": "C"
+        },
+        {
+            "name": "Brandon Williamson",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Brandon Woodruff",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Brandon Young",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Brandyn Garcia",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Brant Hurter",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Braxton Ashcraft",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Braxton Fulford",
+            "team": "COL",
+            "pos": "DH"
+        },
+        {
+            "name": "Braxton Garrett",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Braxton Roxby",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Brayan Bello",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Brayan Rocchio",
+            "team": "CLE",
+            "pos": "SS"
+        },
+        {
+            "name": "Braydon Fisher",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Brenan Hanifee",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Brendan Beck",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Brendan Donovan",
+            "team": "SEA",
+            "pos": "3B"
+        },
+        {
+            "name": "Brendon Little",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Brennan Bernardino",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Brent Headrick",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Brent Rooker",
+            "team": "ATH",
+            "pos": "DH"
+        },
+        {
+            "name": "Brent Suter",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Brenton Doyle",
+            "team": "CWS",
+            "pos": "CF"
+        },
+        {
+            "name": "Brett Bateman",
+            "team": "TOR",
+            "pos": "CF"
+        },
+        {
+            "name": "Brett Baty",
+            "team": "NYM",
+            "pos": "3B"
+        },
+        {
+            "name": "Brett Callahan",
+            "team": "DET",
+            "pos": "LF"
+        },
+        {
+            "name": "Brett Harris",
+            "team": "SF",
+            "pos": "3B"
+        },
+        {
+            "name": "Brett Kerry",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Brett Sullivan",
+            "team": "COL",
+            "pos": "C"
+        },
+        {
+            "name": "Brewer Hicklen",
+            "team": "ATL",
+            "pos": "RF"
+        },
+        {
+            "name": "Brian Fitzpatrick",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Brian Keller",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Brian Navarreto",
+            "team": "MIA",
+            "pos": "C"
+        },
+        {
+            "name": "Brian Serven",
+            "team": "ATH",
+            "pos": "C"
+        },
+        {
+            "name": "Brice Matthews",
+            "team": "HOU",
+            "pos": "CF"
+        },
+        {
+            "name": "Brice Turang",
+            "team": "MIL",
+            "pos": "2B"
+        },
+        {
+            "name": "Brock Burke",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Brock Rodden",
+            "team": "SEA",
+            "pos": "SS"
+        },
+        {
+            "name": "Brock Stewart",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Brooks Kriske",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Brooks Lee",
+            "team": "MIN",
+            "pos": "3B"
+        },
+        {
+            "name": "Brooks Raley",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Bruce Zimmermann",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Bryan Abreu",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Bryan Baker",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Bryan De La Cruz",
+            "team": "PHI",
+            "pos": "RF"
+        },
+        {
+            "name": "Bryan Hudson",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Bryan King",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Bryan Reynolds",
+            "team": "PIT",
+            "pos": "LF"
+        },
+        {
+            "name": "Bryan Torres",
+            "team": "STL",
+            "pos": "LF"
+        },
+        {
+            "name": "Bryan Woo",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Bryce Elder",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Bryce Eldridge",
+            "team": "SF",
+            "pos": "DH"
+        },
+        {
+            "name": "Bryce Harper",
+            "team": "PHI",
+            "pos": "1B"
+        },
+        {
+            "name": "Bryce Johnson",
+            "team": "SD",
+            "pos": "RF"
+        },
+        {
+            "name": "Bryce Miller",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Bryce Teodosio",
+            "team": "LAA",
+            "pos": "LF"
+        },
+        {
+            "name": "Brycen Mautz",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Bryse Wilson",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Bryson Stott",
+            "team": "PHI",
+            "pos": "2B"
+        },
+        {
+            "name": "Bubba Chandler",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Buddy Kennedy",
+            "team": "SF",
+            "pos": "3B"
+        },
+        {
+            "name": "Burch Smith",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Byron Buxton",
+            "team": "MIN",
+            "pos": "CF"
+        },
+        {
+            "name": "Cade Cavalli",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Cade Gibson",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Cade Horton",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Cade Povich",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Cade Smith",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Cade Winquest",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Cal Quantrill",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Cal Raleigh",
+            "team": "SEA",
+            "pos": "C"
+        },
+        {
+            "name": "Caleb Durbin",
+            "team": "BOS",
+            "pos": "3B"
+        },
+        {
+            "name": "Caleb Ferguson",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Caleb Kilian",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Caleb Thielbar",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Calvin Faucher",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Cam Booser",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Cam Cauley",
+            "team": "TEX",
+            "pos": "CF"
+        },
+        {
+            "name": "Cam Sanders",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Cam Schlittler",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Cam Smith",
+            "team": "HOU",
+            "pos": "RF"
+        },
+        {
+            "name": "Cameron Foster",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Cameron Weston",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Camilo Doval",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Carl Edwards Jr.",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Carlos Carrasco",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Carlos Correa",
+            "team": "HOU",
+            "pos": "SS"
+        },
+        {
+            "name": "Carlos Cortes",
+            "team": "ATH",
+            "pos": "RF"
+        },
+        {
+            "name": "Carlos Duran",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Carlos Estévez",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Carlos Hernández",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Carlos Jorge",
+            "team": "CIN",
+            "pos": "CF"
+        },
+        {
+            "name": "Carlos Narváez",
+            "team": "BAL",
+            "pos": "C"
+        },
+        {
+            "name": "Carlos Rodriguez",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Carlos Rodón",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Carlos Santana",
+            "team": "AZ",
+            "pos": "1B"
+        },
+        {
+            "name": "Carlos Vargas",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Carmen Mlodzinski",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Carson Benge",
+            "team": "NYM",
+            "pos": "RF"
+        },
+        {
+            "name": "Carson Kelly",
+            "team": "CHC",
+            "pos": "C"
+        },
+        {
+            "name": "Carson Palmquist",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Carson Seymour",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Carson Whisenhunt",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Carson Williams",
+            "team": "TB",
+            "pos": "SS"
+        },
+        {
+            "name": "Carter Baumler",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Carter Jensen",
+            "team": "KC",
+            "pos": "C"
+        },
+        {
+            "name": "Casey Legumina",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Casey Mize",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Casey Schmitt",
+            "team": "SF",
+            "pos": "LF"
+        },
+        {
+            "name": "Ceddanne Rafaela",
+            "team": "BOS",
+            "pos": "CF"
+        },
+        {
+            "name": "Cedric Mullins",
+            "team": "TB",
+            "pos": "CF"
+        },
+        {
+            "name": "Cesar Perdomo",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Chad Dallas",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Chad Patrick",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Chad Stevens",
+            "team": "COL",
+            "pos": "2B"
+        },
+        {
+            "name": "Chadwick Tromp",
+            "team": "BAL",
+            "pos": "C"
+        },
+        {
+            "name": "Chandler Simpson",
+            "team": "TB",
+            "pos": "LF"
+        },
+        {
+            "name": "Charles McAdoo",
+            "team": "TOR",
+            "pos": "2B"
+        },
+        {
+            "name": "Charlie Barnes",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Chase Burns",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Chase DeLauter",
+            "team": "CLE",
+            "pos": "RF"
+        },
+        {
+            "name": "Chase Dollander",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Chase Lee",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Chase Meidroth",
+            "team": "CWS",
+            "pos": "2B"
+        },
+        {
+            "name": "Chase Petty",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Chase Shugart",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Chase Silseth",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Chase Solesky",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Chayce McDermott",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Chris Bassitt",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Chris Devenski",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Chris Martin",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Chris Murphy",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Chris Paddack",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Chris Roycroft",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Chris Sale",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Christian Encarnacion-Strand",
+            "team": "BAL",
+            "pos": "3B"
+        },
+        {
+            "name": "Christian Franklin",
+            "team": "BAL",
+            "pos": "CF"
+        },
+        {
+            "name": "Christian Koss",
+            "team": "SF",
+            "pos": "SS"
+        },
+        {
+            "name": "Christian Moore",
+            "team": "LAA",
+            "pos": "2B"
+        },
+        {
+            "name": "Christian Roa",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Christian Scott",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Christian Vázquez",
+            "team": "HOU",
+            "pos": "C"
+        },
+        {
+            "name": "Christian Walker",
+            "team": "HOU",
+            "pos": "1B"
+        },
+        {
+            "name": "Christian Yelich",
+            "team": "MIL",
+            "pos": "DH"
+        },
+        {
+            "name": "Christopher Morel",
+            "team": "NYM",
+            "pos": "1B"
+        },
+        {
+            "name": "Chuckie Robinson",
+            "team": "LAD",
+            "pos": "C"
+        },
+        {
+            "name": "Cionel Pérez",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "CJ Abrams",
+            "team": "WSH",
+            "pos": "SS"
+        },
+        {
+            "name": "CJ Kayfus",
+            "team": "CLE",
+            "pos": "LF"
+        },
+        {
+            "name": "CJ Van Eyk",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Clay Holmes",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Clayton Beeter",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Coby Mayo",
+            "team": "BAL",
+            "pos": "3B"
+        },
+        {
+            "name": "Codi Heuer",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Cody Bellinger",
+            "team": "NYY",
+            "pos": "LF"
+        },
+        {
+            "name": "Cody Bolton",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Cody Bradford",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Cody Freeman",
+            "team": "TEX",
+            "pos": "3B"
+        },
+        {
+            "name": "Cody Laweryson",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Cody Ponce",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Colby Thomas",
+            "team": "ATH",
+            "pos": "RF"
+        },
+        {
+            "name": "Cole Carrigg",
+            "team": "COL",
+            "pos": "CF"
+        },
+        {
+            "name": "Cole Henry",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Cole Irvin",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Cole Ragans",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Cole Sands",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Cole Sulser",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Cole Wilcox",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Cole Winn",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Cole Young",
+            "team": "SEA",
+            "pos": "2B"
+        },
+        {
+            "name": "Coleman Crow",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Colin Holderman",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Colin Rea",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Collin Price",
+            "team": "HOU",
+            "pos": "C"
+        },
+        {
+            "name": "Colson Montgomery",
+            "team": "CWS",
+            "pos": "SS"
+        },
+        {
+            "name": "Colt Emerson",
+            "team": "SEA",
+            "pos": "SS"
+        },
+        {
+            "name": "Colt Keith",
+            "team": "DET",
+            "pos": "3B"
+        },
+        {
+            "name": "Colton Cowser",
+            "team": "BAL",
+            "pos": "CF"
+        },
+        {
+            "name": "Colton Gordon",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Connelly Early",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Connor Brogdon",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Connor Joe",
+            "team": "SEA",
+            "pos": "RF"
+        },
+        {
+            "name": "Connor Norby",
+            "team": "COL",
+            "pos": "2B"
+        },
+        {
+            "name": "Connor Phillips",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Connor Prielipp",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Connor Seabold",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Connor Thomas",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Connor Wong",
+            "team": "BOS",
+            "pos": "C"
+        },
+        {
+            "name": "Cooper Criswell",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Cooper Hjerpe",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Cooper Ingle",
+            "team": "CLE",
+            "pos": "C"
+        },
+        {
+            "name": "Cooper Pratt",
+            "team": "MIL",
+            "pos": "SS"
+        },
+        {
+            "name": "Corbin Burnes",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Corbin Carroll",
+            "team": "AZ",
+            "pos": "RF"
+        },
+        {
+            "name": "Corbin Martin",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Corey Julks",
+            "team": "DET",
+            "pos": "LF"
+        },
+        {
+            "name": "Corey Seager",
+            "team": "TEX",
+            "pos": "SS"
+        },
+        {
+            "name": "Craig Kimbrel",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Craig Yoho",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Cristian Javier",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Cristian Pache",
+            "team": "NYM",
+            "pos": "OF"
+        },
+        {
+            "name": "Cristopher Sánchez",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Curtis Mead",
+            "team": "BOS",
+            "pos": "3B"
+        },
+        {
+            "name": "César Prieto",
+            "team": "STL",
+            "pos": "3B"
+        },
+        {
+            "name": "César Salazar",
+            "team": "HOU",
+            "pos": "C"
+        },
+        {
+            "name": "Dalton Rushing",
+            "team": "LAD",
+            "pos": "C"
+        },
+        {
+            "name": "Dane Myers",
+            "team": "CIN",
+            "pos": "CF"
+        },
+        {
+            "name": "Daniel Duarte",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Daniel Espino",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Daniel Johnson",
+            "team": "HOU",
+            "pos": "CF"
+        },
+        {
+            "name": "Daniel Lynch IV",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Daniel Palencia",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Daniel Schneemann",
+            "team": "CLE",
+            "pos": "CF"
+        },
+        {
+            "name": "Daniel Susac",
+            "team": "SF",
+            "pos": "C"
+        },
+        {
+            "name": "Danny Coulombe",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Danny Jansen",
+            "team": "TEX",
+            "pos": "C"
+        },
+        {
+            "name": "Danny Young",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Dansby Swanson",
+            "team": "CHC",
+            "pos": "SS"
+        },
+        {
+            "name": "Darell Hernaiz",
+            "team": "ATH",
+            "pos": "SS"
+        },
+        {
+            "name": "DaShawn Keirsey Jr.",
+            "team": "ATL",
+            "pos": "CF"
+        },
+        {
+            "name": "Daulton Varsho",
+            "team": "HOU",
+            "pos": "CF"
+        },
+        {
+            "name": "David Bednar",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "David Fry",
+            "team": "CLE",
+            "pos": "RF"
+        },
+        {
+            "name": "David Hamilton",
+            "team": "MIL",
+            "pos": "3B"
+        },
+        {
+            "name": "David Morgan",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "David Peterson",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "David Sandlin",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Davis Martin",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Davis Schneider",
+            "team": "TOR",
+            "pos": "LF"
+        },
+        {
+            "name": "Davis Wendzel",
+            "team": "PIT",
+            "pos": "3B"
+        },
+        {
+            "name": "Dax Fulton",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Daylen Lile",
+            "team": "WSH",
+            "pos": "LF"
+        },
+        {
+            "name": "Daz Cameron",
+            "team": "TOR",
+            "pos": "LF"
+        },
+        {
+            "name": "Dean Kremer",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Dedniel Núñez",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Dennis Santana",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Denzel Clarke",
+            "team": "ATH",
+            "pos": "CF"
+        },
+        {
+            "name": "Denzer Guzman",
+            "team": "LAA",
+            "pos": "3B"
+        },
+        {
+            "name": "Derek Hill",
+            "team": "PHI",
+            "pos": "CF"
+        },
+        {
+            "name": "Derek Law",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Devin Williams",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Deyvison De Los Santos",
+            "team": "MIA",
+            "pos": "3B"
+        },
+        {
+            "name": "Didier Fuentes",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Dietrich Enns",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Dillon Dingler",
+            "team": "DET",
+            "pos": "C"
+        },
+        {
+            "name": "DL Hall",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Domingo Gonzalez",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Dominic Canzone",
+            "team": "SEA",
+            "pos": "DH"
+        },
+        {
+            "name": "Dominic Smith",
+            "team": "ATL",
+            "pos": "DH"
+        },
+        {
+            "name": "Donovan Walton",
+            "team": "ATH",
+            "pos": "2B"
+        },
+        {
+            "name": "Doug Nikhazy",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Drake Baldwin",
+            "team": "ATL",
+            "pos": "C"
+        },
+        {
+            "name": "Drew Anderson",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Drew Cavanaugh",
+            "team": "SF",
+            "pos": "C"
+        },
+        {
+            "name": "Drew Gilbert",
+            "team": "SF",
+            "pos": "CF"
+        },
+        {
+            "name": "Drew Millas",
+            "team": "WSH",
+            "pos": "C"
+        },
+        {
+            "name": "Drew Pomeranz",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Drew Rasmussen",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Drew Rom",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Drew Romo",
+            "team": "CWS",
+            "pos": "C"
+        },
+        {
+            "name": "Drew Sommers",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Drey Jameson",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Duncan Davitt",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Dustin Harris",
+            "team": "SD",
+            "pos": "LF"
+        },
+        {
+            "name": "Dustin May",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Dylan Beavers",
+            "team": "BAL",
+            "pos": "LF"
+        },
+        {
+            "name": "Dylan Carlson",
+            "team": "CHC",
+            "pos": "LF"
+        },
+        {
+            "name": "Dylan Cease",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Dylan Crews",
+            "team": "WSH",
+            "pos": "RF"
+        },
+        {
+            "name": "Dylan Dodd",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Dylan Lee",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Dylan Moore",
+            "team": "PHI",
+            "pos": "CF"
+        },
+        {
+            "name": "Dylan Ross",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Dylan Smith",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Easton McGee",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Eddy Yean",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Eddys Leonard",
+            "team": "SF",
+            "pos": "SS"
+        },
+        {
+            "name": "Edgar Quero",
+            "team": "CWS",
+            "pos": "C"
+        },
+        {
+            "name": "Edgardo Henriquez",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Edmundo Sosa",
+            "team": "PHI",
+            "pos": "LF"
+        },
+        {
+            "name": "Edouard Julien",
+            "team": "COL",
+            "pos": "2B"
+        },
+        {
+            "name": "Eduard Bazardo",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Eduardo Rivera",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Eduardo Rodriguez",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Eduardo Valencia",
+            "team": "DET",
+            "pos": "DH"
+        },
+        {
+            "name": "Edward Cabrera",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Edwin Arroyo",
+            "team": "CIN",
+            "pos": "2B"
+        },
+        {
+            "name": "Edwin Díaz",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Eiberson Castellano",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Eli Morgan",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Eli White",
+            "team": "BOS",
+            "pos": "CF"
+        },
+        {
+            "name": "Elias Díaz",
+            "team": "TEX",
+            "pos": "C"
+        },
+        {
+            "name": "Elieser Hernández",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Eliezer Alfonzo",
+            "team": "LAD",
+            "pos": "C"
+        },
+        {
+            "name": "Elly De La Cruz",
+            "team": "CIN",
+            "pos": "SS"
+        },
+        {
+            "name": "Elmer Rodríguez",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Eloy Jiménez",
+            "team": "TOR",
+            "pos": "DH"
+        },
+        {
+            "name": "Elvis Alvarado",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Emerson Hancock",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Emiliano Teodo",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Emilio Pagán",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Emmet Sheehan",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Endy Rodríguez",
+            "team": "PIT",
+            "pos": "C"
+        },
+        {
+            "name": "Enmanuel De Jesus",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Enrique Hernández",
+            "team": "LAD",
+            "pos": "3B"
+        },
+        {
+            "name": "Enyel De Los Santos",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Eric Cerantola",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Eric Haase",
+            "team": "SF",
+            "pos": "C"
+        },
+        {
+            "name": "Eric Lauer",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Eric Orze",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Eric Wagaman",
+            "team": "NYM",
+            "pos": "1B"
+        },
+        {
+            "name": "Erick Fedde",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Erik Miller",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Erik Sabrowski",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Erik Tolman",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Ernie Clement",
+            "team": "TOR",
+            "pos": "2B"
+        },
+        {
+            "name": "Esmerlyn Valdez",
+            "team": "PIT",
+            "pos": "RF"
+        },
+        {
+            "name": "Esteury Ruiz",
+            "team": "MIA",
+            "pos": "RF"
+        },
+        {
+            "name": "Ethan Pecko",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Ethan Roberts",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Ethan Salas",
+            "team": "SD",
+            "pos": "C"
+        },
+        {
+            "name": "Eugenio Suárez",
+            "team": "CIN",
+            "pos": "DH"
+        },
+        {
+            "name": "Eury Pérez",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Evan Carter",
+            "team": "TEX",
+            "pos": "CF"
+        },
+        {
+            "name": "Evan Phillips",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Evan Sisk",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Everson Pereira",
+            "team": "STL",
+            "pos": "RF"
+        },
+        {
+            "name": "Ezequiel Duran",
+            "team": "TEX",
+            "pos": "SS"
+        },
+        {
+            "name": "Ezequiel Tovar",
+            "team": "COL",
+            "pos": "SS"
+        },
+        {
+            "name": "Felix Reyes",
+            "team": "PHI",
+            "pos": "LF"
+        },
+        {
+            "name": "Fernando Cruz",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Fernando Tatis Jr.",
+            "team": "SD",
+            "pos": "RF"
+        },
+        {
+            "name": "Foster Griffin",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Framber Valdez",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Francisco Alvarez",
+            "team": "NYM",
+            "pos": "C"
+        },
+        {
+            "name": "Francisco Lindor",
+            "team": "NYM",
+            "pos": "SS"
+        },
+        {
+            "name": "Franco Aleman",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Freddie Freeman",
+            "team": "LAD",
+            "pos": "1B"
+        },
+        {
+            "name": "Freddy Fermin",
+            "team": "SD",
+            "pos": "C"
+        },
+        {
+            "name": "Freddy Peralta",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Gabe Speier",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Gabriel Arias",
+            "team": "CHC",
+            "pos": "3B"
+        },
+        {
+            "name": "Gabriel Gonzalez",
+            "team": "MIN",
+            "pos": "RF"
+        },
+        {
+            "name": "Gabriel Hughes",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Gabriel Moreno",
+            "team": "AZ",
+            "pos": "C"
+        },
+        {
+            "name": "Gabriel Rincones Jr.",
+            "team": "PHI",
+            "pos": "RF"
+        },
+        {
+            "name": "Gage Jump",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Gage Workman",
+            "team": "SD",
+            "pos": "3B"
+        },
+        {
+            "name": "Garrett Acton",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Garrett Cleavinger",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Garrett Crochet",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Garrett Mitchell",
+            "team": "MIL",
+            "pos": "CF"
+        },
+        {
+            "name": "Garrett Stallings",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Garrett Stubbs",
+            "team": "PHI",
+            "pos": "C"
+        },
+        {
+            "name": "Garrett Whitlock",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Gary Sánchez",
+            "team": "MIL",
+            "pos": "C"
+        },
+        {
+            "name": "Gavin Collyer",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Gavin Hollowell",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Gavin Sheets",
+            "team": "SD",
+            "pos": "1B"
+        },
+        {
+            "name": "Gavin Williams",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Geoff Hartlieb",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "George Kirby",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "George Klassen",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "George Lombard Jr.",
+            "team": "NYY",
+            "pos": "SS"
+        },
+        {
+            "name": "George Soriano",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "George Springer",
+            "team": "TOR",
+            "pos": "DH"
+        },
+        {
+            "name": "George Valera",
+            "team": "CLE",
+            "pos": "LF"
+        },
+        {
+            "name": "Geraldo Perdomo",
+            "team": "AZ",
+            "pos": "SS"
+        },
+        {
+            "name": "Gerardo Carrillo",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Germán Márquez",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Gerrit Cole",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Giancarlo Stanton",
+            "team": "NYY",
+            "pos": "DH"
+        },
+        {
+            "name": "Gleyber Torres",
+            "team": "DET",
+            "pos": "2B"
+        },
+        {
+            "name": "Gordon Graceffo",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Graham Ashcraft",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Graham Pauley",
+            "team": "MIA",
+            "pos": "3B"
+        },
+        {
+            "name": "Grant Anderson",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Grant Holman",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Grant Holmes",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Grant McCray",
+            "team": "SF",
+            "pos": "CF"
+        },
+        {
+            "name": "Grant Taylor",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Grant Wolfram",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Grayson Rodriguez",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Greg Jones",
+            "team": "MIL",
+            "pos": "LF"
+        },
+        {
+            "name": "Greg Weissert",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Gregory Santos",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Gregory Soto",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Griffin Canning",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Griffin Conine",
+            "team": "MIA",
+            "pos": "RF"
+        },
+        {
+            "name": "Griffin Jax",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Guillo Zuñiga",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Gunnar Henderson",
+            "team": "BAL",
+            "pos": "SS"
+        },
+        {
+            "name": "Gus Varland",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Gustavo Campero",
+            "team": "LAA",
+            "pos": "OF"
+        },
+        {
+            "name": "Ha-Seong Kim",
+            "team": "ATL",
+            "pos": "SS"
+        },
+        {
+            "name": "Hagen Smith",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Hancel Rincon",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Hao-Yu Lee",
+            "team": "DET",
+            "pos": "2B"
+        },
+        {
+            "name": "Harrison Bader",
+            "team": "SF",
+            "pos": "CF"
+        },
+        {
+            "name": "Harry Ford",
+            "team": "WSH",
+            "pos": "C"
+        },
+        {
+            "name": "Hayden Juenger",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Hayden Senger",
+            "team": "NYM",
+            "pos": "C"
+        },
+        {
+            "name": "Hayden Wesneski",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Heliot Ramos",
+            "team": "NYY",
+            "pos": "LF"
+        },
+        {
+            "name": "Henry Bolte",
+            "team": "ATH",
+            "pos": "CF"
+        },
+        {
+            "name": "Henry Davis",
+            "team": "PIT",
+            "pos": "C"
+        },
+        {
+            "name": "Heriberto Hernández",
+            "team": "MIA",
+            "pos": "LF"
+        },
+        {
+            "name": "Heston Kjerstad",
+            "team": "BAL",
+            "pos": "LF"
+        },
+        {
+            "name": "Hoby Milner",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Hogan Harris",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Huascar Brazobán",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Barco",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Bigge",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Brown",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Dobbins",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Feduccia",
+            "team": "LAD",
+            "pos": "C"
+        },
+        {
+            "name": "Hunter Gaddis",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Goodman",
+            "team": "COL",
+            "pos": "C"
+        },
+        {
+            "name": "Hunter Greene",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Harvey",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Hunter Stratton",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Hurston Waldrep",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Hyeseong Kim",
+            "team": "LAD",
+            "pos": "SS"
+        },
+        {
+            "name": "Héctor Rodríguez",
+            "team": "CIN",
+            "pos": "RF"
+        },
+        {
+            "name": "Ian Hamilton",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Ian Happ",
+            "team": "CHC",
+            "pos": "LF"
+        },
+        {
+            "name": "Ian Seymour",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Ildemaro Vargas",
+            "team": "AZ",
+            "pos": "1B"
+        },
+        {
+            "name": "Isaac Collins",
+            "team": "KC",
+            "pos": "LF"
+        },
+        {
+            "name": "Isaac Mattson",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Isaac Paredes",
+            "team": "HOU",
+            "pos": "3B"
+        },
+        {
+            "name": "Isiah Kiner-Falefa",
+            "team": "BOS",
+            "pos": "2B"
+        },
+        {
+            "name": "Ivan Johnson",
+            "team": "CIN",
+            "pos": "2B"
+        },
+        {
+            "name": "Iván Herrera",
+            "team": "STL",
+            "pos": "DH"
+        },
+        {
+            "name": "J.C. Escarra",
+            "team": "NYY",
+            "pos": "C"
+        },
+        {
+            "name": "J.P. Crawford",
+            "team": "SEA",
+            "pos": "SS"
+        },
+        {
+            "name": "J.P. France",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "J.T. Ginn",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "J.T. Realmuto",
+            "team": "PHI",
+            "pos": "C"
+        },
+        {
+            "name": "Jac Caglianone",
+            "team": "KC",
+            "pos": "RF"
+        },
+        {
+            "name": "Jace Jung",
+            "team": "DET",
+            "pos": "3B"
+        },
+        {
+            "name": "Jack Anderson",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Brannigan",
+            "team": "PIT",
+            "pos": "SS"
+        },
+        {
+            "name": "Jack Dreyer",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Flaherty",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Kochanowicz",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Leiter",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Perkins",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Ralston",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Sinclair",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Jack Weisenburger",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Jackson Chourio",
+            "team": "MIL",
+            "pos": "LF"
+        },
+        {
+            "name": "Jackson Holliday",
+            "team": "BAL",
+            "pos": "2B"
+        },
+        {
+            "name": "Jackson Jobe",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Jackson Kent",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Jackson Merrill",
+            "team": "SD",
+            "pos": "CF"
+        },
+        {
+            "name": "Jackson Rutledge",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Jacob deGrom",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Jacob Gonzalez",
+            "team": "PIT",
+            "pos": "SS"
+        },
+        {
+            "name": "Jacob Latz",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Jacob Lopez",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Jacob Misiorowski",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Jacob Waguespack",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Jacob Webb",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Jacob Wilson",
+            "team": "ATH",
+            "pos": "SS"
+        },
+        {
+            "name": "Jacob Young",
+            "team": "WSH",
+            "pos": "CF"
+        },
+        {
+            "name": "Jaden Hill",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Jahmai Jones",
+            "team": "BOS",
+            "pos": "DH"
+        },
+        {
+            "name": "Jair Camargo",
+            "team": "ATL",
+            "pos": "C"
+        },
+        {
+            "name": "Jake Bauers",
+            "team": "MIL",
+            "pos": "1B"
+        },
+        {
+            "name": "Jake Bennett",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Jake Bird",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Jake Burger",
+            "team": "TEX",
+            "pos": "1B"
+        },
+        {
+            "name": "Jake Cronenworth",
+            "team": "SD",
+            "pos": "2B"
+        },
+        {
+            "name": "Jake Eder",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Jake Fraley",
+            "team": "TB",
+            "pos": "RF"
+        },
+        {
+            "name": "Jake Irvin",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Jake Mangum",
+            "team": "PIT",
+            "pos": "CF"
+        },
+        {
+            "name": "Jake McCarthy",
+            "team": "COL",
+            "pos": "LF"
+        },
+        {
+            "name": "Jake Meyers",
+            "team": "HOU",
+            "pos": "CF"
+        },
+        {
+            "name": "Jake Rogers",
+            "team": "CWS",
+            "pos": "C"
+        },
+        {
+            "name": "Jake Woodford",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Jakob Junis",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Jakob Marsee",
+            "team": "MIA",
+            "pos": "CF"
+        },
+        {
+            "name": "Jalen Beeks",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "James Karinchak",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "James McCann",
+            "team": "AZ",
+            "pos": "C"
+        },
+        {
+            "name": "James Outman",
+            "team": "DET",
+            "pos": "CF"
+        },
+        {
+            "name": "James Triantos",
+            "team": "CHC",
+            "pos": "2B"
+        },
+        {
+            "name": "James Wood",
+            "team": "WSH",
+            "pos": "RF"
+        },
+        {
+            "name": "Jameson Taillon",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Janson Junk",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Jared Jones",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Jared Koenig",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Jared Oliva",
+            "team": "SF",
+            "pos": "CF"
+        },
+        {
+            "name": "Jared Serna",
+            "team": "MIA",
+            "pos": "SS"
+        },
+        {
+            "name": "Jared Shuster",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Jared Simpson",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Jared Triolo",
+            "team": "PIT",
+            "pos": "SS"
+        },
+        {
+            "name": "Jared Young",
+            "team": "NYM",
+            "pos": "1B"
+        },
+        {
+            "name": "Jarred Kelenic",
+            "team": "TEX",
+            "pos": "RF"
+        },
+        {
+            "name": "Jarren Duran",
+            "team": "BOS",
+            "pos": "LF"
+        },
+        {
+            "name": "Jase Bowen",
+            "team": "SD",
+            "pos": "RF"
+        },
+        {
+            "name": "Jason Adam",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Jason Alexander",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Jason Foley",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Jasson Domínguez",
+            "team": "NYY",
+            "pos": "RF"
+        },
+        {
+            "name": "Javier Assad",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Javier Báez",
+            "team": "DET",
+            "pos": "SS"
+        },
+        {
+            "name": "Javier Sanoja",
+            "team": "MIA",
+            "pos": "3B"
+        },
+        {
+            "name": "Jayden Murray",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Jazz Chisholm Jr.",
+            "team": "NYY",
+            "pos": "2B"
+        },
+        {
+            "name": "Jedixson Paez",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Jeferson Quero",
+            "team": "MIL",
+            "pos": "C"
+        },
+        {
+            "name": "Jeff Criswell",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Jeff Hoffman",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Jeff McNeil",
+            "team": "ATH",
+            "pos": "2B"
+        },
+        {
+            "name": "Jeffrey Springs",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Jefry Yan",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Jeimer Candelario",
+            "team": "LAA",
+            "pos": "3B"
+        },
+        {
+            "name": "Jerar Encarnacion",
+            "team": "SF",
+            "pos": "RF"
+        },
+        {
+            "name": "Jeremiah Estrada",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Jeremiah Jackson",
+            "team": "BAL",
+            "pos": "2B"
+        },
+        {
+            "name": "Jeremy Peña",
+            "team": "HOU",
+            "pos": "SS"
+        },
+        {
+            "name": "Jesse Scholtens",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Jesus Rodriguez",
+            "team": "SF",
+            "pos": "C"
+        },
+        {
+            "name": "Jesús Luzardo",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Jesús Sánchez",
+            "team": "TOR",
+            "pos": "RF"
+        },
+        {
+            "name": "Jhoan Duran",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Jhonathan Díaz",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Jhonny Pereda",
+            "team": "SEA",
+            "pos": "C"
+        },
+        {
+            "name": "Jhony Brito",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Jhostynxon Garcia",
+            "team": "PIT",
+            "pos": "RF"
+        },
+        {
+            "name": "Jihwan Bae",
+            "team": "MIL",
+            "pos": "CF"
+        },
+        {
+            "name": "Jim Jarvis",
+            "team": "ATL",
+            "pos": "SS"
+        },
+        {
+            "name": "Jimmy Crooks",
+            "team": "STL",
+            "pos": "C"
+        },
+        {
+            "name": "Jimmy Herget",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "JJ Bleday",
+            "team": "CIN",
+            "pos": "LF"
+        },
+        {
+            "name": "JJ Wetherholt",
+            "team": "STL",
+            "pos": "2B"
+        },
+        {
+            "name": "Jo Adell",
+            "team": "CLE",
+            "pos": "RF"
+        },
+        {
+            "name": "Joc Pederson",
+            "team": "TEX",
+            "pos": "DH"
+        },
+        {
+            "name": "Joe Boyle",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Joe La Sorsa",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Joe Mack",
+            "team": "MIA",
+            "pos": "C"
+        },
+        {
+            "name": "Joe Mantiply",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Joe Rock",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Joe Ross",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Joe Ryan",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Joel Kuhnel",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Joel Payamps",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Joel Peguero",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Joey Bart",
+            "team": "CWS",
+            "pos": "C"
+        },
+        {
+            "name": "Joey Cantillo",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Joey Estes",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Joey Gerber",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Joey Loperfido",
+            "team": "HOU",
+            "pos": "LF"
+        },
+        {
+            "name": "Joey Lucchesi",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Joey Meneses",
+            "team": "ATH",
+            "pos": "1B"
+        },
+        {
+            "name": "Joey Ortiz",
+            "team": "MIL",
+            "pos": "SS"
+        },
+        {
+            "name": "Joey Wiemer",
+            "team": "WSH",
+            "pos": "RF"
+        },
+        {
+            "name": "Johan Oviedo",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "John Brebbia",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "John King",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "John Klein",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "John Peck",
+            "team": "DET",
+            "pos": "SS"
+        },
+        {
+            "name": "John Rave",
+            "team": "KC",
+            "pos": "RF"
+        },
+        {
+            "name": "John Schreiber",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Johnathan Rodríguez",
+            "team": "BAL",
+            "pos": "RF"
+        },
+        {
+            "name": "JoJo Romero",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Jonah Bride",
+            "team": "TEX",
+            "pos": "3B"
+        },
+        {
+            "name": "Jonah Cox",
+            "team": "SF",
+            "pos": "CF"
+        },
+        {
+            "name": "Jonah Heim",
+            "team": "ATH",
+            "pos": "C"
+        },
+        {
+            "name": "Jonah Tong",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Jonatan Clase",
+            "team": "TOR",
+            "pos": "LF"
+        },
+        {
+            "name": "Jonathan Aranda",
+            "team": "TB",
+            "pos": "1B"
+        },
+        {
+            "name": "Jonathan Bowlan",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Jonathan Cannon",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Jonathan Heasley",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Jonathan Hernández",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Jonathan India",
+            "team": "KC",
+            "pos": "2B"
+        },
+        {
+            "name": "Jonathan Loáisiga",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Jonathan Ornelas",
+            "team": "MIL",
+            "pos": "SS"
+        },
+        {
+            "name": "Jonathan Pintaro",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Jonny DeLuca",
+            "team": "TB",
+            "pos": "RF"
+        },
+        {
+            "name": "Jorbit Vivas",
+            "team": "WSH",
+            "pos": "3B"
+        },
+        {
+            "name": "Jordan Beck",
+            "team": "COL",
+            "pos": "LF"
+        },
+        {
+            "name": "Jordan Hicks",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Jordan Lawlar",
+            "team": "AZ",
+            "pos": "CF"
+        },
+        {
+            "name": "Jordan Leasure",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Jordan Montgomery",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Jordan Romano",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Jordan Walker",
+            "team": "STL",
+            "pos": "RF"
+        },
+        {
+            "name": "Jordan Wicks",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Jorge Barrosa",
+            "team": "HOU",
+            "pos": "CF"
+        },
+        {
+            "name": "Jorge Mateo",
+            "team": "TB",
+            "pos": "SS"
+        },
+        {
+            "name": "Jorge Polanco",
+            "team": "NYM",
+            "pos": "DH"
+        },
+        {
+            "name": "Jorge Soler",
+            "team": "LAA",
+            "pos": "DH"
+        },
+        {
+            "name": "Jose Altuve",
+            "team": "HOU",
+            "pos": "2B"
+        },
+        {
+            "name": "Jose Cabrera",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Jose Corniell",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Jose Cuas",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Jose Espada",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Jose Fernandez",
+            "team": "AZ",
+            "pos": "DH"
+        },
+        {
+            "name": "Jose Franco",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Jose Quintana",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Jose Siri",
+            "team": "LAA",
+            "pos": "CF"
+        },
+        {
+            "name": "Jose Trevino",
+            "team": "CIN",
+            "pos": "C"
+        },
+        {
+            "name": "Josh Bell",
+            "team": "MIN",
+            "pos": "DH"
+        },
+        {
+            "name": "Josh Ekness",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Josh Fleming",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Josh Hader",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Josh Jung",
+            "team": "TEX",
+            "pos": "3B"
+        },
+        {
+            "name": "Josh Lowe",
+            "team": "LAA",
+            "pos": "LF"
+        },
+        {
+            "name": "Josh Naylor",
+            "team": "SEA",
+            "pos": "1B"
+        },
+        {
+            "name": "Josh Rojas",
+            "team": "KC",
+            "pos": "3B"
+        },
+        {
+            "name": "Josh Simpson",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Josh Smith",
+            "team": "TOR",
+            "pos": "2B"
+        },
+        {
+            "name": "Josh Walker",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Josh White",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Joshua Báez",
+            "team": "STL",
+            "pos": "LF"
+        },
+        {
+            "name": "Joshua Kuroda-Grauer",
+            "team": "ATH",
+            "pos": "3B"
+        },
+        {
+            "name": "José A. Ferrer",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "José Alvarado",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "José Azócar",
+            "team": "ATL",
+            "pos": "RF"
+        },
+        {
+            "name": "José Buttó",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "José Caballero",
+            "team": "NYY",
+            "pos": "SS"
+        },
+        {
+            "name": "José Fermin",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "José Fermín",
+            "team": "STL",
+            "pos": "LF"
+        },
+        {
+            "name": "José Ramírez",
+            "team": "CLE",
+            "pos": "3B"
+        },
+        {
+            "name": "José Soriano",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "José Suarez",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "José Tena",
+            "team": "WSH",
+            "pos": "DH"
+        },
+        {
+            "name": "José Urquidy",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Jovani Morán",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "JP Sears",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "JR Ritchie",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "JT Brubaker",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Juan Brito",
+            "team": "CIN",
+            "pos": "2B"
+        },
+        {
+            "name": "Juan Burgos",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Juan Mejia",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Juan Morillo",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Juan Soto",
+            "team": "NYM",
+            "pos": "LF"
+        },
+        {
+            "name": "Julian Fernández",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Julian Garcia",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Julio Rodríguez",
+            "team": "SEA",
+            "pos": "CF"
+        },
+        {
+            "name": "Jung Hoo Lee",
+            "team": "SF",
+            "pos": "RF"
+        },
+        {
+            "name": "Junior Caminero",
+            "team": "TB",
+            "pos": "3B"
+        },
+        {
+            "name": "Junior Perez",
+            "team": "CWS",
+            "pos": "CF"
+        },
+        {
+            "name": "Justin Bruihl",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Crawford",
+            "team": "PHI",
+            "pos": "CF"
+        },
+        {
+            "name": "Justin Dean",
+            "team": "CHC",
+            "pos": "CF"
+        },
+        {
+            "name": "Justin Foscue",
+            "team": "TEX",
+            "pos": "2B"
+        },
+        {
+            "name": "Justin Hagenman",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Lawrence",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Martinez",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Slaten",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Sterner",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Topa",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Verlander",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Justin Wrobleski",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Kade Anderson",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Kade Morris",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Kade Strowd",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Kaelen Culpepper",
+            "team": "MIN",
+            "pos": "SS"
+        },
+        {
+            "name": "Kahlil Watson",
+            "team": "CLE",
+            "pos": "RF"
+        },
+        {
+            "name": "Kai-Wei Teng",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Kameron Misner",
+            "team": "KC",
+            "pos": "CF"
+        },
+        {
+            "name": "Kazuma Okamoto",
+            "team": "TOR",
+            "pos": "3B"
+        },
+        {
+            "name": "Ke'Bryan Hayes",
+            "team": "CIN",
+            "pos": "3B"
+        },
+        {
+            "name": "Keaton Winn",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Keegan Akin",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Keegan Thompson",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Keibert Ruiz",
+            "team": "WSH",
+            "pos": "C"
+        },
+        {
+            "name": "Keider Montero",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Ken Waldichuk",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Kendry Rojas",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Kenley Jansen",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Kenny Piper",
+            "team": "TB",
+            "pos": "C"
+        },
+        {
+            "name": "Kent Emanuel",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Kerry Carpenter",
+            "team": "DET",
+            "pos": "RF"
+        },
+        {
+            "name": "Kervin Castro",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Ketel Marte",
+            "team": "AZ",
+            "pos": "2B"
+        },
+        {
+            "name": "Kevin Alcántara",
+            "team": "CHC",
+            "pos": "DH"
+        },
+        {
+            "name": "Kevin Gausman",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Kevin Ginkel",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Kevin Herget",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Kevin Kelly",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Kevin McGonigle",
+            "team": "DET",
+            "pos": "SS"
+        },
+        {
+            "name": "Khristian Curtis",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Kirby Yates",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Kodai Senga",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Kody Clemens",
+            "team": "MIN",
+            "pos": "2B"
+        },
+        {
+            "name": "Kody Funderburk",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Kohl Drake",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Kolby Allard",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Konnor Griffin",
+            "team": "PIT",
+            "pos": "SS"
+        },
+        {
+            "name": "Kris Bubic",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Kumar Rocker",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Backhus",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Bradish",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Farmer",
+            "team": "ATL",
+            "pos": "DH"
+        },
+        {
+            "name": "Kyle Finnegan",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Freeland",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Harrison",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Hart",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Higashioka",
+            "team": "TEX",
+            "pos": "C"
+        },
+        {
+            "name": "Kyle Hurt",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Isbel",
+            "team": "KC",
+            "pos": "CF"
+        },
+        {
+            "name": "Kyle Karros",
+            "team": "COL",
+            "pos": "3B"
+        },
+        {
+            "name": "Kyle Leahy",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Manzardo",
+            "team": "CLE",
+            "pos": "1B"
+        },
+        {
+            "name": "Kyle Nicolas",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Kyle Schwarber",
+            "team": "PHI",
+            "pos": "DH"
+        },
+        {
+            "name": "Kyle Stowers",
+            "team": "MIA",
+            "pos": "1B"
+        },
+        {
+            "name": "Kyle Teel",
+            "team": "CWS",
+            "pos": "C"
+        },
+        {
+            "name": "Kyle Tucker",
+            "team": "LAD",
+            "pos": "RF"
+        },
+        {
+            "name": "Kyler Fedko",
+            "team": "MIN",
+            "pos": "LF"
+        },
+        {
+            "name": "Kyren Paris",
+            "team": "LAA",
+            "pos": "2B"
+        },
+        {
+            "name": "Lake Bachar",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "LaMonte Wade Jr.",
+            "team": "HOU",
+            "pos": "LF"
+        },
+        {
+            "name": "Lance McCullers Jr.",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Landen Roupp",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Landon Knack",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Lane Thomas",
+            "team": "ATL",
+            "pos": "LF"
+        },
+        {
+            "name": "Lars Nootbaar",
+            "team": "AZ",
+            "pos": "DH"
+        },
+        {
+            "name": "Lawrence Butler",
+            "team": "ATH",
+            "pos": "RF"
+        },
+        {
+            "name": "Lazaro Estrada",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Lazaro Montes",
+            "team": "SEA",
+            "pos": "RF"
+        },
+        {
+            "name": "Lenyn Sosa",
+            "team": "TOR",
+            "pos": "2B"
+        },
+        {
+            "name": "Leo Bernal",
+            "team": "STL",
+            "pos": "C"
+        },
+        {
+            "name": "Leo Jiménez",
+            "team": "MIA",
+            "pos": "3B"
+        },
+        {
+            "name": "Leo Rivas",
+            "team": "SEA",
+            "pos": "3B"
+        },
+        {
+            "name": "Leody Taveras",
+            "team": "BAL",
+            "pos": "CF"
+        },
+        {
+            "name": "Liam Hicks",
+            "team": "TB",
+            "pos": "C"
+        },
+        {
+            "name": "Logan Allen",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Logan Gilbert",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Logan Henderson",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Logan O'Hoppe",
+            "team": "TEX",
+            "pos": "DH"
+        },
+        {
+            "name": "Logan Porter",
+            "team": "LAA",
+            "pos": "C"
+        },
+        {
+            "name": "Logan VanWey",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Logan Webb",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Lou Trivino III",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Louis Varland",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Lourdes Gurriel Jr.",
+            "team": "AZ",
+            "pos": "LF"
+        },
+        {
+            "name": "Lucas Erceg",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Lucas Giolito",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Lucas Sims",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Lucas Spence",
+            "team": "HOU",
+            "pos": "CF"
+        },
+        {
+            "name": "Luinder Avila",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Arraez",
+            "team": "PHI",
+            "pos": "2B"
+        },
+        {
+            "name": "Luis Campusano",
+            "team": "SD",
+            "pos": "C"
+        },
+        {
+            "name": "Luis Castillo",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Curvelo",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Luis De León",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Luis García",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Luis García Jr.",
+            "team": "NYY",
+            "pos": "1B"
+        },
+        {
+            "name": "Luis Gastelum",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Gil",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Lara",
+            "team": "MIL",
+            "pos": "RF"
+        },
+        {
+            "name": "Luis Matos",
+            "team": "MIL",
+            "pos": "RF"
+        },
+        {
+            "name": "Luis Medina",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Mey",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Morales",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Perales",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Rengifo",
+            "team": "SD",
+            "pos": "LF"
+        },
+        {
+            "name": "Luis Robert Jr.",
+            "team": "BAL",
+            "pos": "CF"
+        },
+        {
+            "name": "Luis Severino",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Luis Torrens",
+            "team": "NYM",
+            "pos": "C"
+        },
+        {
+            "name": "Luis Urías",
+            "team": "TOR",
+            "pos": "2B"
+        },
+        {
+            "name": "Luis Vázquez",
+            "team": "BAL",
+            "pos": "SS"
+        },
+        {
+            "name": "Luisangel Acuña",
+            "team": "CWS",
+            "pos": "SS"
+        },
+        {
+            "name": "LuJames Groover",
+            "team": "AZ",
+            "pos": "1B"
+        },
+        {
+            "name": "Luke Keaschall",
+            "team": "MIN",
+            "pos": "2B"
+        },
+        {
+            "name": "Luke Little",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Luke Maile",
+            "team": "KC",
+            "pos": "C"
+        },
+        {
+            "name": "Luke Murphy",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Luke Raley",
+            "team": "SEA",
+            "pos": "RF"
+        },
+        {
+            "name": "Luke Weaver",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Luke Williams",
+            "team": "ATL",
+            "pos": "SS"
+        },
+        {
+            "name": "Luken Baker",
+            "team": "AZ",
+            "pos": "1B"
+        },
+        {
+            "name": "Lyon Richardson",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "MacKenzie Gore",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Maikel Garcia",
+            "team": "KC",
+            "pos": "3B"
+        },
+        {
+            "name": "Manny Machado",
+            "team": "SD",
+            "pos": "3B"
+        },
+        {
+            "name": "Manuel Rodríguez",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Marcell Ozuna",
+            "team": "PIT",
+            "pos": "DH"
+        },
+        {
+            "name": "Marcelo Mayer",
+            "team": "BOS",
+            "pos": "2B"
+        },
+        {
+            "name": "Marco Gonzales",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Marco Raya",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Marcus Semien",
+            "team": "NYM",
+            "pos": "2B"
+        },
+        {
+            "name": "Mark Leiter Jr.",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Mark Manfredi",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Mark Vientos",
+            "team": "NYM",
+            "pos": "1B"
+        },
+        {
+            "name": "Martín Pérez",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Masataka Yoshida",
+            "team": "BOS",
+            "pos": "DH"
+        },
+        {
+            "name": "Mason Adams",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Mason Barnett",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Mason Black",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Mason Englert",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Mason Fluharty",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Mason Miller",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Mason Montgomery",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Masyn Winn",
+            "team": "STL",
+            "pos": "SS"
+        },
+        {
+            "name": "Matt Brash",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Chapman",
+            "team": "SF",
+            "pos": "3B"
+        },
+        {
+            "name": "Matt Festa",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Gage",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Krook",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Matt McLain",
+            "team": "CIN",
+            "pos": "2B"
+        },
+        {
+            "name": "Matt Olson",
+            "team": "ATL",
+            "pos": "1B"
+        },
+        {
+            "name": "Matt Pushard",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Seelinger",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Shaw",
+            "team": "CHC",
+            "pos": "RF"
+        },
+        {
+            "name": "Matt Strahm",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Svanson",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Vierling",
+            "team": "DET",
+            "pos": "CF"
+        },
+        {
+            "name": "Matt Waldron",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Matt Wallner",
+            "team": "MIN",
+            "pos": "RF"
+        },
+        {
+            "name": "Matt Wilkinson",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Matthew Boyd",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Matthew Liberatore",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Matthew Lugo",
+            "team": "KC",
+            "pos": "LF"
+        },
+        {
+            "name": "Mauricio Dubón",
+            "team": "ATL",
+            "pos": "LF"
+        },
+        {
+            "name": "Maverick Handley",
+            "team": "BAL",
+            "pos": "C"
+        },
+        {
+            "name": "Max Clark",
+            "team": "DET",
+            "pos": "CF"
+        },
+        {
+            "name": "Max Fried",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Max Kepler",
+            "team": "AZ",
+            "pos": "LF"
+        },
+        {
+            "name": "Max Kranick",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Max Lazar",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Max Meyer",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Max Muncy",
+            "team": "LAD",
+            "pos": "3B"
+        },
+        {
+            "name": "Max Muncy",
+            "team": "ATH",
+            "pos": "3B"
+        },
+        {
+            "name": "Max Rajcic",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Max Scherzer",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Max Schuemann",
+            "team": "NYY",
+            "pos": "LF"
+        },
+        {
+            "name": "Merrill Kelly",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Arroyo",
+            "team": "SEA",
+            "pos": "SS"
+        },
+        {
+            "name": "Michael Busch",
+            "team": "CHC",
+            "pos": "1B"
+        },
+        {
+            "name": "Michael Conforto",
+            "team": "CHC",
+            "pos": "DH"
+        },
+        {
+            "name": "Michael Fulmer",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Grove",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Harris II",
+            "team": "ATL",
+            "pos": "CF"
+        },
+        {
+            "name": "Michael Helman",
+            "team": "TEX",
+            "pos": "CF"
+        },
+        {
+            "name": "Michael Kelly",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Michael King",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Lorenzen",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Massey",
+            "team": "KC",
+            "pos": "2B"
+        },
+        {
+            "name": "Michael McGreevy",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Petersen",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Rucker",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Siani",
+            "team": "BAL",
+            "pos": "CF"
+        },
+        {
+            "name": "Michael Soroka",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Michael Stefanic",
+            "team": "ATH",
+            "pos": "2B"
+        },
+        {
+            "name": "Michael Toglia",
+            "team": "CIN",
+            "pos": "1B"
+        },
+        {
+            "name": "Michael Wacha",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Mick Abel",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Mickey Gasper",
+            "team": "BOS",
+            "pos": "DH"
+        },
+        {
+            "name": "Mickey Moniak",
+            "team": "COL",
+            "pos": "LF"
+        },
+        {
+            "name": "Miguel Amaya",
+            "team": "CHC",
+            "pos": "C"
+        },
+        {
+            "name": "Miguel Andujar",
+            "team": "SD",
+            "pos": "DH"
+        },
+        {
+            "name": "Miguel Rojas",
+            "team": "LAD",
+            "pos": "2B"
+        },
+        {
+            "name": "Miguel Ullola",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Miguel Vargas",
+            "team": "CWS",
+            "pos": "3B"
+        },
+        {
+            "name": "Mike Burrows",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Mike Paredes",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Mike Trout",
+            "team": "LAA",
+            "pos": "CF"
+        },
+        {
+            "name": "Mike Yastrzemski",
+            "team": "ATL",
+            "pos": "LF"
+        },
+        {
+            "name": "Miles Mastrobuoni",
+            "team": "SEA",
+            "pos": "3B"
+        },
+        {
+            "name": "Miles Mikolas",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Mitch Bratt",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Mitch Farris",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Mitch Garver",
+            "team": "SEA",
+            "pos": "C"
+        },
+        {
+            "name": "Mitch Keller",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Mitch Spence",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Mitchell Parker",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "MJ Melendez",
+            "team": "NYM",
+            "pos": "DH"
+        },
+        {
+            "name": "Moisés Ballesteros",
+            "team": "LAA",
+            "pos": "DH"
+        },
+        {
+            "name": "Mookie Betts",
+            "team": "LAD",
+            "pos": "SS"
+        },
+        {
+            "name": "Munetaka Murakami",
+            "team": "CWS",
+            "pos": "1B"
+        },
+        {
+            "name": "Myles Straw",
+            "team": "TOR",
+            "pos": "CF"
+        },
+        {
+            "name": "Nasim Nuñez",
+            "team": "WSH",
+            "pos": "2B"
+        },
+        {
+            "name": "Nate Eaton",
+            "team": "BOS",
+            "pos": "LF"
+        },
+        {
+            "name": "Nate Furman",
+            "team": "SF",
+            "pos": "2B"
+        },
+        {
+            "name": "Nate Lavender",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Nate Pearson",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Nathan Church",
+            "team": "STL",
+            "pos": "CF"
+        },
+        {
+            "name": "Nathan Eovaldi",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Nathan Lukes",
+            "team": "TOR",
+            "pos": "RF"
+        },
+        {
+            "name": "Nathaniel Lowe",
+            "team": "CLE",
+            "pos": "1B"
+        },
+        {
+            "name": "Nelson Velázquez",
+            "team": "HOU",
+            "pos": "LF"
+        },
+        {
+            "name": "Nick Allen",
+            "team": "HOU",
+            "pos": "SS"
+        },
+        {
+            "name": "Nick Castellanos",
+            "team": "SD",
+            "pos": "RF"
+        },
+        {
+            "name": "Nick Davila",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Fortes",
+            "team": "TB",
+            "pos": "C"
+        },
+        {
+            "name": "Nick Frasso",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Gonzales",
+            "team": "PIT",
+            "pos": "3B"
+        },
+        {
+            "name": "Nick Kurtz",
+            "team": "ATH",
+            "pos": "1B"
+        },
+        {
+            "name": "Nick Lodolo",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Loftin",
+            "team": "KC",
+            "pos": "3B"
+        },
+        {
+            "name": "Nick Madrigal",
+            "team": "TB",
+            "pos": "3B"
+        },
+        {
+            "name": "Nick Martinez",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Mears",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Morabito",
+            "team": "NYM",
+            "pos": "LF"
+        },
+        {
+            "name": "Nick Pivetta",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Raquet",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Sandlin",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Nick Sogard",
+            "team": "BOS",
+            "pos": "2B"
+        },
+        {
+            "name": "Nick Solak",
+            "team": "SD",
+            "pos": "1B"
+        },
+        {
+            "name": "Nick Yorke",
+            "team": "PIT",
+            "pos": "3B"
+        },
+        {
+            "name": "Nicky Lopez",
+            "team": "TEX",
+            "pos": "2B"
+        },
+        {
+            "name": "Nico Hoerner",
+            "team": "CHC",
+            "pos": "2B"
+        },
+        {
+            "name": "Noah Cameron",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Noah Murdock",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Noah Schultz",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Noelvi Marte",
+            "team": "CIN",
+            "pos": "RF"
+        },
+        {
+            "name": "Nolan Arenado",
+            "team": "AZ",
+            "pos": "3B"
+        },
+        {
+            "name": "Nolan Gorman",
+            "team": "STL",
+            "pos": "3B"
+        },
+        {
+            "name": "Nolan Hoffman",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Nolan Kingham",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Nolan McLean",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Nolan Schanuel",
+            "team": "LAA",
+            "pos": "1B"
+        },
+        {
+            "name": "Oliver Dunn",
+            "team": "TB",
+            "pos": "3B"
+        },
+        {
+            "name": "Omar Martinez",
+            "team": "LAA",
+            "pos": "C"
+        },
+        {
+            "name": "Oneil Cruz",
+            "team": "PIT",
+            "pos": "CF"
+        },
+        {
+            "name": "Orion Kerkering",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Orlando Arcia",
+            "team": "MIN",
+            "pos": "SS"
+        },
+        {
+            "name": "Orlando Ribalta",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Osleivis Basabe",
+            "team": "SF",
+            "pos": "2B"
+        },
+        {
+            "name": "Osvaldo Bido",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Oswald Peraza",
+            "team": "LAA",
+            "pos": "2B"
+        },
+        {
+            "name": "Oswaldo Cabrera",
+            "team": "NYY",
+            "pos": "3B"
+        },
+        {
+            "name": "Otto Kemp",
+            "team": "PHI",
+            "pos": "LF"
+        },
+        {
+            "name": "Otto Lopez",
+            "team": "MIA",
+            "pos": "SS"
+        },
+        {
+            "name": "Owen Caissie",
+            "team": "MIA",
+            "pos": "RF"
+        },
+        {
+            "name": "Owen Miller",
+            "team": "CHC",
+            "pos": "2B"
+        },
+        {
+            "name": "Owen Murphy",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Ozzie Albies",
+            "team": "ATL",
+            "pos": "2B"
+        },
+        {
+            "name": "P.J. Higgins",
+            "team": "CIN",
+            "pos": "C"
+        },
+        {
+            "name": "Parker Meadows",
+            "team": "DET",
+            "pos": "CF"
+        },
+        {
+            "name": "Parker Messick",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Parker Mushinski",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Patrick Bailey",
+            "team": "CLE",
+            "pos": "C"
+        },
+        {
+            "name": "Patrick Corbin",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Patrick Monteverde",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Patrick Sandoval",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Patrick Wisdom",
+            "team": "SEA",
+            "pos": "3B"
+        },
+        {
+            "name": "Paul Blackburn",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Paul Gervase",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Paul Goldschmidt",
+            "team": "NYY",
+            "pos": "1B"
+        },
+        {
+            "name": "Paul Sewald",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Paul Skenes",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Pavin Smith",
+            "team": "AZ",
+            "pos": "1B"
+        },
+        {
+            "name": "Paxton Schultz",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Payton Tolle",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Pedro Pagés",
+            "team": "STL",
+            "pos": "C"
+        },
+        {
+            "name": "Pedro Ramírez",
+            "team": "CHC",
+            "pos": "2B"
+        },
+        {
+            "name": "Pete Alonso",
+            "team": "BAL",
+            "pos": "1B"
+        },
+        {
+            "name": "Pete Crow-Armstrong",
+            "team": "CHC",
+            "pos": "CF"
+        },
+        {
+            "name": "Pete Fairbanks",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Peter Lambert",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Peter Strzelecki",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Petey Halpin",
+            "team": "CLE",
+            "pos": "CF"
+        },
+        {
+            "name": "Peyton Gray",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Peyton Pallette",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Phil Maton",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Philip Abner",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Pierce Johnson",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "PJ Poulin",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Quinn Mathews",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Rafael Devers",
+            "team": "SF",
+            "pos": "1B"
+        },
+        {
+            "name": "Rafael Flores Jr.",
+            "team": "PIT",
+            "pos": "C"
+        },
+        {
+            "name": "Rafael Marchán",
+            "team": "PHI",
+            "pos": "C"
+        },
+        {
+            "name": "Raisel Iglesias",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Ramón Laureano",
+            "team": "SD",
+            "pos": "LF"
+        },
+        {
+            "name": "Ramón Urías",
+            "team": "STL",
+            "pos": "3B"
+        },
+        {
+            "name": "Randal Grichuk",
+            "team": "CWS",
+            "pos": "DH"
+        },
+        {
+            "name": "Randy Arozarena",
+            "team": "SEA",
+            "pos": "LF"
+        },
+        {
+            "name": "Randy Dobnak",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Randy Vásquez",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Ranger Suarez",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Ray Kerr",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Raymond Burgos",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Raynel Delgado",
+            "team": "HOU",
+            "pos": "2B"
+        },
+        {
+            "name": "Rece Hinds",
+            "team": "BAL",
+            "pos": "RF"
+        },
+        {
+            "name": "Reese McGuire",
+            "team": "CWS",
+            "pos": "C"
+        },
+        {
+            "name": "Reid Detmers",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Reiver Sanmartin",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Reynaldo López",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Rhett Lowder",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Rhys Hoskins",
+            "team": "CLE",
+            "pos": "1B"
+        },
+        {
+            "name": "Richard Lovelady",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Richie Palacios",
+            "team": "TB",
+            "pos": "2B"
+        },
+        {
+            "name": "Ricky Tiedemann",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Ricky Vanasco",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Rico Garcia",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Rikuu Nishida",
+            "team": "CWS",
+            "pos": "RF"
+        },
+        {
+            "name": "Riley Cornelio",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Riley Greene",
+            "team": "DET",
+            "pos": "LF"
+        },
+        {
+            "name": "Riley Martin",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Riley O'Brien",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Rob Refsnyder",
+            "team": "SEA",
+            "pos": "DH"
+        },
+        {
+            "name": "Robbie Ray",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Robby Ahlstrom",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Robby Snelling",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Robert Garcia",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Robert Gasser",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Robert Stock",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Robert Suarez",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Roddery Muñoz",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Rodolfo Durán",
+            "team": "SD",
+            "pos": "C"
+        },
+        {
+            "name": "Roki Sasaki",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Rolddy Muñoz",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Roman Anthony",
+            "team": "BOS",
+            "pos": "LF"
+        },
+        {
+            "name": "Romy Gonzalez",
+            "team": "BOS",
+            "pos": "DH"
+        },
+        {
+            "name": "Ron Marinaccio",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Ronald Acuña Jr.",
+            "team": "ATL",
+            "pos": "RF"
+        },
+        {
+            "name": "Ronel Blanco",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Ronny Mauricio",
+            "team": "NYM",
+            "pos": "SS"
+        },
+        {
+            "name": "Ronny Simon",
+            "team": "PIT",
+            "pos": "2B"
+        },
+        {
+            "name": "Rowdy Tellez",
+            "team": "ATL",
+            "pos": "1B"
+        },
+        {
+            "name": "Royce Lewis",
+            "team": "MIN",
+            "pos": "1B"
+        },
+        {
+            "name": "Ryan Bliss",
+            "team": "SEA",
+            "pos": "2B"
+        },
+        {
+            "name": "Ryan Borucki",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Feltner",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Fernandez",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Gusto",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Helsley",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Jeffers",
+            "team": "MIN",
+            "pos": "C"
+        },
+        {
+            "name": "Ryan Johnson",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Kreidler",
+            "team": "MIN",
+            "pos": "SS"
+        },
+        {
+            "name": "Ryan McMahon",
+            "team": "NYY",
+            "pos": "3B"
+        },
+        {
+            "name": "Ryan Mountcastle",
+            "team": "BAL",
+            "pos": "1B"
+        },
+        {
+            "name": "Ryan O'Hearn",
+            "team": "PIT",
+            "pos": "RF"
+        },
+        {
+            "name": "Ryan Ritter",
+            "team": "COL",
+            "pos": "SS"
+        },
+        {
+            "name": "Ryan Rolison",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Thompson",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Vilade",
+            "team": "TB",
+            "pos": "RF"
+        },
+        {
+            "name": "Ryan Waldschmidt",
+            "team": "AZ",
+            "pos": "CF"
+        },
+        {
+            "name": "Ryan Walker",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Ward",
+            "team": "LAD",
+            "pos": "LF"
+        },
+        {
+            "name": "Ryan Watson",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Weathers",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Weiss",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Yarbrough",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Ryan Zeferjahn",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Ryne Nelson",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Ryne Stanek",
+            "team": "STL",
+            "pos": "P"
+        },
+        {
+            "name": "Sal Frelick",
+            "team": "MIL",
+            "pos": "RF"
+        },
+        {
+            "name": "Sal Stewart",
+            "team": "CIN",
+            "pos": "1B"
+        },
+        {
+            "name": "Salvador Perez",
+            "team": "KC",
+            "pos": "DH"
+        },
+        {
+            "name": "Sam Aldegheri",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Sam Antonacci",
+            "team": "CWS",
+            "pos": "LF"
+        },
+        {
+            "name": "Sam Bachman",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Sam Haggerty",
+            "team": "TEX",
+            "pos": "LF"
+        },
+        {
+            "name": "Sam Hentges",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Sam Huff",
+            "team": "BAL",
+            "pos": "C"
+        },
+        {
+            "name": "Sam Moll",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Samad Taylor",
+            "team": "SD",
+            "pos": "LF"
+        },
+        {
+            "name": "Sammy Peralta",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Samuel Basallo",
+            "team": "BAL",
+            "pos": "C"
+        },
+        {
+            "name": "Samy Natera Jr.",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Sandy Alcantara",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Sandy León",
+            "team": "ATL",
+            "pos": "C"
+        },
+        {
+            "name": "Santiago Espinal",
+            "team": "LAD",
+            "pos": "3B"
+        },
+        {
+            "name": "Scott Barlow",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Scott Blewett",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Scott Kingery",
+            "team": "CHC",
+            "pos": "SS"
+        },
+        {
+            "name": "Sean Burke",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Sean Keys",
+            "team": "TOR",
+            "pos": "DH"
+        },
+        {
+            "name": "Sean Manaea",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Sean Murphy",
+            "team": "ATL",
+            "pos": "C"
+        },
+        {
+            "name": "Sean Newcomb",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Sean Sullivan",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Sebastián Rivero",
+            "team": "LAA",
+            "pos": "C"
+        },
+        {
+            "name": "Seiya Suzuki",
+            "team": "CHC",
+            "pos": "RF"
+        },
+        {
+            "name": "Seranthony Domínguez",
+            "team": "SEA",
+            "pos": "P"
+        },
+        {
+            "name": "Seth Halvorsen",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Seth Johnson",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Seth Lonsway",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Seth Lugo",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Seth Martinez",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Shane Baz",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Shane Bieber",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Shane Drohan",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Shane McClanahan",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Shane Smith",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Shaun Anderson",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Shawn Armstrong",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Shawn Ross",
+            "team": "PIT",
+            "pos": "C"
+        },
+        {
+            "name": "Shay Whitcomb",
+            "team": "SF",
+            "pos": "3B"
+        },
+        {
+            "name": "Shea Langeliers",
+            "team": "ATH",
+            "pos": "C"
+        },
+        {
+            "name": "Shohei Ohtani",
+            "team": "LAD",
+            "pos": "TWP"
+        },
+        {
+            "name": "Shota Imanaga",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Simeon Woods Richardson",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Slade Cecconi",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Sonny Gray",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Spencer Arrighetti",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Spencer Bivens",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Spencer Horwitz",
+            "team": "PIT",
+            "pos": "1B"
+        },
+        {
+            "name": "Spencer Jones",
+            "team": "NYY",
+            "pos": "RF"
+        },
+        {
+            "name": "Spencer Miles",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Spencer Steer",
+            "team": "CIN",
+            "pos": "1B"
+        },
+        {
+            "name": "Spencer Strider",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Spencer Torkelson",
+            "team": "DET",
+            "pos": "1B"
+        },
+        {
+            "name": "Starling Marte",
+            "team": "KC",
+            "pos": "RF"
+        },
+        {
+            "name": "Stephen Kolek",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Sterlin Thompson",
+            "team": "COL",
+            "pos": "RF"
+        },
+        {
+            "name": "Steven Cruz",
+            "team": "KC",
+            "pos": "P"
+        },
+        {
+            "name": "Steven Kwan",
+            "team": "CLE",
+            "pos": "LF"
+        },
+        {
+            "name": "Steven Matz",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Steven Okert",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Steward Berroa",
+            "team": "PHI",
+            "pos": "RF"
+        },
+        {
+            "name": "Stuart Fairchild",
+            "team": "SEA",
+            "pos": "CF"
+        },
+        {
+            "name": "Sung-Mun Song",
+            "team": "SD",
+            "pos": "2B"
+        },
+        {
+            "name": "Taijuan Walker",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Taj Bradley",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Tanner Andrews",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Tanner Banks",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Tanner Bibee",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Tanner Gordon",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Tanner McDougal",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Tanner Murray",
+            "team": "CWS",
+            "pos": "LF"
+        },
+        {
+            "name": "Tanner Rainey",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Tanner Scott",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Tarik Skubal",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Tatsuya Imai",
+            "team": "HOU",
+            "pos": "P"
+        },
+        {
+            "name": "Tayler Saucedo",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Taylor Clarke",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Taylor Rashi",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Taylor Rogers",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Taylor Trammell",
+            "team": "HOU",
+            "pos": "LF"
+        },
+        {
+            "name": "Taylor Walls",
+            "team": "TB",
+            "pos": "SS"
+        },
+        {
+            "name": "Taylor Ward",
+            "team": "SEA",
+            "pos": "DH"
+        },
+        {
+            "name": "Tejay Antone",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Teoscar Hernández",
+            "team": "LAD",
+            "pos": "LF"
+        },
+        {
+            "name": "Thomas Pannone",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Thomas Saggese",
+            "team": "STL",
+            "pos": "LF"
+        },
+        {
+            "name": "Tim Herrin",
+            "team": "CLE",
+            "pos": "P"
+        },
+        {
+            "name": "Tim Hill",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Tim Mayza",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Tim Tawa",
+            "team": "AZ",
+            "pos": "1B"
+        },
+        {
+            "name": "TJ Friedl",
+            "team": "CIN",
+            "pos": "CF"
+        },
+        {
+            "name": "TJ Rumfield",
+            "team": "COL",
+            "pos": "1B"
+        },
+        {
+            "name": "TJ Shook",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Tobias Myers",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Tom Cosgrove",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Tommy Edman",
+            "team": "LAD",
+            "pos": "2B"
+        },
+        {
+            "name": "Tommy Kahnle",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Tommy Nance",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Tommy Pham",
+            "team": "CWS",
+            "pos": "LF"
+        },
+        {
+            "name": "Tommy Troy",
+            "team": "AZ",
+            "pos": "LF"
+        },
+        {
+            "name": "Tommy White",
+            "team": "ATH",
+            "pos": "3B"
+        },
+        {
+            "name": "Tomoyuki Sugano",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Tony Santillan",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Travis Adams",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Travis Bazzana",
+            "team": "CLE",
+            "pos": "2B"
+        },
+        {
+            "name": "Travis d'Arnaud",
+            "team": "LAA",
+            "pos": "C"
+        },
+        {
+            "name": "Trea Turner",
+            "team": "PHI",
+            "pos": "SS"
+        },
+        {
+            "name": "Trei Cruz",
+            "team": "DET",
+            "pos": "CF"
+        },
+        {
+            "name": "Trent Grisham",
+            "team": "NYY",
+            "pos": "CF"
+        },
+        {
+            "name": "Trent Harris",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Trent Thornton",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Trevor Larnach",
+            "team": "MIN",
+            "pos": "LF"
+        },
+        {
+            "name": "Trevor Martin",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Trevor McDonald",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Trevor Megill",
+            "team": "MIL",
+            "pos": "P"
+        },
+        {
+            "name": "Trevor Richards",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Trevor Rogers",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Trevor Story",
+            "team": "BOS",
+            "pos": "SS"
+        },
+        {
+            "name": "Trevor Williams",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Trey Gibson",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Trey Mancini",
+            "team": "LAA",
+            "pos": "1B"
+        },
+        {
+            "name": "Trey Yesavage",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Tristan Beck",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Tristan Gray",
+            "team": "MIN",
+            "pos": "SS"
+        },
+        {
+            "name": "Tristan Peters",
+            "team": "CWS",
+            "pos": "CF"
+        },
+        {
+            "name": "Troy Johnston",
+            "team": "COL",
+            "pos": "RF"
+        },
+        {
+            "name": "Troy Melton",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Tsung-Che Cheng",
+            "team": "BOS",
+            "pos": "SS"
+        },
+        {
+            "name": "Turner Hill",
+            "team": "SF",
+            "pos": "LF"
+        },
+        {
+            "name": "Ty Blach",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Ty France",
+            "team": "SD",
+            "pos": "1B"
+        },
+        {
+            "name": "Ty Johnson",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Ty Madden",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Alexander",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Black",
+            "team": "MIL",
+            "pos": "DH"
+        },
+        {
+            "name": "Tyler Callihan",
+            "team": "PIT",
+            "pos": "LF"
+        },
+        {
+            "name": "Tyler Davis",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Ferguson",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Freeman",
+            "team": "COL",
+            "pos": "RF"
+        },
+        {
+            "name": "Tyler Gilbert",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Glasnow",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Heineman",
+            "team": "LAA",
+            "pos": "C"
+        },
+        {
+            "name": "Tyler Holton",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Kinley",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Locklear",
+            "team": "AZ",
+            "pos": "1B"
+        },
+        {
+            "name": "Tyler Mahle",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler O'Neill",
+            "team": "BAL",
+            "pos": "RF"
+        },
+        {
+            "name": "Tyler Phillips",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Rogers",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Samaniego",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Schweitzer",
+            "team": "CWS",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Soderstrom",
+            "team": "ATH",
+            "pos": "LF"
+        },
+        {
+            "name": "Tyler Stephenson",
+            "team": "CIN",
+            "pos": "C"
+        },
+        {
+            "name": "Tyler Tolbert",
+            "team": "KC",
+            "pos": "SS"
+        },
+        {
+            "name": "Tyler Uberstine",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Wells",
+            "team": "TB",
+            "pos": "P"
+        },
+        {
+            "name": "Tyler Zuber",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Tyron Guerrero",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Tyrone Taylor",
+            "team": "CHC",
+            "pos": "LF"
+        },
+        {
+            "name": "Valente Bellozo",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Vaughn Grissom",
+            "team": "LAA",
+            "pos": "2B"
+        },
+        {
+            "name": "Victor Bericoto",
+            "team": "SF",
+            "pos": "LF"
+        },
+        {
+            "name": "Victor Caratini",
+            "team": "MIN",
+            "pos": "C"
+        },
+        {
+            "name": "Victor Mederos",
+            "team": "ATL",
+            "pos": "P"
+        },
+        {
+            "name": "Victor Mesa Jr.",
+            "team": "TB",
+            "pos": "RF"
+        },
+        {
+            "name": "Victor Robles",
+            "team": "SEA",
+            "pos": "RF"
+        },
+        {
+            "name": "Victor Scott II",
+            "team": "STL",
+            "pos": "CF"
+        },
+        {
+            "name": "Victor Vodnik",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Vidal Bruján",
+            "team": "NYM",
+            "pos": "SS"
+        },
+        {
+            "name": "Vimael Machín",
+            "team": "COL",
+            "pos": "SS"
+        },
+        {
+            "name": "Vince Velasquez",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Vinnie Pasquantino",
+            "team": "KC",
+            "pos": "1B"
+        },
+        {
+            "name": "Vladimir Guerrero Jr.",
+            "team": "TOR",
+            "pos": "1B"
+        },
+        {
+            "name": "Wade Meckler",
+            "team": "LAA",
+            "pos": "LF"
+        },
+        {
+            "name": "Walbert Ureña",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Walker Buehler",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Walker Jenkins",
+            "team": "MIN",
+            "pos": "CF"
+        },
+        {
+            "name": "Wandy Peralta",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Welinton Herrera",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Wenceel Pérez",
+            "team": "DET",
+            "pos": "RF"
+        },
+        {
+            "name": "Weston Wilson",
+            "team": "SEA",
+            "pos": "3B"
+        },
+        {
+            "name": "Wilber Dotel",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Wilkin Ramos",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Will Banfield",
+            "team": "CIN",
+            "pos": "C"
+        },
+        {
+            "name": "Will Benson",
+            "team": "CIN",
+            "pos": "RF"
+        },
+        {
+            "name": "Will Brennan",
+            "team": "SF",
+            "pos": "LF"
+        },
+        {
+            "name": "Will Dion",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Will Klein",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Will Smith",
+            "team": "LAD",
+            "pos": "C"
+        },
+        {
+            "name": "Will Vest",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Will Wagner",
+            "team": "SD",
+            "pos": "DH"
+        },
+        {
+            "name": "Will Warren",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Will Wilson",
+            "team": "SEA",
+            "pos": "3B"
+        },
+        {
+            "name": "Willi Castro",
+            "team": "COL",
+            "pos": "2B"
+        },
+        {
+            "name": "William Contreras",
+            "team": "MIL",
+            "pos": "C"
+        },
+        {
+            "name": "William Kempner",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Willson Contreras",
+            "team": "BOS",
+            "pos": "1B"
+        },
+        {
+            "name": "Willy Adames",
+            "team": "SF",
+            "pos": "SS"
+        },
+        {
+            "name": "Wilyer Abreu",
+            "team": "BOS",
+            "pos": "RF"
+        },
+        {
+            "name": "Winston Santos",
+            "team": "TEX",
+            "pos": "P"
+        },
+        {
+            "name": "Woo-Suk Go",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Wyatt Langford",
+            "team": "TEX",
+            "pos": "LF"
+        },
+        {
+            "name": "Wyatt Mills",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Wyatt Olds",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Xander Bogaerts",
+            "team": "SD",
+            "pos": "SS"
+        },
+        {
+            "name": "Xavier Edwards",
+            "team": "MIA",
+            "pos": "2B"
+        },
+        {
+            "name": "Xzavion Curry",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Yacksel Ríos",
+            "team": "CHC",
+            "pos": "P"
+        },
+        {
+            "name": "Yainer Diaz",
+            "team": "HOU",
+            "pos": "C"
+        },
+        {
+            "name": "Yandy Díaz",
+            "team": "TB",
+            "pos": "DH"
+        },
+        {
+            "name": "Yaramil Hiraldo",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Yariel Rodríguez",
+            "team": "TOR",
+            "pos": "P"
+        },
+        {
+            "name": "Yennier Cano",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Yerry De los Santos",
+            "team": "NYY",
+            "pos": "P"
+        },
+        {
+            "name": "Yilber Díaz",
+            "team": "DET",
+            "pos": "P"
+        },
+        {
+            "name": "Yoendrys Gómez",
+            "team": "MIN",
+            "pos": "P"
+        },
+        {
+            "name": "Yohan Ramírez",
+            "team": "PIT",
+            "pos": "P"
+        },
+        {
+            "name": "Yohandy Morales",
+            "team": "WSH",
+            "pos": "1B"
+        },
+        {
+            "name": "Yohel Pozo",
+            "team": "BAL",
+            "pos": "C"
+        },
+        {
+            "name": "Yohendrick Piñango",
+            "team": "TOR",
+            "pos": "LF"
+        },
+        {
+            "name": "Yordan Alvarez",
+            "team": "HOU",
+            "pos": "DH"
+        },
+        {
+            "name": "Yoshinobu Yamamoto",
+            "team": "LAD",
+            "pos": "P"
+        },
+        {
+            "name": "Yovanny Cruz",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Yoán Moncada",
+            "team": "LAA",
+            "pos": "3B"
+        },
+        {
+            "name": "Yuki Matsui",
+            "team": "SD",
+            "pos": "P"
+        },
+        {
+            "name": "Yunior Marte",
+            "team": "SF",
+            "pos": "P"
+        },
+        {
+            "name": "Yunior Marte",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Yunior Tur",
+            "team": "ATH",
+            "pos": "P"
+        },
+        {
+            "name": "Yusei Kikuchi",
+            "team": "LAA",
+            "pos": "P"
+        },
+        {
+            "name": "Zac Gallen",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Zac Thornton",
+            "team": "NYM",
+            "pos": "P"
+        },
+        {
+            "name": "Zac Veen",
+            "team": "COL",
+            "pos": "LF"
+        },
+        {
+            "name": "Zach Agnos",
+            "team": "COL",
+            "pos": "P"
+        },
+        {
+            "name": "Zach Brzykcy",
+            "team": "MIA",
+            "pos": "P"
+        },
+        {
+            "name": "Zach Cole",
+            "team": "HOU",
+            "pos": "LF"
+        },
+        {
+            "name": "Zach Dezenzo",
+            "team": "HOU",
+            "pos": "LF"
+        },
+        {
+            "name": "Zach Eflin",
+            "team": "BAL",
+            "pos": "P"
+        },
+        {
+            "name": "Zach Maxwell",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Zach McCambley",
+            "team": "CIN",
+            "pos": "P"
+        },
+        {
+            "name": "Zach McKinstry",
+            "team": "DET",
+            "pos": "RF"
+        },
+        {
+            "name": "Zach Neto",
+            "team": "LAA",
+            "pos": "SS"
+        },
+        {
+            "name": "Zach Pop",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Zack Gelof",
+            "team": "ATH",
+            "pos": "3B"
+        },
+        {
+            "name": "Zack Kelly",
+            "team": "BOS",
+            "pos": "P"
+        },
+        {
+            "name": "Zack Littell",
+            "team": "AZ",
+            "pos": "P"
+        },
+        {
+            "name": "Zack Short",
+            "team": "NYM",
+            "pos": "SS"
+        },
+        {
+            "name": "Zack Wheeler",
+            "team": "PHI",
+            "pos": "P"
+        },
+        {
+            "name": "Zak Kent",
+            "team": "WSH",
+            "pos": "P"
+        },
+        {
+            "name": "Zebby Matthews",
+            "team": "MIN",
+            "pos": "P"
+        }
+    ]
 }

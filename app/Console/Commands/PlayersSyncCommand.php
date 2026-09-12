@@ -58,7 +58,11 @@ class PlayersSyncCommand extends Command
      * StatsAPI returns `currentTeam.id` not the abbreviation, so we fetch the
      * team directory first and map id → abbr.
      *
-     * @return array<int, array{name:string, team:string, pos:string}>
+     * The `mlb_id` (StatsAPI `person.id`) is preserved alongside name/team/pos
+     * so downstream lookups (PlayerStatsService) can query season stats,
+     * game logs, and splits without a second search round-trip.
+     *
+     * @return array<int, array{name:string, team:string, pos:string, mlb_id:?int}>
      */
     protected function fetchMlb(): array
     {
@@ -95,11 +99,13 @@ class PlayersSyncCommand extends Command
             $teamId = $p['currentTeam']['id'] ?? null;
             $abbr = $teamId ? ($teamAbbr[$teamId] ?? '') : '';
             $pos = trim((string) ($p['primaryPosition']['abbreviation'] ?? ''));
+            $mlbId = isset($p['id']) && is_numeric($p['id']) ? (int) $p['id'] : null;
 
             $out[] = [
-                'name' => $name,
-                'team' => $abbr,
-                'pos'  => $pos,
+                'name'   => $name,
+                'team'   => $abbr,
+                'pos'    => $pos,
+                'mlb_id' => $mlbId,
             ];
         }
 
@@ -111,7 +117,7 @@ class PlayersSyncCommand extends Command
     /**
      * @param string $sportKey  ESPN sport key (`basketball` | `football`)
      * @param string $leagueKey ESPN league key (`nba` | `nfl`)
-     * @return array<int, array{name:string, team:string, pos:string}>
+     * @return array<int, array{name:string, team:string, pos:string, mlb_id:?int}>
      */
     protected function fetchEspn(string $sportKey, string $leagueKey): array
     {
@@ -154,9 +160,10 @@ class PlayersSyncCommand extends Command
                         continue;
                     }
                     $out[] = [
-                        'name' => $name,
-                        'team' => $abbr,
-                        'pos'  => $pos,
+                        'name'   => $name,
+                        'team'   => $abbr,
+                        'pos'    => $pos,
+                        'mlb_id' => null,
                     ];
                 }
             }
@@ -168,7 +175,7 @@ class PlayersSyncCommand extends Command
     // ---------- writer ---------------------------------------------------
 
     /**
-     * @param array<int, array{name:string, team:string, pos:string}> $players
+     * @param array<int, array{name:string, team:string, pos:string, mlb_id?:?int}> $players
      */
     protected function writeJson(string $sport, array $players): void
     {
@@ -199,8 +206,8 @@ class PlayersSyncCommand extends Command
     /**
      * De-duplicate by (name, team) and sort by name for stable diffs.
      *
-     * @param array<int, array{name:string, team:string, pos:string}> $in
-     * @return array<int, array{name:string, team:string, pos:string}>
+     * @param array<int, array{name:string, team:string, pos:string, mlb_id?:?int}> $in
+     * @return array<int, array{name:string, team:string, pos:string, mlb_id?:?int}>
      */
     protected function uniqueSorted(array $in): array
     {

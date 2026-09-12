@@ -43,25 +43,37 @@ test('users can not authenticate with invalid password', function () {
     $this->assertGuest();
 });
 
-test('owner can access dashboard (Active Flags)', function () {
-    // BR-011 — /dashboard resolves to ActiveFlags under the `owner` middleware.
-    // Default Breeze user (role=subscriber) gets 403. Only owners see the board.
+test('owner is redirected from /dashboard to Active Flags', function () {
+    // /dashboard is now a role-aware trampoline — Breeze auth views default
+    // to route('dashboard') on success and this closure lands each role on
+    // the right surface.
     $owner = User::factory()->create(['role' => 'owner']);
 
     $this->actingAs($owner);
 
-    $response = $this->get('/dashboard');
-
-    $response->assertOk();
+    $this->get('/dashboard')->assertRedirect(route('flags.index'));
 });
 
-test('non-owner gets 403 on dashboard', function () {
-    // Explicit test of the owner-only gate on the Active Flags route.
-    $sub = User::factory()->create(['role' => 'subscriber']);
+test('active subscriber is redirected from /dashboard to Pick Card', function () {
+    $sub = User::factory()->create([
+        'role' => 'subscriber',
+        'subscription_status' => 'active',
+    ]);
 
     $this->actingAs($sub);
 
-    $this->get('/dashboard')->assertForbidden();
+    $this->get('/dashboard')->assertRedirect(route('pick.today'));
+});
+
+test('inactive subscriber is redirected from /dashboard to home', function () {
+    $sub = User::factory()->create([
+        'role' => 'subscriber',
+        'subscription_status' => 'none',
+    ]);
+
+    $this->actingAs($sub);
+
+    $this->get('/dashboard')->assertRedirect(route('home'));
 });
 
 test('users can logout via POST /logout', function () {

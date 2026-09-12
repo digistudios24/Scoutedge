@@ -146,10 +146,10 @@ it('owner can GET /stats', function () {
     $res->assertOk();
 });
 
-it('owner can GET /dashboard (aliased to ActiveFlags)', function () {
+it('owner GET /dashboard redirects to /flags (role-aware trampoline)', function () {
     $owner = qaMakeOwner();
     $res = $this->actingAs($owner)->get('/dashboard');
-    $res->assertOk();
+    $res->assertRedirect(route('flags.index'));
 });
 
 it('owner cannot GET /pick (subscriber-only)', function () {

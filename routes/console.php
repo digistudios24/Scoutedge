@@ -15,6 +15,13 @@ Schedule::command('flags:expire')
     ->dailyAt('00:05')
     ->timezone(config('scoutedge.timezone'));
 
+// Nightly verdict-reminder nudge. Runs at 20:00 ET — early enough that the
+// owner still has evening screen time before the 00:05 expiry sweep silently
+// flips their unresolved flags to 'expired' and drops them from hit-rate.
+Schedule::command('flags:remind')
+    ->dailyAt('20:00')
+    ->timezone(config('scoutedge.timezone'));
+
 // Player-roster refresh. Fetches MLB (StatsAPI), NBA + NFL (ESPN) and writes
 // public/players/*.json. Runs before the day's slate so the autocomplete
 // always reflects same-day trades / call-ups.

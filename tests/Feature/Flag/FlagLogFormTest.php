@@ -20,11 +20,21 @@ use App\Models\Flag;
 use App\Models\User;
 use App\Services\FlagService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
 beforeEach(function () {
     config(['app.timezone' => 'America/New_York']);
     date_default_timezone_set('America/New_York');
+
+    // FlagLog now auto-fetches ballpark weather when the MLB team
+    // changes. These tests don't care about that side-effect — fake
+    // any outbound HTTP with an empty body so the WeatherService
+    // parses to null and leaves sport_data / factor state untouched.
+    Http::preventStrayRequests();
+    Http::fake([
+        'api.open-meteo.com/*' => Http::response([], 200),
+    ]);
 });
 
 function flogMakeOwner(array $overrides = []): User

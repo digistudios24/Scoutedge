@@ -2,10 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Dtos\PlayerStats;
+use App\Dtos\WeatherReading;
 use App\Enums\ConfidenceTier;
 use App\Enums\Sport;
 use App\Models\Flag;
 use App\Services\FlagService;
+use App\Services\PlayerStatsService;
+use App\Services\WeatherService;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -80,6 +84,50 @@ class FlagLog extends Component
      */
     public array $sport_data = [];
 
+    // ---- weather auto-fill (MLB only) --------------------------------
+
+    /** True once the weather service has populated the wind/temp factors. */
+    public bool $weatherAutoFilled = false;
+
+    /**
+     * Latest weather reading for the current team, kept as a plain array
+     * so Livewire can round-trip it. Null when unavailable.
+     *
+     * @var array{
+     *     temperature_f: float,
+     *     wind_speed_mph: float,
+     *     wind_direction_deg: int,
+     *     blowing_out: bool,
+     *     compass: string
+     * }|null
+     */
+    public ?array $weather = null;
+
+    /**
+     * Factor keys the user has toggled by hand — protected from later
+     * weather auto-fill overwrites (BR-017: user intent wins).
+     *
+     * @var array<int, string>
+     */
+    public array $factorsTouchedByUser = [];
+
+    // ---- player stats (MLB only, best-effort) -----------------------
+
+    /**
+     * MLB StatsAPI person id for the currently selected player. The Alpine
+     * autocomplete sets this via $wire.set('mlbId', p.mlb_id) as soon as a
+     * roster row is picked; typing / pasting a free-form name leaves it
+     * null and the stats card stays hidden.
+     */
+    public ?int $mlbId = null;
+
+    /**
+     * Compact stat card for the current player (season line, last-15,
+     * splits). Null when the lookup fails, the player is unknown, or the
+     * sport isn't MLB.
+     */
+    public ?PlayerStats $playerStats = null;
+
     // ---- lifecycle ----------------------------------------------------
 
     /**
@@ -106,6 +154,8 @@ class FlagLog extends Component
         $this->odds_at_flag = null;
         $this->odds_at_close = null;
         $this->sport_data = $this->emptyFactorMap(Sport::MLB);
+        $this->mlbId = null;
+        $this->playerStats = null;
 
         $this->flagged_date = CarbonImmutable::now(config('app.timezone'))
             ->toDateString();
@@ -222,6 +272,16 @@ class FlagLog extends Component
         $this->sport = $sport;
         $this->sport_data = $this->emptyFactorMap($sport);
         $this->confidence_tier = $this->deriveTier();
+
+        // Different sport → the current weather reading is meaningless.
+        $this->weather = null;
+        $this->weatherAutoFilled = false;
+        $this->factorsTouchedByUser = [];
+
+        // Player stats are sport-specific too — clear the card so the
+        // panel doesn't hold a stale MLB line after switching to NBA.
+        $this->mlbId = null;
+        $this->playerStats = null;
     }
 
     /**
@@ -269,6 +329,215 @@ class FlagLog extends Component
         $current = (bool) ($this->sport_data[$key] ?? false);
         $this->sport_data[$key] = ! $current;
         $this->confidence_tier = $this->deriveTier();
+
+        // Mark the factor as user-touched so a later weather fetch can't
+        // silently overwrite the human's judgment.
+        if (! in_array($key, $this->factorsTouchedByUser, true)) {
+            $this->factorsTouchedByUser[] = $key;
+        }
+    }
+
+    /**
+     * Livewire lifecycle: fires when the `team` property changes (both
+     * from the player autocomplete's $wire.set('team', …) and manual
+     * typing on blur). MLB only — other sports have no weather hook.
+     */
+    public function updatedTeam($value): void
+    {
+        $sport = $this->sport instanceof Sport
+            ? $this->sport
+            : Sport::from((string) $this->sport);
+
+        if ($sport !== Sport::MLB) {
+            return;
+        }
+
+        $code = strtoupper(trim((string) $value));
+        if ($code === '') {
+            return;
+        }
+
+        $this->fetchWeatherFor($code);
+    }
+
+    /**
+     * Livewire hook: whenever the Alpine autocomplete sets a new mlb_id
+     * (or the user clears it), refresh the compact stats card.
+     */
+    public function updatedMlbId($value): void
+    {
+        $id = is_numeric($value) ? (int) $value : 0;
+
+        if ($id <= 0) {
+            $this->playerStats = null;
+            return;
+        }
+
+        $this->fetchPlayerStats();
+    }
+
+    /**
+     * Livewire hook: when the user pastes / types a player name and blurs
+     * out (bypassing the autocomplete pick), try a last-resort lookup —
+     * name+team match against the roster JSON so we still get an mlb_id.
+     * Silent on failure; the stats card just stays hidden.
+     */
+    public function updatedPlayerName($value): void
+    {
+        $name = trim((string) $value);
+        if ($name === '') {
+            $this->mlbId = null;
+            $this->playerStats = null;
+            return;
+        }
+
+        // If the autocomplete already set mlb_id, don't second-guess it.
+        if ($this->mlbId !== null && $this->mlbId > 0) {
+            return;
+        }
+
+        $sport = $this->sport instanceof Sport
+            ? $this->sport
+            : Sport::from((string) $this->sport);
+
+        if ($sport !== Sport::MLB) {
+            return;
+        }
+
+        $mlbId = $this->resolveMlbIdFromRoster($name, $this->team);
+        if ($mlbId !== null) {
+            $this->mlbId = $mlbId;
+            $this->fetchPlayerStats();
+        }
+    }
+
+    /**
+     * Fetch the compact stat card for the current mlb_id + season and hand
+     * it to the view. Runs synchronously; the service caches so subsequent
+     * mounts within the 6-hour TTL don't re-hit the network.
+     */
+    public function fetchPlayerStats(?PlayerStatsService $stats = null): void
+    {
+        $sport = $this->sport instanceof Sport
+            ? $this->sport
+            : Sport::from((string) $this->sport);
+
+        if ($sport !== Sport::MLB || $this->mlbId === null || $this->mlbId <= 0) {
+            $this->playerStats = null;
+            return;
+        }
+
+        $stats ??= app(PlayerStatsService::class);
+
+        $this->playerStats = $stats->forMlbPlayer($this->mlbId);
+    }
+
+    /**
+     * Roster fallback: scan the sport's cached JSON for a matching
+     * (name, team) pair and return its mlb_id. Returns null on any miss —
+     * a free-form name that doesn't map to a rostered player is fine, the
+     * card just stays hidden.
+     */
+    private function resolveMlbIdFromRoster(string $name, string $team): ?int
+    {
+        $path = public_path('players/mlb.json');
+        if (! is_readable($path)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($path);
+        if ($raw === false) {
+            return null;
+        }
+
+        $json = json_decode($raw, true);
+        $players = is_array($json) ? ($json['players'] ?? []) : [];
+        if (! is_array($players)) {
+            return null;
+        }
+
+        $needle = mb_strtolower(trim($name));
+        $teamNeedle = strtoupper(trim($team));
+
+        foreach ($players as $p) {
+            if (! is_array($p)) {
+                continue;
+            }
+            $rowName = mb_strtolower(trim((string) ($p['name'] ?? '')));
+            $rowTeam = strtoupper(trim((string) ($p['team'] ?? '')));
+            if ($rowName !== $needle) {
+                continue;
+            }
+            // Team is a tiebreaker when present; a bare-name match is fine
+            // if the user hasn't filled team yet.
+            if ($teamNeedle !== '' && $rowTeam !== '' && $rowTeam !== $teamNeedle) {
+                continue;
+            }
+            $id = $p['mlb_id'] ?? null;
+            if (is_numeric($id) && (int) $id > 0) {
+                return (int) $id;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Pull current conditions for the given team's home park and, if the
+     * user hasn't already touched them, set the wind_out and
+     * temperature_favorable factors from the reading.
+     */
+    public function fetchWeatherFor(string $teamCode): void
+    {
+        $sport = $this->sport instanceof Sport
+            ? $this->sport
+            : Sport::from((string) $this->sport);
+
+        if ($sport !== Sport::MLB) {
+            return;
+        }
+
+        $service = app(WeatherService::class);
+        $reading = $service->forStadium($teamCode);
+
+        if ($reading === null) {
+            // Weather is best-effort — leave state untouched on failure so
+            // the form stays exactly as the user left it.
+            return;
+        }
+
+        $this->weather = [
+            'temperature_f'      => $reading->temperature_f,
+            'wind_speed_mph'     => $reading->wind_speed_mph,
+            'wind_direction_deg' => $reading->wind_direction_deg,
+            'blowing_out'        => $reading->blowing_out,
+            'compass'            => $reading->compassLabel(),
+        ];
+
+        $filled = false;
+
+        if (! in_array('wind_out', $this->factorsTouchedByUser, true)
+            && array_key_exists('wind_out', $this->sport_data)
+        ) {
+            $this->sport_data['wind_out'] = $reading->blowing_out;
+            $filled = true;
+        }
+
+        if (! in_array('temperature_favorable', $this->factorsTouchedByUser, true)
+            && array_key_exists('temperature_favorable', $this->sport_data)
+        ) {
+            $this->sport_data['temperature_favorable'] =
+                $service->isFavorableTemperature($reading->temperature_f);
+            $filled = true;
+        }
+
+        if ($filled) {
+            $this->weatherAutoFilled = true;
+            $this->confidence_tier = $this->deriveTier();
+        }
+
+        // Announce for any UI hook that wants to react (toast, log, etc).
+        $this->dispatch('weather-loaded', reading: $this->weather);
     }
 
     // ---- validation ---------------------------------------------------

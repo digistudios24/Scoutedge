@@ -1,0 +1,216 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Enums\ConfidenceTier;
+use App\Enums\Sport;
+use App\Enums\Verdict;
+use App\Models\Flag;
+use Illuminate\Database\Eloquent\Collection;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+/**
+ * DecidedFlags — the record (Screen: /flags/history).
+ *
+ * Renders the owner's decided (hit/miss/expired) flags so the founder can
+ * look BACK at which observations predicted outcomes — SSOT §"the review
+ * loop." The active board (ActiveFlags) hides anything with a verdict; this
+ * page is the counterpart that surfaces the same rows, un-truncated, with
+ * every factor toggle intact.
+ *
+ * SSOT bindings:
+ *   BR-005  Decided flags are terminal — a verdict never returns to NULL.
+ *           `Flag::decided()` = Hit/Miss; `Flag::expired()` = Expired.
+ *   BR-002  Stats are computed live from `flags`; no cache.
+ *
+ * Route (`/flags/history`) is already gated by `auth` + `owner`; mount()
+ * asserts the role again as defense-in-depth (matches the FlagLog /
+ * ActiveFlags / PersonalStats precedent).
+ */
+#[Layout('layouts.app')]
+#[Title('Past reads · ScoutEdge')]
+class DecidedFlags extends Component
+{
+    /** Verdict filter — closed set. Anything else clamps to 'all'. */
+    #[Url(as: 'v', except: 'all')]
+    public string $verdictFilter = 'all';
+
+    /** Sport filter — closed set. */
+    #[Url(as: 's', except: 'all')]
+    public string $sportFilter = 'all';
+
+    /** Confidence tier filter — closed set. */
+    #[Url(as: 't', except: 'all')]
+    public string $tierFilter = 'all';
+
+    /** Case-insensitive partial-match against player_name. */
+    #[Url(as: 'q', except: '')]
+    public string $search = '';
+
+    private const VERDICTS = ['all', 'hit', 'miss', 'expired'];
+    private const SPORTS   = ['all', 'MLB', 'NBA', 'NFL'];
+    private const TIERS    = ['all', 'high', 'medium', 'watch'];
+
+    /** Hard cap on list length — the review pass is a scan, not a scroll. */
+    private const ROW_LIMIT = 100;
+
+    public function mount(): void
+    {
+        // Defense-in-depth. Route is already gated by `owner` middleware.
+        abort_unless(auth()->user()?->role === 'owner', 403);
+
+        if (! in_array($this->verdictFilter, self::VERDICTS, true)) {
+            $this->verdictFilter = 'all';
+        }
+        if (! in_array($this->sportFilter, self::SPORTS, true)) {
+            $this->sportFilter = 'all';
+        }
+        if (! in_array($this->tierFilter, self::TIERS, true)) {
+            $this->tierFilter = 'all';
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Actions — chip clicks
+    // -----------------------------------------------------------------
+
+    public function setVerdictFilter(string $v): void
+    {
+        $this->verdictFilter = in_array($v, self::VERDICTS, true) ? $v : 'all';
+        $this->refreshLists();
+    }
+
+    public function setSportFilter(string $s): void
+    {
+        $this->sportFilter = in_array($s, self::SPORTS, true) ? $s : 'all';
+        $this->refreshLists();
+    }
+
+    public function setTierFilter(string $t): void
+    {
+        $this->tierFilter = in_array($t, self::TIERS, true) ? $t : 'all';
+        $this->refreshLists();
+    }
+
+    /** Livewire re-runs `updated*` on every prop write — bust the memo. */
+    public function updatedSearch(): void
+    {
+        $this->refreshLists();
+    }
+
+    private function refreshLists(): void
+    {
+        unset($this->flags, $this->counts);
+    }
+
+    // -----------------------------------------------------------------
+    // Computed reads
+    // -----------------------------------------------------------------
+
+    /**
+     * Base scope: this owner's rows whose verdict is one of Hit / Miss /
+     * Expired. Consumers layer sport / tier / search / verdict filters on
+     * top. `whereIn('verdict', [hit, miss, expired])` covers the union of
+     * the model's `decided()` + `expired()` scopes without over-fetching.
+     */
+    private function baseDecided(): \Illuminate\Database\Eloquent\Builder
+    {
+        return Flag::query()
+            ->forUser((int) auth()->id())
+            ->whereIn('verdict', [
+                Verdict::Hit->value,
+                Verdict::Miss->value,
+                Verdict::Expired->value,
+            ]);
+    }
+
+    /**
+     * The filtered, ordered, capped list rendered in the page body.
+     * Newest verdict_date first — the review pass usually starts at the
+     * latest call and works backwards.
+     *
+     * @return Collection<int, Flag>
+     */
+    #[Computed]
+    public function flags(): Collection
+    {
+        $q = $this->baseDecided();
+
+        if ($this->verdictFilter !== 'all') {
+            $q->where('verdict', $this->verdictFilter);
+        }
+
+        if ($this->sportFilter !== 'all') {
+            $q->where('sport', $this->sportFilter);
+        }
+
+        if ($this->tierFilter !== 'all') {
+            $q->where('confidence_tier', $this->tierFilter);
+        }
+
+        $search = trim($this->search);
+        if ($search !== '') {
+            // Case-insensitive partial match. LIKE with `LOWER()` keeps
+            // behaviour identical across SQLite (test) and MySQL/Postgres
+            // (prod), which do not agree on default collation.
+            $q->whereRaw('LOWER(player_name) LIKE ?', ['%' . strtolower($search) . '%']);
+        }
+
+        return $q
+            ->orderByDesc('verdict_date')
+            ->orderByDesc('id')  // stable tiebreak on same-day verdicts
+            ->limit(self::ROW_LIMIT)
+            ->get();
+    }
+
+    /**
+     * Per-chip counts for the verdict row labels ("Hit · 12"). Each is an
+     * indexed aggregate scoped to the OTHER active filters so the counts
+     * reflect the current view (i.e. "how many misses match the current
+     * sport + tier + search").
+     *
+     * @return array{all:int, hit:int, miss:int, expired:int}
+     */
+    #[Computed]
+    public function counts(): array
+    {
+        // Build a base that applies every filter EXCEPT verdict, so the
+        // verdict-chip counters describe what would be visible if you
+        // clicked that chip while keeping the rest of your filters.
+        $withOthers = function () {
+            $q = $this->baseDecided();
+
+            if ($this->sportFilter !== 'all') {
+                $q->where('sport', $this->sportFilter);
+            }
+            if ($this->tierFilter !== 'all') {
+                $q->where('confidence_tier', $this->tierFilter);
+            }
+            $search = trim($this->search);
+            if ($search !== '') {
+                $q->whereRaw('LOWER(player_name) LIKE ?', ['%' . strtolower($search) . '%']);
+            }
+            return $q;
+        };
+
+        return [
+            'all'     => $withOthers()->count(),
+            'hit'     => $withOthers()->where('verdict', Verdict::Hit->value)->count(),
+            'miss'    => $withOthers()->where('verdict', Verdict::Miss->value)->count(),
+            'expired' => $withOthers()->where('verdict', Verdict::Expired->value)->count(),
+        ];
+    }
+
+    // -----------------------------------------------------------------
+    // Render
+    // -----------------------------------------------------------------
+
+    public function render()
+    {
+        return view('livewire.decided-flags');
+    }
+}

@@ -54,42 +54,42 @@
 
             @foreach($this->todayFlags as $index => $flag)
                 {{-- wire:key survives DOM re-order after a verdict lands. --}}
-                <div wire:key="today-{{ $flag->id }}" class="relative">
-                    {{-- Subtle edit affordance. Only active flags (verdict===null)
-                         are ever in this list, so no guard needed — but keep the
-                         @if for parity with the in-window band below. --}}
-                    @if($flag->verdict === null)
-                        <a
-                            href="{{ route('flags.edit', $flag) }}"
-                            wire:navigate
-                            aria-label="Edit read for {{ $flag->player_name }}"
-                            title="Edit"
-                            class="absolute top-2 right-2 z-20 w-7 h-7 rounded-r7
-                                border border-border-soft bg-slate/70 backdrop-blur
-                                text-text-dim hover:text-text
-                                flex items-center justify-center
-                                transition-colors"
-                        >
-                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                            </svg>
-                        </a>
-                    @endif
+                <div wire:key="today-{{ $flag->id }}">
                     @if($index === 0)
-                        {{-- Featured urgent card. showActions=false because the
-                             anonymous shell's Hit/Miss buttons don't own the
-                             wire:click bindings — the action row below wires
-                             directly to markHit/markMiss on this component. --}}
                         <x-flag-card :flag="$flag" variant="urgent" :show-actions="false" />
+                    @else
+                        <x-flag-card :flag="$flag" variant="urgent-secondary" />
+                    @endif
 
-                        <div class="grid grid-cols-2 gap-2 mt-2">
+                    @if($flag->verdict === null)
+                        {{-- Action bar (Edit | Hit | Miss) — consistent placement
+                             below every active card so the days-counter column
+                             stays readable and the outcome can be marked any time. --}}
+                        <div class="mt-2 grid grid-cols-[1fr_1fr_1fr] gap-2">
+                            <a
+                                href="{{ route('flags.edit', $flag) }}"
+                                wire:navigate
+                                aria-label="Edit read for {{ $flag->player_name }}"
+                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                    border border-border-soft bg-slate text-text-mid
+                                    text-nano uppercase tracking-widest font-semibold
+                                    hover:text-text hover:border-border-soft/80 transition-colors"
+                            >
+                                <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                                </svg>
+                                Edit
+                            </a>
                             <button
                                 type="button"
                                 wire:click="markHit({{ $flag->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
-                                class="py-2.5 rounded-r10 text-meta font-bold uppercase tracking-widest text-green border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green disabled:opacity-50"
-                                style="background: rgba(0,255,135,0.10); border-color: rgba(0,255,135,0.30);"
+                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                    border border-green/30 bg-green/10 text-green
+                                    text-nano uppercase tracking-widest font-bold
+                                    hover:bg-green/15 transition-colors
+                                    disabled:opacity-50 disabled:cursor-not-allowed"
                                 aria-label="Mark {{ $flag->player_name }} as hit"
                             >
                                 <span aria-hidden="true">&check;</span> Hit
@@ -99,18 +99,16 @@
                                 wire:click="markMiss({{ $flag->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
-                                class="py-2.5 rounded-r10 text-meta font-bold uppercase tracking-widest text-red border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red disabled:opacity-50"
-                                style="background: rgba(255,92,92,0.05); border-color: rgba(255,92,92,0.25);"
+                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                    border border-red/25 bg-red/[0.05] text-red
+                                    text-nano uppercase tracking-widest font-bold
+                                    hover:bg-red/10 transition-colors
+                                    disabled:opacity-50 disabled:cursor-not-allowed"
                                 aria-label="Mark {{ $flag->player_name }} as miss"
                             >
                                 <span aria-hidden="true">&times;</span> Miss
                             </button>
                         </div>
-                    @else
-                        {{-- Compact secondary urgent card. No inline actions
-                             per design; tapping the card would open detail
-                             view (out of scope, Phase 3). --}}
-                        <x-flag-card :flag="$flag" variant="urgent-secondary" />
                     @endif
                 </div>
             @endforeach
@@ -127,25 +125,56 @@
             <x-section-divider color="border">In Window</x-section-divider>
 
             @foreach($this->inWindowFlags as $flag)
-                <div wire:key="in-window-{{ $flag->id }}" class="relative">
-                    @if($flag->verdict === null)
-                        <a
-                            href="{{ route('flags.edit', $flag) }}"
-                            wire:navigate
-                            aria-label="Edit read for {{ $flag->player_name }}"
-                            title="Edit"
-                            class="absolute top-2 right-2 z-20 w-7 h-7 rounded-r7
-                                border border-border-soft bg-slate/70 backdrop-blur
-                                text-text-dim hover:text-text
-                                flex items-center justify-center
-                                transition-colors"
-                        >
-                            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
-                            </svg>
-                        </a>
-                    @endif
+                <div wire:key="in-window-{{ $flag->id }}">
                     <x-flag-card :flag="$flag" variant="in-window" />
+
+                    @if($flag->verdict === null)
+                        {{-- Action bar: Edit + Hit + Miss on every in-window card.
+                             You can call the outcome any time — no need to wait
+                             for the window to close. --}}
+                        <div class="mt-2 grid grid-cols-[1fr_1fr_1fr] gap-2">
+                            <a
+                                href="{{ route('flags.edit', $flag) }}"
+                                wire:navigate
+                                aria-label="Edit read for {{ $flag->player_name }}"
+                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                    border border-border-soft bg-slate text-text-mid
+                                    text-nano uppercase tracking-widest font-semibold
+                                    hover:text-text hover:border-border-soft/80 transition-colors"
+                            >
+                                <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <path d="M11.5 2.5l2 2L5 13H3v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                                </svg>
+                                Edit
+                            </a>
+                            <button
+                                type="button"
+                                wire:click="markHit({{ $flag->id }})"
+                                wire:loading.attr="disabled"
+                                wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
+                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                    border border-green/30 bg-green/10 text-green
+                                    text-nano uppercase tracking-widest font-bold
+                                    hover:bg-green/15 transition-colors
+                                    disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <span aria-hidden="true">&check;</span> Hit
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="markMiss({{ $flag->id }})"
+                                wire:loading.attr="disabled"
+                                wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
+                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                    border border-red/25 bg-red/[0.05] text-red
+                                    text-nano uppercase tracking-widest font-bold
+                                    hover:bg-red/10 transition-colors
+                                    disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                <span aria-hidden="true">&times;</span> Miss
+                            </button>
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </section>

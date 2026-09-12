@@ -1,13 +1,18 @@
-{{-- Sticky bottom nav from screen 2. Board | + FAB | Stats. --}}
+{{-- Sticky bottom nav — Board · Stats · + FAB · History.
+     Four evenly-spaced slots (justify-around); the FAB is the 3rd slot
+     so it reads slightly right-of-center — an intentional accent rather
+     than a symmetric pivot. Icon size stays 22px and label size stays
+     text-nano (10px) so nothing shrinks at 375px. --}}
 <nav
     aria-label="Primary"
-    class="fixed bottom-0 left-0 right-0 flex justify-around items-center px-8 pt-3 pb-7 border-t border-border backdrop-blur-nav"
+    class="fixed bottom-0 left-0 right-0 flex justify-around items-center px-3 pt-3 pb-7 border-t border-border backdrop-blur-nav"
     style="background: rgba(10,14,26,0.85);"
 >
+    {{-- Board --}}
     <a
         href="{{ route('flags.index') }}"
         wire:navigate
-        class="flex flex-col items-center gap-1 {{ request()->routeIs('flags.index') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-3 py-1"
+        class="flex flex-col items-center gap-1 {{ request()->routeIs('flags.index') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-2 py-1"
         aria-label="Board"
     >
         <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
@@ -19,6 +24,22 @@
         <span class="text-nano uppercase">Board</span>
     </a>
 
+    {{-- Stats --}}
+    <a
+        href="{{ route('stats') }}"
+        wire:navigate
+        class="flex flex-col items-center gap-1 {{ request()->routeIs('stats') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-2 py-1"
+        aria-label="Stats"
+    >
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+            <path d="M3 18V10M9 18V4M15 18V13M21 18H1"
+                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="text-nano uppercase">Stats</span>
+    </a>
+
+    {{-- + FAB — kept at the visual center of the row so it reads as the
+         primary action of the app. --}}
     <a
         href="{{ route('flags.new') }}"
         wire:navigate
@@ -29,16 +50,19 @@
         <span aria-hidden="true">+</span>
     </a>
 
+    {{-- History (decided-flag review loop) --}}
     <a
-        href="{{ route('stats') }}"
+        href="{{ route('flags.history') }}"
         wire:navigate
-        class="flex flex-col items-center gap-1 {{ request()->routeIs('stats') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-3 py-1"
-        aria-label="Stats"
+        class="flex flex-col items-center gap-1 {{ request()->routeIs('flags.history') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-2 py-1"
+        aria-label="History"
     >
+        {{-- Clock-with-arrow glyph — signals "look back". --}}
         <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-            <path d="M3 18V10M9 18V4M15 18V13M21 18H1"
-                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M4 11a7 7 0 1 0 2.05-4.95L4 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 4v4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M11 7v4.5l3 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        <span class="text-nano uppercase">Stats</span>
+        <span class="text-nano uppercase">History</span>
     </a>
 </nav>

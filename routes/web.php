@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HealthController;
 use App\Livewire\ActiveFlags;
+use App\Livewire\DecidedFlags;
 use App\Livewire\FlagLog;
 use App\Livewire\Onboarding;
 use App\Livewire\PersonalStats;
@@ -21,19 +22,41 @@ Route::view('/design-system', 'design-system')
     ->name('design-system');
 
 // ============================================================
+// /dashboard — role-aware post-login landing. Breeze's auth views all
+// redirect to route('dashboard') by default; we resolve THAT route to
+// the correct surface for the user's role so subscribers never bounce
+// into the owner 403 wall after signing in.
+// ============================================================
+Route::get('/dashboard', function () {
+    $user = auth()->user();
+    if ($user?->role === 'owner') {
+        return redirect()->route('flags.index');
+    }
+    if ($user?->role === 'subscriber' && in_array($user->subscription_status, ['active', 'trialing'], true)) {
+        return redirect()->route('pick.today');
+    }
+    return redirect()->route('home');
+})->middleware('auth')->name('dashboard');
+
+// ============================================================
 // Owner-only routes (the personal scouting instrument)
 // ============================================================
 Route::middleware(['auth', 'owner'])->group(function () {
 
     // Phase 1 — Daily Flag Log (the 30-second logging form).
     Route::get('/flags/new', FlagLog::class)->name('flags.new');
+
+    // Decided-flag history (the review loop). MUST be registered BEFORE
+    // /flags/{flag}/edit so the literal segment "history" is never
+    // mistaken for a flag id if a future route ever accepts /flags/{flag}.
+    Route::get('/flags/history', DecidedFlags::class)->name('flags.history');
+
     // Same component in edit mode — Flag is route-model-bound and
     // FlagLog::mount() enforces ownership + verdict-lock (BR-005).
     Route::get('/flags/{flag}/edit', FlagLog::class)->name('flags.edit');
 
     // Phase 2 — Active Flags dashboard (the command center).
     Route::get('/flags', ActiveFlags::class)->name('flags.index');
-    Route::get('/dashboard', ActiveFlags::class)->name('dashboard'); // Redirect owner from generic dashboard.
 
     // Phase 3 — Personal Stats (the proof engine).
     Route::get('/stats', PersonalStats::class)->name('stats');

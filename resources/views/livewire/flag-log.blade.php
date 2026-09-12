@@ -104,6 +104,49 @@
             @enderror
         </div>
 
+        {{-- 2a. Weather readout (MLB only, when a reading is loaded) --}}
+        @if ($sportValue === 'MLB' && $this->weather !== null)
+            @php
+                $w = $this->weather;
+                $blowingOut = (bool) ($w['blowing_out'] ?? false);
+            @endphp
+            <div
+                class="flex items-center justify-between gap-3 px-3.5 py-3 bg-slate
+                    border border-border-soft rounded-r10"
+                role="status"
+                aria-label="Ballpark weather"
+                wire:key="weather-card"
+            >
+                <div class="flex items-center gap-3">
+                    <span class="font-mono text-mono-md text-text leading-none">
+                        {{ number_format((float) $w['temperature_f'], 0) }}&deg;F
+                    </span>
+                    <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+                    <span class="text-[13px] text-text-mid">
+                        Wind
+                        <span class="font-mono text-mono-sm text-text">
+                            {{ number_format((float) $w['wind_speed_mph'], 0) }} mph
+                        </span>
+                        <span class="font-mono text-mono-xs text-text-dim tracking-[0.06em] ml-1">
+                            {{ $w['compass'] ?? '' }}
+                        </span>
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono text-mono-xs uppercase tracking-widest
+                        @if($blowingOut) text-green @else text-text-dim @endif">
+                        {{ $blowingOut ? 'blowing OUT' : 'blowing IN' }}
+                    </span>
+                    @if ($this->weatherAutoFilled)
+                        <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+                        <span class="text-nano uppercase text-text-dim tracking-widest">
+                            auto-filled
+                        </span>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         {{-- 2. Sport-specific factor panel ------------------------ --}}
         <div>
             <div class="flex justify-between items-center mb-2.5">
@@ -284,6 +327,79 @@
             @enderror
         </div>
 
+        {{-- 3b. Player stats card (MLB, best-effort) ----------------
+            Compact scouting block that hydrates as soon as the Alpine
+            autocomplete picks a player (or a pasted name resolves
+            against the roster). Empty strings on individual lines just
+            hide that row so partial data still renders cleanly.
+        --}}
+        @if ($this->playerStats !== null)
+            @php
+                $ps = $this->playerStats;
+                $showAny = $ps->season_line !== ''
+                    || $ps->last_15     !== ''
+                    || $ps->vs_lhp      !== ''
+                    || $ps->vs_rhp      !== '';
+            @endphp
+            @if ($showAny)
+                <div
+                    role="region"
+                    aria-label="Player stats"
+                    class="rounded-r12 border border-border-soft bg-slate px-4 py-3 space-y-2"
+                    wire:key="player-stats-{{ $this->mlbId }}"
+                >
+                    @if ($ps->season_line !== '')
+                        <div class="flex items-center justify-between gap-3">
+                            <x-mono-number size="sm" color="text">
+                                {{ $ps->season_line }}
+                            </x-mono-number>
+                            <span class="text-nano uppercase text-text-dim tracking-widest">
+                                Season
+                            </span>
+                        </div>
+                    @endif
+
+                    @if ($ps->last_15 !== '')
+                        <div class="flex items-center justify-between gap-3">
+                            <x-mono-number size="sm" color="text-mid">
+                                {{ $ps->last_15 }}
+                            </x-mono-number>
+                            @if ($ps->hot_streak)
+                                <span
+                                    class="text-mono-xs font-mono text-amber tracking-widest"
+                                    aria-label="Hot streak — last 15 slugging above season baseline"
+                                    title="Hot streak"
+                                >
+                                    &#x1F525; HOT
+                                </span>
+                            @endif
+                        </div>
+                    @endif
+
+                    @if ($ps->vs_lhp !== '' || $ps->vs_rhp !== '')
+                        <div class="grid grid-cols-2 gap-3 pt-1 border-t border-border-soft/50">
+                            <div>
+                                <div class="text-nano uppercase text-text-dim tracking-widest">
+                                    vs LHP
+                                </div>
+                                <x-mono-number size="sm" color="text">
+                                    {{ $ps->vs_lhp !== '' ? $ps->vs_lhp : '—' }}
+                                </x-mono-number>
+                            </div>
+                            <div>
+                                <div class="text-nano uppercase text-text-dim tracking-widest">
+                                    vs RHP
+                                </div>
+                                <x-mono-number size="sm" color="text">
+                                    {{ $ps->vs_rhp !== '' ? $ps->vs_rhp : '—' }}
+                                </x-mono-number>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            @endif
+        @endif
+
         {{-- 4. Odds row ------------------------------------------- --}}
         <div>
             <x-eyebrow class="mb-2.5">Odds</x-eyebrow>
@@ -326,6 +442,39 @@
             @error('odds_at_close')
                 <p class="mt-1 text-meta text-red">{{ $message }}</p>
             @enderror
+
+            {{-- Line-shopping quick links.  Only appears when we have both a
+                 sport (always true — enum default MLB) AND a player name.
+                 Opens each book in a new tab so the user never loses the
+                 half-filled form. --}}
+            @if (trim($this->player_name) !== '')
+                @php
+                    $lineShopLinks = app(\App\Services\LineShoppingService::class)
+                        ->linksFor($sportValue, $this->player_name, $this->team);
+                @endphp
+                <div class="mt-3" data-testid="line-shop-row">
+                    <p class="text-nano uppercase text-text-dim tracking-widest mb-2">
+                        Compare odds elsewhere &rarr;
+                    </p>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach ($lineShopLinks as $link)
+                            <a
+                                href="{{ $link['url'] }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="{{ $link['book'] }}"
+                                aria-label="Open {{ $link['book'] }} in new tab"
+                                class="inline-flex items-center px-2.5 py-1 rounded-r8
+                                    bg-slate border border-border-soft
+                                    font-mono text-mono-xs uppercase tracking-[0.06em] text-text-mid
+                                    hover:text-text hover:border-green/40 transition-colors"
+                            >
+                                {{ $link['label'] }}
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
         </div>
 
         {{-- 5. Observation textarea ------------------------------ --}}
@@ -489,6 +638,10 @@
                     this.$wire.set('player_name', p.name);
                     this.$wire.set('team', p.team);
                     this.$wire.set('position', p.pos);
+                    // mlb_id may be null for non-MLB rosters or older
+                    // sync outputs; the Livewire hook clears the stats
+                    // card when it receives null / 0.
+                    this.$wire.set('mlbId', p.mlb_id ?? null);
                 },
 
                 closeSoon() {

@@ -17,6 +17,31 @@
     </head>
     <body class="font-sans text-text antialiased bg-navy min-h-screen">
         <div class="min-h-screen">
+            {{-- Persistent top-right sign-out button. Reads as a pill with
+                 border + subtle slate fill so it's obviously interactive,
+                 without screaming at the eye. --}}
+            @auth
+                <form method="POST" action="{{ route('logout') }}"
+                      class="fixed top-3 right-4 z-40">
+                    @csrf
+                    <button type="submit"
+                        class="inline-flex items-center gap-1.5
+                            px-3 py-1.5 rounded-r7
+                            border border-border-soft bg-slate/70 backdrop-blur
+                            text-micro uppercase tracking-widest font-semibold
+                            text-text-mid hover:text-text hover:border-text-dim/50 hover:bg-slate
+                            transition-colors
+                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M10 11l3-3-3-3M13 8H6"
+                                  stroke="currentColor" stroke-width="1.5"
+                                  stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        Sign out
+                    </button>
+                </form>
+            @endauth
+
             {{-- Slot for the top-of-page context (title / eyebrow / range picker). --}}
             @if (isset($header))
                 <header class="px-6 pt-5 pb-4 border-b border-border">

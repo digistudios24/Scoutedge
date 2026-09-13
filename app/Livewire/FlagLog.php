@@ -200,6 +200,41 @@ class FlagLog extends Component
         $this->flagged_date = CarbonImmutable::now(config('app.timezone'))
             ->toDateString();
 
+        // Create-mode query-string prefill. The Today slate links here with
+        // ?player=Aaron+Judge&team=NYY&mlb_id=592450; pre-fill the props and
+        // kick the side-effect fetches (weather + matchup + player stats) so
+        // the form lands ready-to-scan rather than empty.
+        if (($flag === null || ! $flag->exists) && request()->isMethod('GET')) {
+            $qPlayer = request()->query('player');
+            $qTeam   = request()->query('team');
+            $qMlbId  = request()->query('mlb_id');
+
+            if (is_string($qPlayer) && trim($qPlayer) !== '') {
+                $this->player_name = trim($qPlayer);
+            }
+            if (is_string($qTeam) && trim($qTeam) !== '') {
+                $this->team = strtoupper(trim($qTeam));
+            }
+            if (is_numeric($qMlbId) && (int) $qMlbId > 0) {
+                $this->mlbId = (int) $qMlbId;
+                // Fire the same side-effect fetches the Livewire hooks would
+                // fire on a manual set. Best-effort — failures are swallowed
+                // by the individual methods.
+                try {
+                    $this->fetchPlayerStats();
+                } catch (\Throwable $e) {
+                    // no-op
+                }
+            }
+            if ($this->team !== '') {
+                try {
+                    $this->updatedTeam($this->team);
+                } catch (\Throwable $e) {
+                    // no-op
+                }
+            }
+        }
+
         // Edit mode — hydrate from the bound Flag.
         if ($flag !== null && $flag->exists) {
             // Ownership (defense-in-depth on top of `owner` role gate).

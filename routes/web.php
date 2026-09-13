@@ -7,6 +7,7 @@ use App\Livewire\FlagLog;
 use App\Livewire\Onboarding;
 use App\Livewire\PersonalStats;
 use App\Livewire\PickCard;
+use App\Livewire\Today;
 use Illuminate\Support\Facades\Route;
 
 // ============================================================
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'owner'])->group(function () {
 
     // Phase 3 — Personal Stats (the proof engine).
     Route::get('/stats', PersonalStats::class)->name('stats');
+
+    // Today's slate — daily discovery shortcut.
+    Route::get('/today', Today::class)->name('today');
 });
 
 // ============================================================

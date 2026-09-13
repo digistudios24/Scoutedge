@@ -162,6 +162,26 @@ Rules are numbered `BR-nnn` and are testable (input → condition → outcome).
 - **BR-015 — No payment data in-app.** The app never stores or processes card
   numbers, bank details, or Stripe/Whop secrets in application code paths — only
   entitlement identifiers received via webhook.
+- **BR-019 — Rule-based probability engine** (added 2026-09-13). The app
+  computes a "probability the flag hits" score using an explicit, rule-based
+  formula — never an ML model, never an external API. The formula is:
+  `score = min(cap, base_rate + Σ modifier_i)` where every `modifier_i` is an
+  additive percentage-point lift tied to a single `sport_data` boolean toggle
+  (BR-017). Each of the three sports carries its own base rate and cap:
+  MLB `base=0.12, cap=0.70` (HR-prop calibration for Phase 1); NBA
+  `base=0.35, cap=0.85`; NFL `base=0.30, cap=0.85`. The specific lift for
+  each factor, and the rationale for it, lives in
+  `app/Services/Probability/{Mlb,Nba,Nfl}Formula.php` — every number is a
+  knob the founder can tune without touching orchestration code. Modifiers
+  are additive (not multiplicative) so a human can reason about the total
+  ("wind out is worth 3 points"); any interaction effect must be added as
+  an *explicit* new boolean, never as a hidden coupling. The returned DTO
+  (`App\Dtos\ProbabilityResult`) carries `score`, `base_rate`, the applied
+  `modifiers`, and a one-line `breakdown` string suitable for tooltips and
+  audit — implements `Livewire\Wireable` so components can hold it as a
+  public prop. Unsupported sports return `score = null` (distinguishable
+  from "engine ran and returned 0%"). Modifier magnitudes are ORIGINAL to
+  this app; no values are copied from third-party tools.
 
 ## 5. Entities and lifecycles
 

@@ -16,6 +16,25 @@
     </div>
 </x-slot>
 
+@php
+    // Cached once per render — the probability lookup by flag id.
+    $probs = $this->probabilitiesFor;
+
+    /**
+     * Implied probability from American odds:
+     *   positive → 100 / (odds + 100)
+     *   negative → (-odds) / ((-odds) + 100)
+     */
+    $impliedFromOdds = function (?int $odds): ?float {
+        if ($odds === null || $odds === 0) {
+            return null;
+        }
+        return $odds > 0
+            ? 100 / ($odds + 100)
+            : (-$odds) / ((-$odds) + 100);
+    };
+@endphp
+
 {{-- Root wrapper — wire:poll refreshes the board every 60s so a passed
      window_closes_at midnight shows without a manual reload. Also acts as
      graceful-degradation for pull-to-refresh (design §"Screen 2 — Interactions"). --}}
@@ -53,6 +72,20 @@
             <x-section-divider color="amber" :pulse="true">Today's Attention</x-section-divider>
 
             @foreach($this->todayFlags as $index => $flag)
+                @php
+                    $prob = $probs[$flag->id] ?? null;
+                    $modelPct = ($prob !== null && $prob->score !== null)
+                        ? (int) round($prob->score * 100)
+                        : null;
+                    $marketProb = $impliedFromOdds(
+                        $flag->odds_at_flag !== null ? (int) $flag->odds_at_flag : null
+                    );
+                    $marketPct = $marketProb !== null ? (int) round($marketProb * 100) : null;
+                    $showModelStrip = $flag->odds_at_flag !== null && $modelPct !== null;
+                    $edgePct = ($showModelStrip && $marketPct !== null)
+                        ? $modelPct - $marketPct
+                        : null;
+                @endphp
                 {{-- wire:key survives DOM re-order after a verdict lands. --}}
                 <div wire:key="today-{{ $flag->id }}">
                     @if($index === 0)
@@ -110,6 +143,32 @@
                             </button>
                         </div>
                     @endif
+
+                    @if ($showModelStrip)
+                        @php
+                            $edgeTone = $edgePct === null
+                                ? 'text-text-mid'
+                                : ($edgePct > 0 ? 'text-green'
+                                    : ($edgePct < 0 ? 'text-red' : 'text-text-mid'));
+                            $edgeSign = ($edgePct !== null && $edgePct > 0) ? '+' : '';
+                        @endphp
+                        <div
+                            class="mt-1.5 flex items-center gap-2 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
+                            data-testid="model-strip"
+                            data-flag-id="{{ $flag->id }}"
+                            aria-label="Model versus market"
+                        >
+                            <span>Model: <span class="text-text">{{ $modelPct }}%</span></span>
+                            @if ($marketPct !== null)
+                                <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+                                <span>Market: <span class="text-text">{{ $marketPct }}%</span></span>
+                            @endif
+                            @if ($edgePct !== null)
+                                <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+                                <span class="{{ $edgeTone }}">Edge {{ $edgeSign }}{{ $edgePct }}%</span>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </section>
@@ -125,6 +184,20 @@
             <x-section-divider color="border">In Window</x-section-divider>
 
             @foreach($this->inWindowFlags as $flag)
+                @php
+                    $prob = $probs[$flag->id] ?? null;
+                    $modelPct = ($prob !== null && $prob->score !== null)
+                        ? (int) round($prob->score * 100)
+                        : null;
+                    $marketProb = $impliedFromOdds(
+                        $flag->odds_at_flag !== null ? (int) $flag->odds_at_flag : null
+                    );
+                    $marketPct = $marketProb !== null ? (int) round($marketProb * 100) : null;
+                    $showModelStrip = $flag->odds_at_flag !== null && $modelPct !== null;
+                    $edgePct = ($showModelStrip && $marketPct !== null)
+                        ? $modelPct - $marketPct
+                        : null;
+                @endphp
                 <div wire:key="in-window-{{ $flag->id }}">
                     <x-flag-card :flag="$flag" variant="in-window" />
 
@@ -173,6 +246,32 @@
                             >
                                 <span aria-hidden="true">&times;</span> Miss
                             </button>
+                        </div>
+                    @endif
+
+                    @if ($showModelStrip)
+                        @php
+                            $edgeTone = $edgePct === null
+                                ? 'text-text-mid'
+                                : ($edgePct > 0 ? 'text-green'
+                                    : ($edgePct < 0 ? 'text-red' : 'text-text-mid'));
+                            $edgeSign = ($edgePct !== null && $edgePct > 0) ? '+' : '';
+                        @endphp
+                        <div
+                            class="mt-1.5 flex items-center gap-2 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
+                            data-testid="model-strip"
+                            data-flag-id="{{ $flag->id }}"
+                            aria-label="Model versus market"
+                        >
+                            <span>Model: <span class="text-text">{{ $modelPct }}%</span></span>
+                            @if ($marketPct !== null)
+                                <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+                                <span>Market: <span class="text-text">{{ $marketPct }}%</span></span>
+                            @endif
+                            @if ($edgePct !== null)
+                                <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+                                <span class="{{ $edgeTone }}">Edge {{ $edgeSign }}{{ $edgePct }}%</span>
+                            @endif
                         </div>
                     @endif
                 </div>

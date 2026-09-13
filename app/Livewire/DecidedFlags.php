@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Dtos\ProbabilityResult;
 use App\Enums\ConfidenceTier;
 use App\Enums\Sport;
 use App\Enums\Verdict;
 use App\Models\Flag;
+use App\Services\Probability\ProbabilityEngine;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -203,6 +205,32 @@ class DecidedFlags extends Component
             'miss'    => $withOthers()->where('verdict', Verdict::Miss->value)->count(),
             'expired' => $withOthers()->where('verdict', Verdict::Expired->value)->count(),
         ];
+    }
+
+    /**
+     * Rule-based probability score for a single decided flag, memoised on
+     * the component instance so repeated view lookups in one render don't
+     * re-run the engine. No breakdown display here — the record page just
+     * shows the score in a right-side column.
+     */
+    public function probabilityForFlag(int $flagId): ?ProbabilityResult
+    {
+        static $cache = [];
+
+        if (array_key_exists($flagId, $cache)) {
+            return $cache[$flagId];
+        }
+
+        $flag = $this->flags->firstWhere('id', $flagId);
+        if (! $flag instanceof Flag) {
+            return $cache[$flagId] = null;
+        }
+
+        try {
+            return $cache[$flagId] = app(ProbabilityEngine::class)->computeFor($flag);
+        } catch (\Throwable $e) {
+            return $cache[$flagId] = null;
+        }
     }
 
     // -----------------------------------------------------------------

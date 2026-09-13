@@ -2,13 +2,17 @@
 
 namespace App\Livewire;
 
+use App\Dtos\BaselineResult;
 use App\Dtos\PlayerStats;
+use App\Dtos\ProbabilityResult;
 use App\Dtos\WeatherReading;
 use App\Enums\ConfidenceTier;
 use App\Enums\Sport;
 use App\Models\Flag;
 use App\Services\FlagService;
+use App\Services\HistoricalBaselineService;
 use App\Services\PlayerStatsService;
+use App\Services\Probability\ProbabilityEngine;
 use App\Services\WeatherService;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\Rule;
@@ -70,11 +74,18 @@ class FlagLog extends Component
     /** YYYY-MM-DD in APP_TIMEZONE. */
     public string $flagged_date;
 
-    /** American odds at flag time, e.g. -110, +250. REQUIRED. */
-    public ?int $odds_at_flag = null;
+    /**
+     * American odds at flag time, e.g. -110, +250. REQUIRED.
+     *
+     * Typed as `?string` on the Livewire boundary so the input can accept
+     * a leading "+" or a blank value without Livewire's strict-int cast
+     * throwing. Normalised on blur by updatedOddsAtFlag() and cast to
+     * integer in save() right before hitting FlagService.
+     */
+    public ?string $odds_at_flag = null;
 
     /** American odds at game start; optional at create time. */
-    public ?int $odds_at_close = null;
+    public ?string $odds_at_close = null;
 
     /**
      * Sport-specific factor snapshot. Keys are per-sport (see factorKeys()).
@@ -128,6 +139,32 @@ class FlagLog extends Component
      */
     public ?PlayerStats $playerStats = null;
 
+    // ---- analytics (probability / matchup / baseline) ---------------
+
+    /**
+     * Rule-based probability score for the current form state. Null while
+     * the form is not yet complete enough to score, or when the sport has
+     * no engine. Refreshed by recomputeAnalytics() on the same lifecycle
+     * hooks that would change the tier: sport / team / factor toggles /
+     * odds change.
+     */
+    public ?ProbabilityResult $probability = null;
+
+    /**
+     * Sport-appropriate matchup context (Mlb/Nba/Nfl ...Context DTO). Type
+     * varies by sport so the prop is a plain `?object` and the view
+     * dispatches by sport via `<x-dynamic-component ...>`. Null when the
+     * matchup service has no data for the current player/team/date.
+     */
+    public ?object $matchupContext = null;
+
+    /**
+     * User-scoped historical hit-rate for the currently-toggled factor set.
+     * Null below the service's minimum sample size or when no factors are
+     * toggled on.
+     */
+    public ?BaselineResult $historicalBaseline = null;
+
     // ---- lifecycle ----------------------------------------------------
 
     /**
@@ -156,6 +193,9 @@ class FlagLog extends Component
         $this->sport_data = $this->emptyFactorMap(Sport::MLB);
         $this->mlbId = null;
         $this->playerStats = null;
+        $this->probability = null;
+        $this->matchupContext = null;
+        $this->historicalBaseline = null;
 
         $this->flagged_date = CarbonImmutable::now(config('app.timezone'))
             ->toDateString();
@@ -182,10 +222,10 @@ class FlagLog extends Component
                 ? $flag->flagged_date->format('Y-m-d')
                 : (string) $flag->flagged_date;
             $this->odds_at_flag = $flag->odds_at_flag !== null
-                ? (int) $flag->odds_at_flag
+                ? (string) (int) $flag->odds_at_flag
                 : null;
             $this->odds_at_close = $flag->odds_at_close !== null
-                ? (int) $flag->odds_at_close
+                ? (string) (int) $flag->odds_at_close
                 : null;
 
             // Merge stored sport_data over the empty template so any key
@@ -282,6 +322,15 @@ class FlagLog extends Component
         // panel doesn't hold a stale MLB line after switching to NBA.
         $this->mlbId = null;
         $this->playerStats = null;
+
+        // Analytics that depend on sport (matchup service dispatch,
+        // historical baseline scoped by sport) must be cleared before
+        // recompute so a stale MLB matchup DTO can never render under
+        // an NBA form.
+        $this->matchupContext = null;
+        $this->historicalBaseline = null;
+
+        $this->recomputeAnalytics();
     }
 
     /**
@@ -290,6 +339,7 @@ class FlagLog extends Component
     public function updatedOddsAtFlag($value): void
     {
         $this->odds_at_flag = $this->normalizeAmericanOdds($value);
+        $this->recomputeAnalytics();
     }
 
     public function updatedOddsAtClose($value): void
@@ -297,20 +347,22 @@ class FlagLog extends Component
         $this->odds_at_close = $this->normalizeAmericanOdds($value);
     }
 
-    private function normalizeAmericanOdds($value): ?int
+    /**
+     * Return the odds as a canonical numeric string ("-110", "450") so the
+     * ?string prop can hold it safely. Empty / non-numeric → null. int cast
+     * happens in save() right before FlagService.
+     */
+    private function normalizeAmericanOdds($value): ?string
     {
         if ($value === null || $value === '' || $value === '+' || $value === '-') {
             return null;
         }
-        // Strip everything but sign + digits.
         $s = preg_replace('/[^\d\-+]/', '', (string) $value);
         if ($s === '' || $s === '-' || $s === '+') {
             return null;
         }
         $n = (int) $s;
-        // FlagService rejects 0 and ±>30000; we clip nothing but zero
-        // here so validation fires cleanly on obvious garbage.
-        return $n === 0 ? null : $n;
+        return $n === 0 ? null : (string) $n;
     }
 
     // ---- actions ------------------------------------------------------
@@ -335,6 +387,8 @@ class FlagLog extends Component
         if (! in_array($key, $this->factorsTouchedByUser, true)) {
             $this->factorsTouchedByUser[] = $key;
         }
+
+        $this->recomputeAnalytics();
     }
 
     /**
@@ -358,6 +412,7 @@ class FlagLog extends Component
         }
 
         $this->fetchWeatherFor($code);
+        $this->recomputeAnalytics();
     }
 
     /**
@@ -540,6 +595,119 @@ class FlagLog extends Component
         $this->dispatch('weather-loaded', reading: $this->weather);
     }
 
+    // ---- analytics ---------------------------------------------------
+
+    /**
+     * Refresh probability / matchup / historical-baseline props from the
+     * current form state. Wired into the lifecycle hooks that would change
+     * any of the inputs: sport, team, factor toggles, odds.
+     *
+     * Each downstream service is best-effort — a missing / stale / raising
+     * dependency leaves that panel null so the analytics section can
+     * gracefully collapse (see the view: null cards don't render).
+     */
+    public function recomputeAnalytics(): void
+    {
+        $sport = $this->sport instanceof Sport
+            ? $this->sport
+            : Sport::from((string) $this->sport);
+
+        // -- Probability ----------------------------------------------
+        // The engine is a pure computation over a Flag DTO. We hand it
+        // an unpersisted draft flag built from the current form values
+        // — never the DB — so the score always reflects what the user
+        // sees on-screen, not the last saved snapshot.
+        try {
+            $this->probability = app(ProbabilityEngine::class)
+                ->computeFor($this->toDraftFlag());
+        } catch (\Throwable $e) {
+            $this->probability = null;
+        }
+
+        // -- Matchup ---------------------------------------------------
+        // Sport-dispatched. Each service is only instantiated when the
+        // sport asks for it, so a sibling agent's not-yet-landed class
+        // only surfaces when the user actually flips to that sport.
+        $matchupClass = match ($sport) {
+            Sport::MLB => \App\Services\Matchup\MlbMatchupService::class,
+            Sport::NBA => \App\Services\Matchup\NbaMatchupService::class,
+            Sport::NFL => \App\Services\Matchup\NflMatchupService::class,
+        };
+
+        if (class_exists($matchupClass)) {
+            try {
+                $this->matchupContext = app($matchupClass)
+                    ->forFlag($this->toDraftFlag());
+            } catch (\Throwable $e) {
+                $this->matchupContext = null;
+            }
+        } else {
+            $this->matchupContext = null;
+        }
+
+        // -- Historical baseline --------------------------------------
+        // Scoped to the auth user; the service returns null below its
+        // internal minimum sample size, which the view treats as "hide".
+        try {
+            $user = auth()->user();
+            $this->historicalBaseline = $user !== null
+                ? app(HistoricalBaselineService::class)
+                    ->forFactors($user, $sport->value, $this->trueFactorSubset())
+                : null;
+        } catch (\Throwable $e) {
+            $this->historicalBaseline = null;
+        }
+    }
+
+    /**
+     * Build an unpersisted Flag from the current form values — a data
+     * carrier the analytics services can score without touching the DB.
+     *
+     * BR-018: confidence_tier is mechanical from sport_data; recompute
+     * here so a draft flag's tier matches what the form will actually
+     * save. `user_id` is the auth user so user-scoped services see the
+     * right owner.
+     */
+    public function toDraftFlag(): Flag
+    {
+        $sport = $this->sport instanceof Sport
+            ? $this->sport
+            : Sport::from((string) $this->sport);
+
+        $flag = new Flag();
+        $flag->user_id = (int) (auth()->id() ?? 0);
+        $flag->sport = $sport;
+        $flag->player_name = (string) $this->player_name;
+        $flag->team = (string) $this->team;
+        $flag->position = $this->position;
+        $flag->observation_note = (string) $this->observation_note;
+        $flag->confidence_tier = $this->deriveTier();
+        $flag->conversion_window_days = (int) $this->conversion_window_days;
+        $flag->flagged_date = $this->flagged_date;
+        $flag->odds_at_flag = $this->odds_at_flag !== null ? (int) $this->odds_at_flag : null;
+        $flag->odds_at_close = $this->odds_at_close !== null ? (int) $this->odds_at_close : null;
+        $flag->sport_data = $this->sport_data;
+        $flag->factors_aligned = $this->factorsAligned;
+        $flag->factors_total = FlagService::factorsTotalForSport($sport);
+
+        return $flag;
+    }
+
+    /**
+     * @return array<string, bool>  Only the toggled-on factor keys, all
+     * mapped to true. Historical-baseline expects this shape.
+     */
+    public function trueFactorSubset(): array
+    {
+        $out = [];
+        foreach ($this->sport_data as $k => $v) {
+            if ($v === true) {
+                $out[(string) $k] = true;
+            }
+        }
+        return $out;
+    }
+
     // ---- validation ---------------------------------------------------
 
     /**
@@ -558,9 +726,10 @@ class FlagLog extends Component
             // BR-004 amended — closed set {1, 2}.
             'conversion_window_days' => ['required', 'integer', Rule::in([1, 2])],
             'flagged_date' => ['required', 'date'],
-            // BR-016 — American odds ints, non-zero, within ±30000.
-            'odds_at_flag' => ['required', 'integer', 'not_in:0', 'between:-30000,30000'],
-            'odds_at_close' => ['nullable', 'integer', 'not_in:0', 'between:-30000,30000'],
+            // BR-016 — American odds. Boundary prop is ?string ("450" / "-110")
+            // and cast to int in save(); validation accepts either shape.
+            'odds_at_flag' => ['required', 'numeric', 'not_in:0', 'between:-30000,30000'],
+            'odds_at_close' => ['nullable', 'numeric', 'not_in:0', 'between:-30000,30000'],
             // sport_data is a shape we control; the FlagService also validates.
             'sport_data' => ['array'],
         ];
@@ -704,8 +873,9 @@ class FlagLog extends Component
             'confidence_tier' => $this->confidence_tier->value,
             'conversion_window_days' => (int) $data['conversion_window_days'],
             'flagged_date' => $data['flagged_date'],
-            'odds_at_flag' => $this->odds_at_flag,
-            'odds_at_close' => $this->odds_at_close,
+            // Cast the ?string boundary props back to int for FlagService.
+            'odds_at_flag' => $this->odds_at_flag !== null ? (int) $this->odds_at_flag : null,
+            'odds_at_close' => $this->odds_at_close !== null ? (int) $this->odds_at_close : null,
             'sport_data' => $this->sport_data,
             'factors_aligned' => $aligned,
             'factors_total' => $total,

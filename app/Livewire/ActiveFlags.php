@@ -2,10 +2,12 @@
 
 namespace App\Livewire;
 
+use App\Dtos\ProbabilityResult;
 use App\Enums\ConfidenceTier;
 use App\Enums\Sport;
 use App\Models\Flag;
 use App\Services\FlagService;
+use App\Services\Probability\ProbabilityEngine;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
@@ -137,6 +139,7 @@ class ActiveFlags extends Component
             $this->openCount,
             $this->verdictDueCount,
             $this->filterCounts,
+            $this->probabilitiesFor,
         );
     }
 
@@ -244,6 +247,37 @@ class ActiveFlags extends Component
             'NBA' => $this->baseActive()->bySport(Sport::NBA->value)->count(),
             'high' => $this->baseActive()->byConfidence(ConfidenceTier::High->value)->count(),
         ];
+    }
+
+    /**
+     * Rule-based probability score for every visible active flag, keyed by
+     * flag id. Loops both bands so a single indexed lookup per row is
+     * enough for the "Model N% · Market M% · Edge ±K%" strip below each
+     * card. A per-flag failure yields null — the strip just hides that
+     * row's model column rather than raising.
+     *
+     * @return array<int, ?ProbabilityResult>
+     */
+    #[Computed]
+    public function probabilitiesFor(): array
+    {
+        $engine = app(ProbabilityEngine::class);
+        $out = [];
+
+        foreach ([$this->todayFlags, $this->inWindowFlags] as $band) {
+            foreach ($band as $flag) {
+                if (! $flag instanceof Flag || isset($out[$flag->id])) {
+                    continue;
+                }
+                try {
+                    $out[$flag->id] = $engine->computeFor($flag);
+                } catch (\Throwable $e) {
+                    $out[$flag->id] = null;
+                }
+            }
+        }
+
+        return $out;
     }
 
     // -----------------------------------------------------------------

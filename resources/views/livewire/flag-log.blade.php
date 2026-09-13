@@ -202,6 +202,145 @@
             </div>
         </div>
 
+        {{-- 2b. Analytics (probability / matchup / historical baseline) -
+             Additive read-only cards. Each sub-card only renders when
+             the sibling service returned a non-null value — a fully
+             empty section collapses so the form is never padded with
+             blank chrome. Rendered between Factors and Player so the
+             score sits next to the toggles that drive it. --}}
+        @php
+            $probability = $this->probability;
+            $matchupCtx  = $this->matchupContext;
+            $baseline    = $this->historicalBaseline;
+
+            $hasProb    = $probability !== null && $probability->score !== null;
+            $hasMatchup = $matchupCtx !== null;
+            $hasBase    = $baseline !== null;
+
+            $matchupComponent = 'matchup-' . strtolower($sportValue);
+        @endphp
+
+        @if ($hasProb || $hasMatchup || $hasBase)
+            <div
+                x-data="{ showBreakdown: false }"
+                role="region"
+                aria-label="Analytics"
+                class="space-y-2"
+                wire:key="analytics-panel-{{ $sportValue }}"
+            >
+                <div class="flex justify-between items-baseline">
+                    <x-eyebrow>Analytics</x-eyebrow>
+                    <span class="text-nano uppercase text-text-dim tracking-widest">
+                        Live from factors
+                    </span>
+                </div>
+
+                {{-- Model probability card ------------------------------ --}}
+                @if ($hasProb)
+                    @php
+                        $pct = (int) round(($probability->score ?? 0.0) * 100);
+                        $basePct = (int) round(($probability->baseRate ?? 0.0) * 100);
+                        $modifiers = is_array($probability->modifiers) ? $probability->modifiers : [];
+                    @endphp
+                    <div
+                        class="rounded-r12 border border-border-soft bg-slate px-4 py-3"
+                        data-testid="analytics-probability"
+                    >
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-2">
+                                <span class="text-nano uppercase text-text-dim tracking-widest">
+                                    Model probability
+                                </span>
+                                <x-mono-number size="md" color="text">{{ $pct }}%</x-mono-number>
+                            </div>
+                            @if (count($modifiers) > 0)
+                                <button
+                                    type="button"
+                                    @click="showBreakdown = !showBreakdown"
+                                    :aria-expanded="showBreakdown ? 'true' : 'false'"
+                                    aria-controls="analytics-probability-breakdown"
+                                    class="font-mono text-mono-xs uppercase tracking-widest
+                                        text-text-mid hover:text-text transition-colors"
+                                >
+                                    <span x-show="!showBreakdown">Breakdown &darr;</span>
+                                    <span x-show="showBreakdown" style="display:none">Hide &uarr;</span>
+                                </button>
+                            @endif
+                        </div>
+
+                        <div class="mt-1 text-nano uppercase text-text-dim tracking-widest">
+                            Base <span class="font-mono text-text-mid">{{ $basePct }}%</span>
+                            &middot; {{ count($modifiers) }} {{ count($modifiers) === 1 ? 'modifier' : 'modifiers' }}
+                        </div>
+
+                        @if (count($modifiers) > 0)
+                            <div
+                                id="analytics-probability-breakdown"
+                                x-show="showBreakdown"
+                                x-transition.opacity.duration.150ms
+                                style="display: none"
+                                class="mt-3 pt-3 border-t border-border-soft/60 space-y-1.5"
+                            >
+                                @foreach ($modifiers as $mod)
+                                    @php
+                                        $delta = (float) ($mod['delta'] ?? 0.0);
+                                        $sign = $delta > 0 ? '+' : '';
+                                        $deltaPct = $sign . number_format($delta * 100, 1) . '%';
+                                        $tone = $delta > 0
+                                            ? 'text-green'
+                                            : ($delta < 0 ? 'text-red' : 'text-text-mid');
+                                    @endphp
+                                    <div class="flex items-baseline justify-between gap-3">
+                                        <span class="text-[12px] text-text-mid leading-tight">
+                                            {{ $mod['label'] ?? '—' }}
+                                        </span>
+                                        <span class="font-mono text-mono-xs {{ $tone }} tracking-normal">
+                                            {{ $deltaPct }}
+                                        </span>
+                                    </div>
+                                    @if (! empty($mod['rationale']))
+                                        <div class="text-nano text-text-dim leading-tight -mt-1">
+                                            {{ $mod['rationale'] }}
+                                        </div>
+                                    @endif
+                                @endforeach
+
+                                @if ($probability->breakdown !== '')
+                                    <div class="pt-2 mt-2 border-t border-border-soft/40 font-mono text-mono-xs text-text-dim tracking-normal leading-snug">
+                                        {{ $probability->breakdown }}
+                                    </div>
+                                @endif
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
+                {{-- Matchup card (sport-dispatched) --------------------- --}}
+                @if ($hasMatchup)
+                    <div
+                        class="rounded-r12 border border-border-soft bg-slate px-4 py-3"
+                        data-testid="analytics-matchup"
+                        wire:key="analytics-matchup-{{ $sportValue }}"
+                    >
+                        <x-dynamic-component
+                            :component="$matchupComponent"
+                            :context="$matchupCtx"
+                        />
+                    </div>
+                @endif
+
+                {{-- Historical baseline strip -------------------------- --}}
+                @if ($hasBase)
+                    <div
+                        class="rounded-r12 border border-border-soft bg-slate px-4 py-3"
+                        data-testid="analytics-baseline"
+                    >
+                        <x-historical-baseline :result="$baseline" />
+                    </div>
+                @endif
+            </div>
+        @endif
+
         {{-- 3. Player name (with Alpine client-side autocomplete) ------ --}}
         <div
             x-data="playerAutocomplete()"

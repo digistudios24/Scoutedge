@@ -251,8 +251,10 @@ it('edit-mode: mounting with a Flag prefills every form prop', function () {
     expect($view->get('position'))->toBe('2B');
     expect($view->get('observation_note'))->toBe('Line drives to right returning.');
     expect($view->get('conversion_window_days'))->toBe(2);
-    expect($view->get('odds_at_flag'))->toBe(-140);
-    expect($view->get('odds_at_close'))->toBe(-155);
+    // Boundary props are now ?string ("-140") so Livewire's wire:model can
+    // safely round-trip a leading "+" or blank; cast back to int in save().
+    expect($view->get('odds_at_flag'))->toBe('-140');
+    expect($view->get('odds_at_close'))->toBe('-155');
     expect($view->get('sport_data')['platoon_advantage'])->toBeTrue();
     expect($view->get('sport_data')['wind_out'])->toBeTrue();
     expect($view->get('sport_data')['pitcher_fb_rate_favorable'])->toBeFalse();

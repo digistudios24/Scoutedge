@@ -268,8 +268,22 @@
                             @endif
                         </div>
 
-                        {{-- Right column — lag + odds + CLV --}}
+                        {{-- Right column — model + lag + odds + CLV --}}
                         <div class="text-right shrink-0 flex flex-col items-end gap-1.5">
+                            @php
+                                $modelProb = $this->probabilityForFlag($flag->id);
+                                $modelPct = ($modelProb !== null && $modelProb->score !== null)
+                                    ? (int) round($modelProb->score * 100)
+                                    : null;
+                            @endphp
+                            @if($modelPct !== null)
+                                <div data-testid="decided-model-pct" data-flag-id="{{ $flag->id }}">
+                                    <x-mono-number size="md" color="text" class="leading-none">
+                                        {{ $modelPct }}%
+                                    </x-mono-number>
+                                    <div class="text-nano uppercase text-text-dim mt-0.5">Model</div>
+                                </div>
+                            @endif
                             @if($lagDays !== null)
                                 <div>
                                     <x-mono-number size="md" color="text" class="leading-none">

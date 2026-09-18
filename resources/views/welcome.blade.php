@@ -649,7 +649,7 @@ footer {
       <a href="{{ url('/dashboard') }}" class="btn-primary">Enter the terminal <span class="arrow">→</span></a>
     @else
       <a href="{{ route('login') }}" class="btn-primary">Open the terminal <span class="arrow">→</span></a>
-      @if(Route::has('register'))
+      @if(Route::has('register') && ! config('scoutedge.invite_required'))
         <a href="{{ route('register') }}" class="btn-secondary">Create an account</a>
       @endif
     @endauth
@@ -847,7 +847,7 @@ footer {
       <a href="{{ url('/dashboard') }}" class="btn-primary">Enter the terminal <span class="arrow">→</span></a>
     @else
       <a href="{{ route('login') }}" class="btn-primary">Open the terminal <span class="arrow">→</span></a>
-      @if(Route::has('register'))
+      @if(Route::has('register') && ! config('scoutedge.invite_required'))
         <a href="{{ route('register') }}" class="btn-secondary">Subscribe · $29/mo</a>
       @endif
     @endauth

@@ -74,6 +74,20 @@ new #[Layout('layouts.guest')] class extends Component
                     </a>
                 </div>
             @endif
+
+            @if (Route::has('register') && ! config('scoutedge.invite_required'))
+                <div class="text-center pt-3 border-t border-border-soft">
+                    <span class="text-meta text-text-mid">Don't have an account?</span>
+                    <a class="text-meta text-green hover:text-white underline decoration-green/40 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded ml-1"
+                       href="{{ route('register') }}" wire:navigate>
+                        Sign up
+                    </a>
+                </div>
+            @else
+                <div class="text-center pt-3 border-t border-border-soft">
+                    <span class="text-meta text-text-mid">Registration is invite-only right now.</span>
+                </div>
+            @endif
         </div>
     </form>
 </div>

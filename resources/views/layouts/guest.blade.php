@@ -17,13 +17,22 @@
     <body class="font-sans text-text antialiased bg-canvas">
         <div class="min-h-screen flex flex-col items-center justify-center px-6 py-10">
             <div class="w-full max-w-md">
-                <div class="text-center mb-8">
-                    <div class="text-eyebrow text-green uppercase mb-2">ScoutEdge</div>
-                    <h1 class="text-title text-text">The Scouting Log</h1>
-                </div>
+                <a href="{{ url('/') }}" class="block text-center mb-8 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 py-2"
+                   aria-label="Back to the ScoutEdge home page">
+                    <div class="text-eyebrow text-green uppercase mb-2 group-hover:text-white transition-colors">ScoutEdge</div>
+                    <h1 class="text-title text-text group-hover:text-green transition-colors">The Scouting Log</h1>
+                </a>
 
                 <div class="bg-slate border border-border rounded-r14 p-6 shadow-cta/20">
                     {{ $slot }}
+                </div>
+
+                <div class="text-center mt-6">
+                    <a href="{{ url('/') }}"
+                       class="inline-flex items-center gap-1 text-meta text-text-mid hover:text-text underline decoration-border-soft underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded"
+                       aria-label="Back to home">
+                        <span aria-hidden="true">←</span> Back to home
+                    </a>
                 </div>
             </div>
         </div>

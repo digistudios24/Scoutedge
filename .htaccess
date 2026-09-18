@@ -1,0 +1,15 @@
+# Hostinger shared-hosting rewrite.
+#
+# Hostinger's cheaper plans hardcode the domain's document root to
+# public_html/, so we can't point it at Laravel's public/ directly.
+# This file lives at the git repo root, which deploys to public_html/
+# on Hostinger. It forwards every request into public/ where Laravel's
+# own .htaccess and index.php take over.
+#
+# If you ever host somewhere that lets you retarget the document root
+# (or move to a plan that does), point the doc root at public/ instead
+# and delete this file — the rewrite becomes unnecessary.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

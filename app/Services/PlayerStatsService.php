@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Dtos\BatterProfile;
 use App\Dtos\PlayerStats;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -40,6 +42,14 @@ class PlayerStatsService
 
     /** Cache TTL, seconds (6 hours). */
     private const CACHE_TTL_SECONDS = 21_600;
+
+    /**
+     * Batter profile cache TTL, seconds (3 hours). Batter numbers drift
+     * intra-week fast enough to warrant a shorter TTL than the display
+     * card — the /today formula multiplies these values into a hard
+     * probability, so stale ISO buckets skew the whole slate.
+     */
+    private const BATTER_PROFILE_TTL_SECONDS = 10_800;
 
     /**
      * "Hot streak" threshold: last-15 SLG must exceed season SLG by at
@@ -93,6 +103,67 @@ class PlayerStatsService
     public function forNflPlayer(int $playerId, ?int $season = null): ?PlayerStats
     {
         return null;
+    }
+
+    /**
+     * Fetch a batter-level modifier profile for the /today probability
+     * formula. Unlike forMlbPlayer() — which formats a *display* card —
+     * this returns raw numbers (SLG, ISO, handedness, lineup spot,
+     * power-tier bucket) the MlbFormula multiplies into its score.
+     *
+     * Behaviour parallels the other MLB fetchers:
+     *   · Two upstream calls in parallel: the season hitting stat block
+     *     and the /people record (for batSide, which the stats endpoint
+     *     does not always echo back).
+     *   · Anything upstream — timeout, non-2xx, malformed JSON, missing
+     *     season line — collapses to null. Never throws.
+     *   · Cached per (mlbId, year) for 3 hours. Batter numbers move slower
+     *     than pitcher usage but faster than static bio data, so the TTL
+     *     sits between the 6h season-card cache and a per-request fetch.
+     *
+     * $lineupSpot is a hand-in parameter (the /today service already knows
+     * it from the projected-lineup source) and passes through unchanged;
+     * we do NOT try to fetch it from StatsAPI here.
+     */
+    public function getBatterProfile(int $mlbId, ?int $lineupSpot = null): ?BatterProfile
+    {
+        if ($mlbId <= 0) {
+            return null;
+        }
+
+        $year = CarbonImmutable::now()->year;
+        $key  = "mlb.batter.profile.{$mlbId}.{$year}";
+
+        // Cache the profile *without* lineup spot — the caller supplies
+        // lineupSpot per invocation (it comes from the projected lineup,
+        // which can shuffle between calls) so we bake it in after the
+        // cache lookup.
+        $cached = Cache::remember(
+            $key,
+            self::BATTER_PROFILE_TTL_SECONDS,
+            fn () => $this->fetchBatterProfile($mlbId, $year),
+        );
+
+        if ($cached === null) {
+            return null;
+        }
+
+        // If the caller passed a lineup spot different from what's cached
+        // (typically null in the cache), rebuild the DTO with the new
+        // value. Every other field is preserved.
+        if ($lineupSpot !== $cached->lineupSpot) {
+            return new BatterProfile(
+                mlbId:      $cached->mlbId,
+                name:       $cached->name,
+                bats:       $cached->bats,
+                slg:        $cached->slg,
+                iso:        $cached->iso,
+                lineupSpot: $lineupSpot,
+                powerTier:  $cached->powerTier,
+            );
+        }
+
+        return $cached;
     }
 
     // ---- internals -------------------------------------------------------
@@ -418,5 +489,129 @@ class PlayerStatsService
         }
 
         return ($l15Slg - $seasonSlg) >= self::HOT_STREAK_SLG_DELTA;
+    }
+
+    // ---- BatterProfile fetch --------------------------------------------
+
+    /**
+     * Do the two parallel StatsAPI fetches (season hitting + person bio)
+     * and assemble a BatterProfile. Returns null on any upstream error or
+     * when the batter has no season line to derive SLG / ISO from.
+     *
+     * The $lineupSpot argument is intentionally omitted from this internal
+     * — the caller layers it on after the cache lookup because it varies
+     * per invocation while everything else is stable for the TTL window.
+     */
+    private function fetchBatterProfile(int $mlbId, int $year): ?BatterProfile
+    {
+        try {
+            /** @var array<string, Response|Throwable> $responses */
+            $responses = Http::pool(fn (Pool $pool) => [
+                $pool->as('stats')
+                    ->timeout(self::TIMEOUT_SECONDS)
+                    ->acceptJson()
+                    ->get(self::MLB_BASE."/people/{$mlbId}/stats", [
+                        'stats'  => 'season',
+                        'group'  => 'hitting',
+                        'season' => $year,
+                    ]),
+                $pool->as('person')
+                    ->timeout(self::TIMEOUT_SECONDS)
+                    ->acceptJson()
+                    ->get(self::MLB_BASE."/people/{$mlbId}"),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('PlayerStatsService: batter profile HTTP failed', [
+                'mlb_id' => $mlbId,
+                'year'   => $year,
+                'error'  => $e->getMessage(),
+            ]);
+            return null;
+        }
+
+        $seasonStat = $this->firstSplitStat($responses['stats'] ?? null);
+        if ($seasonStat === null) {
+            // No season line — call-up / non-hitter. The formula will
+            // fall back to the game-level factors for this batter.
+            return null;
+        }
+
+        $avg = $this->parseSlg($seasonStat['avg'] ?? null);
+        $slg = $this->parseSlg($seasonStat['slg'] ?? null);
+        $iso = ($avg !== null && $slg !== null) ? max(0.0, $slg - $avg) : null;
+
+        // batSide.code sometimes echoes back inside the season split
+        // (splits.0.batSide.code); fall back to the /people endpoint
+        // when it doesn't.
+        $bats = $this->extractBats($responses['stats'] ?? null, $responses['person'] ?? null);
+
+        $name = $this->extractPersonName($responses['person'] ?? null)
+            ?? ('MLB #' . $mlbId);
+
+        return new BatterProfile(
+            mlbId:      $mlbId,
+            name:       $name,
+            bats:       $bats,
+            slg:        $slg,
+            iso:        $iso,
+            lineupSpot: null,
+            powerTier:  BatterProfile::powerTierFor($iso),
+        );
+    }
+
+    /**
+     * Pull the batter's handedness from either the stats split (StatsAPI
+     * sometimes attaches a batSide block to the season split row) or the
+     * /people record. Defaults to 'R' — the majority handedness — when
+     * both sources come up empty, so the DTO's `bats` invariant
+     * ('L'|'R'|'S') holds without a nullable field.
+     */
+    private function extractBats(mixed $statsResp, mixed $personResp): string
+    {
+        // 1. Try the season split.
+        if ($statsResp instanceof Response && $statsResp->successful()) {
+            $code = data_get($statsResp->json(), 'stats.0.splits.0.batSide.code');
+            if (is_string($code) && $code !== '') {
+                return $this->normaliseBats($code);
+            }
+        }
+
+        // 2. Fall back to the /people record.
+        if ($personResp instanceof Response && $personResp->successful()) {
+            $code = data_get($personResp->json(), 'people.0.batSide.code');
+            if (is_string($code) && $code !== '') {
+                return $this->normaliseBats($code);
+            }
+        }
+
+        return 'R';
+    }
+
+    /**
+     * Coerce StatsAPI's batSide code to the DTO's 'L'|'R'|'S' invariant.
+     * Anything else (rare — 'U' unknown, or a stray value) collapses to
+     * 'R'. The formula treats 'R' as the neutral default so this is the
+     * safest fallback.
+     */
+    private function normaliseBats(string $code): string
+    {
+        $up = strtoupper($code);
+        return in_array($up, ['L', 'R', 'S'], true) ? $up : 'R';
+    }
+
+    /**
+     * Pull `people.0.fullName` from a /people response. Returns null on
+     * any failure — caller supplies a "MLB #id" fallback so the DTO's
+     * `name` invariant (non-empty string) still holds.
+     */
+    private function extractPersonName(mixed $personResp): ?string
+    {
+        if (! $personResp instanceof Response || ! $personResp->successful()) {
+            return null;
+        }
+
+        $name = data_get($personResp->json(), 'people.0.fullName');
+
+        return (is_string($name) && $name !== '') ? $name : null;
     }
 }

@@ -144,8 +144,44 @@
                                         </span>
                                     </div>
 
-                                    @if (! empty($player['top_modifiers']))
+                                    @php
+                                        $batter = $player['batter'] ?? null;
+                                        $powerTier = $batter['powerTier'] ?? null;
+                                        $handEdge = $batter['handedness_edge'] ?? null;
+                                        $hasBadges = ! empty($player['top_modifiers'])
+                                            || in_array($powerTier, ['elite', 'plus'], true)
+                                            || $handEdge !== null;
+                                    @endphp
+
+                                    @if ($hasBadges)
                                         <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                            {{-- Power-tier badge — only when the tier itself is a signal.
+                                                 'average' / 'below' / 'unknown' add no lift, so no pill. --}}
+                                            @if ($powerTier === 'elite')
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7
+                                                    text-nano uppercase tracking-widest font-semibold
+                                                    bg-green/20 text-green border border-green/40">
+                                                    Elite Power
+                                                </span>
+                                            @elseif ($powerTier === 'plus')
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7
+                                                    text-nano uppercase tracking-widest font-semibold
+                                                    bg-green/10 text-green border border-green/25">
+                                                    Plus Power
+                                                </span>
+                                            @endif
+
+                                            {{-- Handedness edge pill — the founder wants "L vs R" visible
+                                                 when the platoon lift is firing. Same-handed matchups
+                                                 (edge=null) render no pill. --}}
+                                            @if ($handEdge !== null)
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7
+                                                    text-nano uppercase tracking-widest font-mono
+                                                    bg-amber/10 text-amber border border-amber/30">
+                                                    {{ $handEdge }}
+                                                </span>
+                                            @endif
+
                                             @foreach ($player['top_modifiers'] as $mod)
                                                 <span class="inline-flex items-center px-2 py-0.5 rounded-r7
                                                     text-nano uppercase tracking-widest

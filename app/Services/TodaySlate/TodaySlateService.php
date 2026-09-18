@@ -3,10 +3,12 @@
 namespace App\Services\TodaySlate;
 
 use App\Data\MlbStadiums;
+use App\Dtos\BatterProfile;
 use App\Enums\Sport;
 use App\Models\Flag;
 use App\Services\FlagService;
 use App\Services\Matchup\MlbMatchupService;
+use App\Services\PlayerStatsService;
 use App\Services\Probability\ProbabilityEngine;
 use App\Services\WeatherService;
 use Carbon\CarbonImmutable;
@@ -72,6 +74,7 @@ class TodaySlateService
         private readonly ProbabilityEngine $probability,
         private readonly WeatherService $weather,
         private readonly MlbMatchupService $matchup,
+        private readonly PlayerStatsService $playerStats,
     ) {
     }
 
@@ -93,6 +96,12 @@ class TodaySlateService
      *         position_hand: ?string,
      *         probability_score: ?float,
      *         top_modifiers: array<int, string>,
+     *         batter: ?array{
+     *             powerTier: string,
+     *             bats: string,
+     *             lineupSpot: ?int,
+     *             handedness_edge: ?string,
+     *         },
      *     }>,
      * }>
      */
@@ -177,8 +186,28 @@ class TodaySlateService
                 }
             }
 
+            // The pitcher facing home hitters is the AWAY starter — feed
+            // that hand into the pseudo-flag so the batter-level handedness
+            // modifier can fire.
+            $pitcherHand = $game['starter_away_hand'];
+
             $scored = [];
             foreach ($players as $p) {
+                $mlbId = isset($p['mlb_id']) ? (int) $p['mlb_id'] : 0;
+
+                // mlb.json has no projected lineup index, so we pass null.
+                // BatterProfile still fires, powerTier + handedness lift
+                // still apply, just no lineup-spot lift.
+                $batterProfile = null;
+                if ($mlbId > 0) {
+                    try {
+                        $batterProfile = $this->playerStats->getBatterProfile($mlbId, null);
+                    } catch (Throwable $e) {
+                        // Never break the slate on a single missing profile.
+                        $batterProfile = null;
+                    }
+                }
+
                 $draft = $this->draftFlagFor(
                     $p,
                     $parkFavorable,
@@ -186,10 +215,11 @@ class TodaySlateService
                     $tempFav,
                     $pitcherHr9Fav,
                     $pitcherFbFav,
+                    $pitcherHand,
                 );
 
                 try {
-                    $result = $this->probability->computeFor($draft);
+                    $result = $this->probability->computeForWithBatter($draft, $batterProfile);
                     $score = $result->score;
                     $topMods = $this->topModifierLabels($result->modifiers, 3);
                 } catch (Throwable $e) {
@@ -202,12 +232,10 @@ class TodaySlateService
                     'mlb_id'            => isset($p['mlb_id']) ? (int) $p['mlb_id'] : null,
                     'team'              => (string) $p['team'],
                     'position'          => isset($p['pos']) ? (string) $p['pos'] : null,
-                    // Batting hand isn't in mlb.json — leave null. Platoon
-                    // advantage factor is skipped for the same reason
-                    // (see draftFlagFor()).
-                    'position_hand'     => null,
+                    'position_hand'     => $batterProfile?->bats,
                     'probability_score' => $score,
                     'top_modifiers'     => $topMods,
+                    'batter'            => $this->batterPayload($batterProfile, $pitcherHand),
                 ];
             }
 
@@ -381,6 +409,7 @@ class TodaySlateService
         bool $tempFav,
         bool $pitcherHr9Fav,
         bool $pitcherFbFav,
+        ?string $pitcherHand = null,
     ): Flag {
         $flag = new Flag();
         $flag->user_id = (int) (auth()->id() ?? 0);
@@ -390,8 +419,9 @@ class TodaySlateService
         $flag->position = isset($player['pos']) ? (string) $player['pos'] : null;
 
         $sportData = [
-            // Batting hand isn't in mlb.json — we cannot know the platoon
-            // orientation, so leave the factor OFF rather than guess.
+            // Game-level `platoon_advantage` stays OFF — the BatterProfile
+            // handedness modifier is now the source of truth for the platoon
+            // lift, and toggling this on would double-count it.
             'platoon_advantage'         => false,
             'pitcher_fb_rate_favorable' => $pitcherFbFav,
             'pitcher_hr9_favorable'     => $pitcherHr9Fav,
@@ -400,6 +430,10 @@ class TodaySlateService
             'wind_out'                  => $windOut,
             'temperature_favorable'     => $tempFav,
             'matchup_notes_favorable'   => false,
+            // Consumed by MlbFormula::pitcherHandFor() when a BatterProfile
+            // is passed to computeForWithBatter(). 'L'/'R' only; anything
+            // else degrades gracefully to "no handedness modifier".
+            'pitcher_hand'              => in_array($pitcherHand, ['L', 'R'], true) ? $pitcherHand : null,
         ];
 
         $flag->sport_data = $sportData;
@@ -414,6 +448,48 @@ class TodaySlateService
         $flag->factors_total = FlagService::factorsTotalForSport(Sport::MLB);
 
         return $flag;
+    }
+
+    /**
+     * Flatten a BatterProfile into the compact sub-array the /today blade
+     * consumes for its per-card badges. Returns null when there is no
+     * profile at all (StatsAPI miss / rookie / call-up) so the view can
+     * skip the batter block entirely.
+     *
+     * `handedness_edge` is pre-computed here — the view should never have
+     * to know the matchup rules; it just renders the string when present.
+     * Values are the same "L vs R" / "R vs L" / "S vs R" / "S vs L" tokens
+     * a founder would say out loud. Same-handed matchups return null so no
+     * pill is rendered.
+     *
+     * @return array{powerTier: string, bats: string, lineupSpot: ?int, handedness_edge: ?string}|null
+     */
+    private function batterPayload(?BatterProfile $profile, ?string $pitcherHand): ?array
+    {
+        if ($profile === null) {
+            return null;
+        }
+
+        $bats = strtoupper($profile->bats);
+        $hand = in_array($pitcherHand, ['L', 'R'], true) ? $pitcherHand : null;
+
+        $edge = null;
+        if ($hand !== null) {
+            if ($bats === 'S') {
+                $edge = "S vs {$hand}";
+            } elseif ($bats === 'L' && $hand === 'R') {
+                $edge = 'L vs R';
+            } elseif ($bats === 'R' && $hand === 'L') {
+                $edge = 'R vs L';
+            }
+        }
+
+        return [
+            'powerTier'       => $profile->powerTier,
+            'bats'            => $bats,
+            'lineupSpot'      => $profile->lineupSpot,
+            'handedness_edge' => $edge,
+        ];
     }
 
     /**

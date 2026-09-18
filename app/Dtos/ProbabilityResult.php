@@ -14,6 +14,13 @@ use Livewire\Wireable;
  * string is the same story compressed into one line for tooltips and audit
  * logs.
  *
+ * The `modifiers` list is the union of GAME-level lifts (pitcher HR/9, park,
+ * weather, defense-vs-position, …) and, when the sport formula supports it
+ * and a BatterProfile was passed to `computeForWithBatter()`, BATTER-level
+ * lifts (MLB power tier, handedness matchup, lineup spot). Batter rows are
+ * always appended AFTER game rows so the breakdown reads game-first,
+ * hitter-second — matching how a founder audits the score in the UI.
+ *
  * Every number is a knob the founder can tune — nothing here is inferred from
  * a model or memoised across runs. If a value looks wrong, it lives in the
  * per-sport formula and can be edited without any pipeline plumbing.
@@ -27,7 +34,7 @@ final readonly class ProbabilityResult implements Wireable
     /**
      * @param  float|null                                                                    $score      0.0..1.0, or null when the sport is unsupported.
      * @param  float                                                                         $baseRate   The sport's starting probability before modifiers.
-     * @param  array<int, array{label: string, delta: float, rationale: string}>             $modifiers  Ordered list of applied lifts (label, delta, rationale).
+     * @param  array<int, array{label: string, delta: float, rationale: string}>             $modifiers  Ordered list of applied lifts (label, delta, rationale). Game-level lifts come first, then any batter-level lifts appended by the sport formula (e.g. MLB power-tier / handedness / lineup spot). Zero-delta rows are never emitted.
      * @param  string                                                                        $breakdown  Human-readable "base + lift + lift = total" string.
      */
     public function __construct(

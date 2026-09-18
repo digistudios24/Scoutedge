@@ -2,6 +2,7 @@
 
 namespace App\Services\Probability;
 
+use App\Dtos\BatterProfile;
 use App\Dtos\ProbabilityResult;
 use App\Models\Flag;
 
@@ -46,7 +47,17 @@ abstract class AbstractFormula
      */
     abstract protected function factorMap(): array;
 
-    public function compute(Flag $flag): ProbabilityResult
+    /**
+     * Compute the probability for a flag.
+     *
+     * The optional `$batter` parameter carries per-hitter signal (power tier,
+     * handedness, lineup spot) that only some sports model. When it is null
+     * — or when a sport has no batter-level formula — the game-level factors
+     * alone drive the score, exactly as before this hook existed. This keeps
+     * every existing caller (`computeFor`, ActiveFlags, PickCard) unchanged
+     * and lets the new /today slate opt in via `computeForWithBatter`.
+     */
+    public function compute(Flag $flag, ?BatterProfile $batter = null): ProbabilityResult
     {
         $baseRate = $this->baseRate();
         $sportData = is_array($flag->sport_data) ? $flag->sport_data : [];
@@ -68,7 +79,24 @@ abstract class AbstractFormula
             $running += (float) $spec['delta'];
         }
 
+        // Batter-level modifiers are appended AFTER game-level ones so the
+        // breakdown reads "game factors first, then hitter-specific lifts",
+        // which matches how a founder audits the score in the UI. Only
+        // non-zero lifts are returned by batterModifiers(), so the list stays
+        // uncluttered (see BR-019 addendum on presentation quality).
+        foreach ($this->batterModifiers($flag, $batter) as $mod) {
+            $applied[] = [
+                'label' => (string) $mod['label'],
+                'delta' => (float) $mod['delta'],
+                'rationale' => (string) ($mod['rationale'] ?? ''),
+            ];
+
+            $running += (float) $mod['delta'];
+        }
+
         $cap = $this->cap();
+        // Floor at 0.0 because a batter modifier can be negative (spot 7-9
+        // is -2pp); the score must never drop below the theoretical floor.
         $score = min($cap, max(0.0, $running));
 
         return new ProbabilityResult(
@@ -77,6 +105,19 @@ abstract class AbstractFormula
             modifiers: $applied,
             breakdown: $this->formatBreakdown($baseRate, $applied, $score, $running > $cap),
         );
+    }
+
+    /**
+     * Per-sport hook for batter-level modifiers. Default is an empty list —
+     * NBA and NFL don't model per-hitter signal (there is no hitter). MLB
+     * overrides this to consume the BatterProfile power tier, handedness
+     * matchup, and lineup spot.
+     *
+     * @return array<int, array{label: string, delta: float, rationale?: string}>
+     */
+    protected function batterModifiers(Flag $flag, ?BatterProfile $batter): array
+    {
+        return [];
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Services\Probability;
 
+use App\Dtos\BatterProfile;
 use App\Dtos\ProbabilityResult;
 use App\Enums\Sport;
 use App\Models\Flag;
@@ -45,6 +46,44 @@ class ProbabilityEngine
 
         return match ($sport) {
             Sport::MLB->value => (new MlbFormula())->compute($flag),
+            Sport::NBA->value => (new NbaFormula())->compute($flag),
+            Sport::NFL->value => (new NflFormula())->compute($flag),
+            default => ProbabilityResult::unsupported($sport === '' ? 'unknown' : $sport),
+        };
+    }
+
+    /**
+     * Compute the probability that a flag will hit, taking an optional
+     * per-hitter BatterProfile into account (BR-019 addendum).
+     *
+     * This is a new, ADDITIVE entry point — the original `computeFor(Flag)`
+     * signature is unchanged so ActiveFlags / DecidedFlags / PickCard keep
+     * working exactly as they did. The /today slate calls this variant to
+     * differentiate hitters facing the same starter (the leadoff bomber vs.
+     * the 9-hole slap hitter should not land on the same score).
+     *
+     * Sports without a batter model (NBA, NFL) ignore the batter argument
+     * entirely and return the same result as `computeFor()`. When the batter
+     * is null the MLB formula also degrades to the pre-existing behaviour.
+     */
+    public function computeForWithBatter(Flag $flag, ?BatterProfile $batter): ProbabilityResult
+    {
+        // Same defensive sport read as computeFor() — a Flag with an
+        // out-of-enum sport must degrade to `unsupported()`, not throw.
+        $raw = $flag->getRawOriginal('sport');
+        if ($raw === null || $raw === '') {
+            $raw = $flag->getAttributes()['sport'] ?? null;
+        }
+
+        $sport = $raw !== null
+            ? (string) $raw
+            : ($flag->sport instanceof Sport ? $flag->sport->value : '');
+
+        return match ($sport) {
+            // Only MLB consumes the batter — hitter-level modelling has no
+            // analogue in NBA/NFL props (yet), so we simply reuse computeFor
+            // to keep those results identical to the legacy path.
+            Sport::MLB->value => (new MlbFormula())->compute($flag, $batter),
             Sport::NBA->value => (new NbaFormula())->compute($flag),
             Sport::NFL->value => (new NflFormula())->compute($flag),
             default => ProbabilityResult::unsupported($sport === '' ? 'unknown' : $sport),

@@ -27,12 +27,16 @@ use Throwable;
  * Data flow:
  *   1. MLB StatsAPI schedule → today's games with probable pitchers.
  *   2. For each game, load home team's roster from public/players/mlb.json,
- *      filter to hitters (position ∉ {P, SP, RP}), take top 5 alphabetical.
- *   3. Build a draft Flag per hitter, auto-populating sport_data from park
- *      index, WeatherService reading, and MlbMatchupService for the pitcher
- *      HR/9 + FB% signals.
- *   4. Run ProbabilityEngine::computeFor() on each draft.
- *   5. Sort players by score desc within each game.
+ *      filter to hitters (position ∉ {P, SP, RP}).
+ *   3. Fetch every team hitter's BatterProfile in one Http::pool round-trip
+ *      and rank the roster DESC by ISO (isolated power); take the top 5.
+ *      Star power — not alphabetical order — decides which 5 players you see.
+ *   4. Build a draft Flag per surviving hitter, auto-populating sport_data
+ *      from park index, WeatherService reading, and MlbMatchupService for
+ *      the pitcher HR/9 + FB% signals.
+ *   5. Run ProbabilityEngine::computeForWithBatter() on each draft (reusing
+ *      the profile from step 3, never re-fetched).
+ *   6. Sort players by score desc within each game.
  *
  * The entire slate is cached 30 minutes per date so repeated /today loads
  * don't re-scan the roster or hit the schedule endpoint.
@@ -138,10 +142,18 @@ class TodaySlateService
             $homeAbbr = $game['home_abbr'];
             $awayAbbr = $game['away_abbr'];
 
-            $players = $this->hittersForTeam($roster, $homeAbbr);
-            if ($players === []) {
+            $teamHitters = $this->hittersForTeam($roster, $homeAbbr);
+            if ($teamHitters === []) {
                 continue;
             }
+
+            // Star-power sort: fetch every hitter's BatterProfile in one
+            // Http::pool round-trip, then rank by ISO desc so real HR
+            // threats (Soto, Judge, Alonso) surface above alphabet-early
+            // bench bats. Nulls (rookies / call-ups without a season line)
+            // sort last but stay in the pool. See TodaySlateStarSortTest.
+            $profiles = $this->fetchBatterProfilesFor($teamHitters);
+            $players = $this->rankByStarPower($teamHitters, $profiles, self::PLAYERS_PER_GAME);
 
             // Cache-worthy context once per home team:
             $parkFavorable = MlbStadiums::parkHrIndex($homeAbbr) >= 105;
@@ -195,18 +207,11 @@ class TodaySlateService
             foreach ($players as $p) {
                 $mlbId = isset($p['mlb_id']) ? (int) $p['mlb_id'] : 0;
 
-                // mlb.json has no projected lineup index, so we pass null.
-                // BatterProfile still fires, powerTier + handedness lift
-                // still apply, just no lineup-spot lift.
-                $batterProfile = null;
-                if ($mlbId > 0) {
-                    try {
-                        $batterProfile = $this->playerStats->getBatterProfile($mlbId, null);
-                    } catch (Throwable $e) {
-                        // Never break the slate on a single missing profile.
-                        $batterProfile = null;
-                    }
-                }
+                // Reuse the profile fetched by fetchBatterProfilesFor()
+                // above — do NOT double-fetch. mlb.json has no projected
+                // lineup index, so lineupSpot stays null (the powerTier +
+                // handedness lifts still apply).
+                $batterProfile = $profiles[$mlbId] ?? null;
 
                 $draft = $this->draftFlagFor(
                     $p,
@@ -365,7 +370,9 @@ class TodaySlateService
     }
 
     /**
-     * Filter roster to the given team's hitters, sorted alphabetically, top N.
+     * Filter roster to the given team's hitters, sorted alphabetically as
+     * a stable base order. Returns the FULL team roster — the top-N slice
+     * happens later in rankByStarPower() after we have ISO data.
      *
      * @param  array<int, array<string, mixed>>  $roster
      * @return array<int, array<string, mixed>>
@@ -394,7 +401,100 @@ class TodaySlateService
             return strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
         });
 
-        return array_slice($hitters, 0, self::PLAYERS_PER_GAME);
+        return $hitters;
+    }
+
+    /**
+     * Fetch every hitter's BatterProfile in a single Http::pool round-trip
+     * (via PlayerStatsService::getBatterProfilesBatch) so the /today slate
+     * assembles in one network burst per team instead of one call per
+     * player. Returns an mlbId → ?BatterProfile map covering EVERY input
+     * hitter — missing ids and upstream misses both map to null so the
+     * caller can index into the result without re-checking.
+     *
+     * Never throws: a full-batch failure is swallowed and every hitter
+     * simply comes back with null. That mirrors the previous
+     * per-invocation try/catch around getBatterProfile().
+     *
+     * @param  array<int, array<string, mixed>>  $hitters
+     * @return array<int, ?BatterProfile>
+     */
+    private function fetchBatterProfilesFor(array $hitters): array
+    {
+        $ids = [];
+        foreach ($hitters as $h) {
+            $mlbId = isset($h['mlb_id']) ? (int) $h['mlb_id'] : 0;
+            if ($mlbId > 0) {
+                $ids[] = $mlbId;
+            }
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        try {
+            return $this->playerStats->getBatterProfilesBatch($ids);
+        } catch (Throwable $e) {
+            Log::warning('TodaySlateService: batch batter profile fetch failed', [
+                'count' => count($ids),
+                'error' => $e->getMessage(),
+            ]);
+            return [];
+        }
+    }
+
+    /**
+     * Rank the full team hitter list by star power (BatterProfile ISO desc)
+     * and take the top N. Hitters with no profile — or a profile with null
+     * ISO — sort to the bottom of the list but are NOT dropped from the
+     * pool: a single missing StatsAPI response should never remove a real
+     * player from the slate. Ties break alphabetically so the ordering is
+     * deterministic across runs (the input list is already alpha-sorted).
+     *
+     * @param  array<int, array<string, mixed>>  $hitters
+     * @param  array<int, ?BatterProfile>        $profiles
+     * @return array<int, array<string, mixed>>
+     */
+    private function rankByStarPower(array $hitters, array $profiles, int $take): array
+    {
+        // Zip each hitter with its own ISO so the sort comparator stays
+        // O(1) per comparison — no repeated map lookups during usort().
+        $indexed = [];
+        foreach ($hitters as $i => $h) {
+            $mlbId = isset($h['mlb_id']) ? (int) $h['mlb_id'] : 0;
+            $profile = $mlbId > 0 ? ($profiles[$mlbId] ?? null) : null;
+            $indexed[] = [
+                'row'   => $h,
+                'iso'   => $profile?->iso, // null = unranked; sorts last
+                'order' => $i,             // stable alphabetical tiebreak
+            ];
+        }
+
+        usort($indexed, function ($a, $b) {
+            $ai = $a['iso'];
+            $bi = $b['iso'];
+
+            // Both null → keep alphabetical order.
+            if ($ai === null && $bi === null) {
+                return $a['order'] <=> $b['order'];
+            }
+            // A single null sorts last.
+            if ($ai === null) {
+                return 1;
+            }
+            if ($bi === null) {
+                return -1;
+            }
+            // Both present: DESC by ISO, alpha on ties.
+            $cmp = $bi <=> $ai;
+            return $cmp !== 0 ? $cmp : ($a['order'] <=> $b['order']);
+        });
+
+        return array_map(
+            fn ($e) => $e['row'],
+            array_slice($indexed, 0, $take),
+        );
     }
 
     /**

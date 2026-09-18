@@ -113,6 +113,21 @@ function bindBatterProfiles(array $profiles): void
             }
             return $p;
         }
+
+        /**
+         * Mirror getBatterProfile() for the batch path TodaySlateService now
+         * uses. Bypasses HTTP entirely — returns the fixture map directly so
+         * the slate stays fully deterministic across the star-power sort.
+         */
+        public function getBatterProfilesBatch(array $mlbIds): array
+        {
+            $out = [];
+            foreach ($mlbIds as $id) {
+                $id = (int) $id;
+                $out[$id] = $this->getBatterProfile($id, null);
+            }
+            return $out;
+        }
     });
 }
 

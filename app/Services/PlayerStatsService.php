@@ -529,7 +529,24 @@ class PlayerStatsService
             return null;
         }
 
-        $seasonStat = $this->firstSplitStat($responses['stats'] ?? null);
+        return $this->assembleBatterProfile(
+            $mlbId,
+            $responses['stats'] ?? null,
+            $responses['person'] ?? null,
+        );
+    }
+
+    /**
+     * Stitch a BatterProfile from a pair of StatsAPI responses (season
+     * hitting stats + /people bio). Returns null when the batter has no
+     * season hitting line — the DTO's ISO is derived from it.
+     *
+     * Extracted from fetchBatterProfile() so getBatterProfilesBatch() can
+     * reuse the same assembly path against a shared multi-batter pool.
+     */
+    private function assembleBatterProfile(int $mlbId, mixed $statsResp, mixed $personResp): ?BatterProfile
+    {
+        $seasonStat = $this->firstSplitStat($statsResp);
         if ($seasonStat === null) {
             // No season line — call-up / non-hitter. The formula will
             // fall back to the game-level factors for this batter.
@@ -543,9 +560,9 @@ class PlayerStatsService
         // batSide.code sometimes echoes back inside the season split
         // (splits.0.batSide.code); fall back to the /people endpoint
         // when it doesn't.
-        $bats = $this->extractBats($responses['stats'] ?? null, $responses['person'] ?? null);
+        $bats = $this->extractBats($statsResp, $personResp);
 
-        $name = $this->extractPersonName($responses['person'] ?? null)
+        $name = $this->extractPersonName($personResp)
             ?? ('MLB #' . $mlbId);
 
         return new BatterProfile(
@@ -557,6 +574,112 @@ class PlayerStatsService
             lineupSpot: null,
             powerTier:  BatterProfile::powerTierFor($iso),
         );
+    }
+
+    /**
+     * Batch-fetch a set of batter profiles in one Http::pool round-trip.
+     *
+     * Returns an associative array `[mlbId => ?BatterProfile]` for every id
+     * in the input (deduped; invalid ids and cache/HTTP misses map to null).
+     * Callers can safely iterate the input list against the result without
+     * re-checking for missing keys.
+     *
+     * Contract (mirrors getBatterProfile() so both stay interchangeable):
+     *   · Cache-first — reuses the same `mlb.batter.profile.{id}.{year}`
+     *     keys and 3-hour TTL. Hits skip HTTP entirely.
+     *   · Cache misses are fetched *together* in a single Http::pool call
+     *     (2 requests per batter: season hitting + /people bio). One slow
+     *     endpoint no longer serialises the whole slate.
+     *   · Never throws. A pool-level exception collapses every miss in the
+     *     batch to null; per-batter failures collapse only that entry.
+     *   · lineupSpot is NOT accepted here — this path is for the /today
+     *     slate which does not know per-batter lineup positions. The DTO
+     *     comes back with lineupSpot=null (baseline behaviour of getBatter-
+     *     Profile before it layers on the caller-supplied lineup).
+     *
+     * @param  array<int, int>  $mlbIds
+     * @return array<int, ?BatterProfile>
+     */
+    public function getBatterProfilesBatch(array $mlbIds): array
+    {
+        $year = CarbonImmutable::now()->year;
+
+        $result = [];
+        $needFetch = [];
+
+        foreach ($mlbIds as $rawId) {
+            $mlbId = (int) $rawId;
+            if ($mlbId <= 0 || array_key_exists($mlbId, $result)) {
+                $result[$mlbId] = null;
+                continue;
+            }
+
+            $key = "mlb.batter.profile.{$mlbId}.{$year}";
+            if (Cache::has($key)) {
+                // A cached null is a legitimate "no season line" — keep it.
+                $result[$mlbId] = Cache::get($key);
+                continue;
+            }
+
+            $needFetch[] = $mlbId;
+        }
+
+        if ($needFetch === []) {
+            return $result;
+        }
+
+        try {
+            /** @var array<string, Response|Throwable> $responses */
+            $responses = Http::pool(function (Pool $pool) use ($needFetch, $year) {
+                $requests = [];
+                foreach ($needFetch as $mlbId) {
+                    $requests[] = $pool->as("stats:{$mlbId}")
+                        ->timeout(self::TIMEOUT_SECONDS)
+                        ->acceptJson()
+                        ->get(self::MLB_BASE."/people/{$mlbId}/stats", [
+                            'stats'  => 'season',
+                            'group'  => 'hitting',
+                            'season' => $year,
+                        ]);
+                    $requests[] = $pool->as("person:{$mlbId}")
+                        ->timeout(self::TIMEOUT_SECONDS)
+                        ->acceptJson()
+                        ->get(self::MLB_BASE."/people/{$mlbId}");
+                }
+                return $requests;
+            });
+        } catch (Throwable $e) {
+            Log::warning('PlayerStatsService: batter profile batch HTTP failed', [
+                'count' => count($needFetch),
+                'year'  => $year,
+                'error' => $e->getMessage(),
+            ]);
+            foreach ($needFetch as $mlbId) {
+                $result[$mlbId] = null;
+            }
+            return $result;
+        }
+
+        foreach ($needFetch as $mlbId) {
+            $profile = $this->assembleBatterProfile(
+                $mlbId,
+                $responses["stats:{$mlbId}"] ?? null,
+                $responses["person:{$mlbId}"] ?? null,
+            );
+
+            // Preserve the 3-hour cache invariant — the fetched profile
+            // (or null for a rookie/miss) lands in the same slot single-
+            // batter callers would populate via getBatterProfile().
+            Cache::put(
+                "mlb.batter.profile.{$mlbId}.{$year}",
+                $profile,
+                self::BATTER_PROFILE_TTL_SECONDS,
+            );
+
+            $result[$mlbId] = $profile;
+        }
+
+        return $result;
     }
 
     /**

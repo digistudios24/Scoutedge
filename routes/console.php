@@ -29,3 +29,14 @@ Schedule::command('players:sync all')
     ->dailyAt('05:00')
     ->timezone(config('scoutedge.timezone'))
     ->onFailure(fn () => \Log::warning('players:sync failed — autocomplete will keep the last-cached roster'));
+
+// Nightly /today cache-warmer. Pre-fetches the full slate (schedule +
+// pitcher stats + weather + batter profiles) at 08:00 ET so the first owner
+// visit of the day is a straight cache hit instead of paying for the
+// several-second cold assembly. See WarmSlateCommand.
+Schedule::command('slate:warm')
+    ->dailyAt('08:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();

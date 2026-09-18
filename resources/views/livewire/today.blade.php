@@ -42,6 +42,22 @@
 <div class="pt-4 pb-6 space-y-5">
 
     {{-- =====================================================================
+         Loading spinner — only shown for genuinely slow loads (>=750ms) via
+         wire:loading.delay.long so cache-hit renders never flash it. Fires
+         on the first computed `slate` resolve when the cache is cold, and
+         on any subsequent Livewire round-trip that touches the slate.
+         Matches the ScoutEdge eyebrow style used elsewhere on this page.
+         ===================================================================== --}}
+    <div wire:loading.delay.long class="text-center py-16">
+        <div class="inline-flex items-center gap-3 text-text-mid">
+            <div class="w-4 h-4 border-2 border-green border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
+            <span class="text-meta uppercase tracking-widest">Loading tonight's slate…</span>
+        </div>
+    </div>
+
+    <div wire:loading.delay.long.remove class="space-y-5">
+
+    {{-- =====================================================================
          Sport chips — MLB active, others intentionally disabled.
          ===================================================================== --}}
     <div class="px-6">
@@ -229,4 +245,6 @@
         @endforeach
     </div>
     @endif
+
+    </div> {{-- /wire:loading.delay.long.remove wrapper --}}
 </div>

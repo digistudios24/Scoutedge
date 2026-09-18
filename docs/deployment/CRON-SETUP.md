@@ -45,6 +45,7 @@ sweep) fire from this one entry.
   (`storage/logs/laravel.log`) for task-specific output.
 - If you need to see what Laravel would run, SSH in and execute
   `php artisan schedule:list`.
+- `slate:warm` — runs at 05:00 UTC (08:00 America/New_York) via the Laravel scheduler.
 
 ---
 

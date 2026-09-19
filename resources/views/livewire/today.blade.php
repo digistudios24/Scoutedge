@@ -92,30 +92,63 @@
                             $flatIdx   = $topPick['_flatIndex'] ?? 0;
                             $topGame   = $topPick['_game'] ?? [];
                             $medalType = $topPick['hrScore']['medal'] ?? null;
+                            $isTopThree = in_array($medalType, ['gold', 'silver', 'bronze'], true);
+
+                            // Per-tier visual language for the rank rail.
+                            [$rankGradient, $rankLabel, $rankGlow, $accentBar] = match ($medalType) {
+                                'gold'   => ['from-yellow-300 via-yellow-400 to-amber-500', 'Top Pick', 'shadow-[0_0_24px_rgba(250,204,21,0.35)]', 'bg-gradient-to-b from-yellow-400 to-amber-500'],
+                                'silver' => ['from-slate-200 via-slate-300 to-slate-500', 'Silver',   'shadow-[0_0_20px_rgba(203,213,225,0.30)]', 'bg-gradient-to-b from-slate-300 to-slate-500'],
+                                'bronze' => ['from-amber-500 via-amber-600 to-amber-800', 'Bronze',   'shadow-[0_0_18px_rgba(217,119,6,0.30)]',  'bg-gradient-to-b from-amber-500 to-amber-700'],
+                                default  => ['from-green via-green to-green/70',           'On Watch', '',                                          'bg-green/60'],
+                            };
                         @endphp
 
-                        <div class="relative">
-                            {{-- Rank badge in the top-left corner of each row.
-                                 Rank 1-3 get gold/silver/bronze medal shine,
-                                 4-10 get a plain slate chip so the top three
-                                 stand out visually. --}}
-                            <div class="absolute -top-2 -left-2 z-10 flex items-center gap-1">
-                                <div @class([
-                                    'w-8 h-8 rounded-full flex items-center justify-center text-mono font-semibold shadow-cta/40',
-                                    'bg-yellow-400/90 text-canvas border border-yellow-300'  => $medalType === 'gold',
-                                    'bg-slate-300/90 text-canvas border border-slate-200'    => $medalType === 'silver',
-                                    'bg-amber-600/90 text-canvas border border-amber-500'    => $medalType === 'bronze',
-                                    'bg-canvas text-text-mid border border-border-soft'      => ! in_array($medalType, ['gold', 'silver', 'bronze'], true),
-                                ])>
-                                    #{{ $rank }}
+                        {{-- Leaderboard row = rank RAIL (left) + hr-pick-card (right).
+                             The rail is a dedicated column with a giant gradient rank
+                             number and a tier label. Top 3 get a real glow + gradient
+                             ribbon; 4-10 get the green ScoutEdge accent so they still
+                             read as "ranked" without hijacking the podium colors. --}}
+                        <div class="flex items-stretch gap-3 group">
+
+                            {{-- RANK RAIL --}}
+                            <div class="relative flex-shrink-0 w-16 sm:w-20 flex flex-col items-center justify-center py-3">
+                                {{-- Big gradient rank number --}}
+                                <div class="text-mono font-bold leading-none tracking-tighter
+                                            text-[2.75rem] sm:text-[3.25rem]
+                                            text-transparent bg-clip-text bg-gradient-to-b {{ $rankGradient }}
+                                            {{ $rankGlow }}
+                                            transition-transform group-hover:scale-105"
+                                     aria-hidden="true">
+                                    {{ str_pad((string) $rank, 2, '0', STR_PAD_LEFT) }}
                                 </div>
+
+                                {{-- Tier label under the number --}}
+                                <div @class([
+                                    'text-nano uppercase tracking-widest mt-1',
+                                    'text-yellow-400'         => $medalType === 'gold',
+                                    'text-slate-300'          => $medalType === 'silver',
+                                    'text-amber-500'          => $medalType === 'bronze',
+                                    'text-text-dim'           => ! $isTopThree,
+                                ])>
+                                    {{ $rankLabel }}
+                                </div>
+
+                                {{-- Vertical accent line on the right edge of the rail
+                                     — subtle for 4-10, gradient for the podium. --}}
+                                <div class="absolute top-2 bottom-2 right-0 w-[3px] rounded-full {{ $accentBar }} opacity-70"></div>
+
+                                {{-- Screen-reader-only rank announcement --}}
+                                <span class="sr-only">Rank {{ $rank }}{{ $isTopThree ? ', '.$rankLabel : '' }}</span>
                             </div>
 
-                            <x-hr-pick-card
-                                :item="$topPick"
-                                :game="$topGame"
-                                :item-index="$flatIdx"
-                            />
+                            {{-- PICK CARD --}}
+                            <div class="flex-1 min-w-0">
+                                <x-hr-pick-card
+                                    :item="$topPick"
+                                    :game="$topGame"
+                                    :item-index="$flatIdx"
+                                />
+                            </div>
                         </div>
                     @endforeach
                 </div>

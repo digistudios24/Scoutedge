@@ -199,6 +199,64 @@ class Today extends Component
     }
 
     /**
+     * The N highest-scored picks across the ENTIRE slate — cross-game
+     * leaderboard for the "Tonight's Top Flags" section at the top of
+     * /today. Each pick carries a `_flatIndex` matching its position in
+     * the game-grouped view below, so the ANALYSIS button on a top-pick
+     * card opens the same drawer as its game-view twin. `_rank` is 1-N
+     * for the medal / rank badge. `_game` carries the enclosing game
+     * context so <x-hr-pick-card> can render the vs-pitcher / park line
+     * without a second lookup.
+     *
+     * Reads `slate` (post-filter, post-sort) so the leaderboard respects
+     * the min-score slider — bump the slider to 70 and the leaderboard
+     * only shows picks scoring ≥70.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    #[Computed]
+    public function topPicks(): array
+    {
+        $limit = 10;
+        $flat  = 0;
+        $all   = [];
+
+        foreach ($this->slate as $game) {
+            $players = is_array($game['players'] ?? null) ? $game['players'] : [];
+            foreach ($players as $player) {
+                if (! is_array($player)) {
+                    $flat++;
+                    continue;
+                }
+                $player['_flatIndex'] = $flat;
+                $player['_game']      = $game;
+                $all[]                = $player;
+                $flat++;
+            }
+        }
+
+        // Cross-game sort by HR score DESC. Picks without a score sink.
+        usort($all, function ($a, $b) {
+            $as = $a['hrScore']['score'] ?? -1;
+            $bs = $b['hrScore']['score'] ?? -1;
+            $cmp = $bs <=> $as;
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            return strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
+        });
+
+        $all = array_slice($all, 0, $limit);
+
+        foreach ($all as $i => &$p) {
+            $p['_rank'] = $i + 1;
+        }
+        unset($p);
+
+        return $all;
+    }
+
+    /**
      * The pick currently in the analysis drawer, or null when the drawer
      * is closed / the stored index is out of range. Returns the pick's own
      * payload with a `_game` sub-array attached carrying the enclosing

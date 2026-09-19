@@ -1,0 +1,239 @@
+@props([
+    'item'      => [],   // slate player row (see TodaySlateService docblock + Agent 1 hrScore)
+    'game'      => [],   // enclosing game context (starter_away, starter_away_mlb_id, etc.)
+    'itemIndex' => 0,    // stable index used to key the ANALYSIS drawer (Agent 3)
+])
+
+@php
+    use App\Support\MlbAssets;
+
+    $name     = (string) ($item['name'] ?? 'Unknown');
+    $team     = (string) ($item['team'] ?? '');
+    $position = $item['position'] ?? null;
+    $mlbId    = $item['mlb_id'] ?? null;
+    $headshot = MlbAssets::headshot(is_numeric($mlbId) ? (int) $mlbId : null);
+    $initials = MlbAssets::initials($name);
+
+    // Agent 1's HrScore payload — may not exist yet during rollout. Handle
+    // both shapes so the card renders correctly against the current slate.
+    $hr        = $item['hrScore'] ?? [];
+    $score     = $hr['score']       ?? null;
+    $tier      = $hr['tier']        ?? null;
+    $medal     = $hr['medal']       ?? null;
+    $recentHr  = $hr['recentHr']    ?? null;
+    $splitOps  = $hr['splitOps']    ?? null;
+    $pitcherTag = $hr['pitcherTag'] ?? 'NEUTRAL';
+
+    // Fallback score derived from the legacy probability_score when Agent 1
+    // hasn't shipped yet. Keeps the card visually complete during migration.
+    if ($score === null && isset($item['probability_score']) && is_numeric($item['probability_score'])) {
+        $score = (int) round(((float) $item['probability_score']) * 100);
+    }
+
+    // Opposing pitcher (visible on the hitter's line): the AWAY starter for
+    // home hitters. TodaySlate rows all belong to the home team today.
+    $oppPitcherName = $game['starter_away']         ?? null;
+    $oppPitcherHand = $game['starter_away_hand']    ?? null;
+    $oppPitcherId   = $game['starter_away_mlb_id']  ?? null;
+    $oppHeadshot    = MlbAssets::headshot(is_numeric($oppPitcherId) ? (int) $oppPitcherId : null);
+
+    // Tier ring: elite = green glow, target = amber, watch = dim, avoid = red.
+    $tierRing = match($tier) {
+        'elite'  => 'ring-2 ring-green/50',
+        'target' => 'ring-2 ring-amber/40',
+        'avoid'  => 'ring-2 ring-red/40',
+        default  => 'ring-1 ring-border-soft',
+    };
+
+    // Score tint mirrors the tier.
+    $scoreTone = match(true) {
+        $tier === 'elite',  is_numeric($score) && $score >= 80 => 'text-green',
+        $tier === 'target', is_numeric($score) && $score >= 60 => 'text-amber',
+        $tier === 'avoid',  is_numeric($score) && $score < 40  => 'text-red',
+        default => 'text-text',
+    };
+
+    // Season HR/9 sometimes travels alongside the pitcher tag inside the
+    // game payload; pass through when present.
+    $pitcherHr9 = $game['starter_away_hr9'] ?? null;
+@endphp
+
+<article
+    class="relative rounded-r14 bg-slate/60 border border-border-soft {{ $tierRing }}
+           p-4 transition-colors focus-within:border-green/40 hover:border-border/80"
+    aria-label="{{ $name }} home-run pick"
+>
+    {{-- Row 1: headshot | identity | medal ------------------------------- --}}
+    <div class="flex items-start gap-3">
+
+        {{-- Batter headshot (or initials fallback). Lazy-loaded so a 15-game
+             slate doesn't fire 200+ CDN requests on first paint. --}}
+        <div class="shrink-0">
+            @if($headshot)
+                <img
+                    src="{{ $headshot }}"
+                    alt="{{ $name }}"
+                    width="56" height="56"
+                    loading="lazy"
+                    class="w-14 h-14 rounded-full bg-slate-mid object-cover border border-border-soft"
+                />
+            @else
+                <div
+                    class="w-14 h-14 rounded-full bg-slate-mid flex items-center justify-center
+                           border border-border-soft"
+                    aria-label="{{ $name }} initials"
+                >
+                    <span class="font-mono text-mono-lg text-text-mid">{{ $initials }}</span>
+                </div>
+            @endif
+        </div>
+
+        {{-- Identity + medal --}}
+        <div class="min-w-0 flex-1">
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-card text-text font-semibold tracking-tight truncate">
+                        {{ $name }}
+                    </div>
+                    <div class="text-eyebrow uppercase text-text-mid mt-0.5 tracking-widest">
+                        {{ $team }}@if($position) · {{ $position }}@endif
+                    </div>
+                </div>
+
+                @if($medal)
+                    <x-pick-medal :type="$medal" class="shrink-0" />
+                @endif
+            </div>
+
+            {{-- vs Pitcher line (headshot mini + name + hand pill) --}}
+            @if($oppPitcherName)
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="text-nano uppercase tracking-widest text-text-dim">vs</span>
+                    @if($oppHeadshot)
+                        <img
+                            src="{{ $oppHeadshot }}"
+                            alt="{{ $oppPitcherName }}"
+                            width="20" height="20"
+                            loading="lazy"
+                            class="w-5 h-5 rounded-full bg-slate-mid object-cover border border-border-soft"
+                        />
+                    @endif
+                    <span class="text-meta text-text-strong truncate">{{ $oppPitcherName }}</span>
+                    @if($oppPitcherHand)
+                        <span class="inline-flex items-center px-1.5 rounded-r7 border text-nano font-semibold
+                            {{ $oppPitcherHand === 'L'
+                                ? 'text-red border-red/30 bg-red/10'
+                                : 'text-text-mid border-border-soft bg-slate-mid/60' }}">
+                            {{ $oppPitcherHand }}
+                        </span>
+                    @endif
+                </div>
+            @endif
+
+            {{-- Pitcher tag pill --}}
+            <div class="mt-2">
+                <x-pitcher-tag :type="$pitcherTag" :hr9="$pitcherHr9" />
+            </div>
+        </div>
+    </div>
+
+    {{-- Row 2: stat tiles ------------------------------------------------ --}}
+    @php
+        $tiles = [];
+        if (is_numeric($score)) {
+            $tiles[] = [
+                'label' => 'Score',
+                'value' => (string) (int) $score,
+                'sub'   => $tier ? strtoupper((string) $tier) : null,
+                'tone'  => $scoreTone,
+            ];
+        }
+        if ($recentHr !== null) {
+            $tiles[] = [
+                'label' => 'Recent',
+                'value' => (string) (int) $recentHr . ' HR',
+                'sub'   => 'L10',
+                'tone'  => 'text-text',
+            ];
+        }
+        if ($splitOps !== null) {
+            $splitBats = strtoupper((string) ($item['batter']['bats'] ?? 'RHP'));
+            // Displaying the split as OPS vs the OPPOSING hand.
+            $vsHand = $oppPitcherHand ? "vs {$oppPitcherHand}HP" : 'Split';
+            $tiles[] = [
+                'label' => 'Split',
+                'value' => number_format((float) $splitOps, 3),
+                'sub'   => $vsHand,
+                'tone'  => 'text-text',
+            ];
+        }
+    @endphp
+
+    @if($tiles !== [])
+        <div class="mt-3 grid gap-2" style="grid-template-columns: repeat({{ count($tiles) }}, minmax(0, 1fr));">
+            @foreach($tiles as $tile)
+                <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                    <div class="text-nano uppercase tracking-widest text-text-dim">{{ $tile['label'] }}</div>
+                    <div class="mt-1 font-mono text-mono-lg {{ $tile['tone'] }} leading-none">
+                        {{ $tile['value'] }}
+                    </div>
+                    @if(! empty($tile['sub']))
+                        <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">
+                            {{ $tile['sub'] }}
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    {{-- Row 3: legacy top-modifiers (optional) --------------------------- --}}
+    @if(! empty($item['top_modifiers']))
+        <div class="mt-3 flex flex-wrap items-center gap-1.5">
+            @foreach($item['top_modifiers'] as $mod)
+                <span class="inline-flex items-center px-2 py-0.5 rounded-r7
+                    text-nano uppercase tracking-widest
+                    bg-slate-mid/70 text-text-mid border border-border-soft">
+                    {{ $mod }}
+                </span>
+            @endforeach
+        </div>
+    @endif
+
+    {{-- Row 4: action buttons ------------------------------------------- --}}
+    <div class="mt-4 flex items-center justify-between gap-2">
+        <button
+            type="button"
+            wire:click="flagPlayer(
+                @js($name),
+                @js($team),
+                @js(is_numeric($mlbId) ? (int) $mlbId : null)
+            )"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
+                text-nano uppercase tracking-widest font-semibold
+                bg-green/10 text-green border border-green/30
+                hover:bg-green/20 hover:border-green/50
+                transition-colors
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+            aria-label="Flag {{ $name }}"
+        >
+            <span aria-hidden="true">+</span>
+            <span>Flag</span>
+        </button>
+
+        <button
+            type="button"
+            wire:click="analyze({{ (int) $itemIndex }})"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
+                text-nano uppercase tracking-widest font-semibold
+                bg-transparent text-text-strong border border-border-soft
+                hover:border-border/80 hover:text-text
+                transition-colors
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-mid"
+            aria-label="Analysis for {{ $name }}"
+        >
+            <span aria-hidden="true">&#9432;</span>
+            <span>Analysis</span>
+        </button>
+    </div>
+</article>

@@ -4,12 +4,17 @@ namespace App\Services\TodaySlate;
 
 use App\Data\MlbStadiums;
 use App\Dtos\BatterProfile;
+use App\Dtos\HrScore;
 use App\Enums\Sport;
 use App\Models\Flag;
+use App\Services\BatterSplitsService;
 use App\Services\FlagService;
 use App\Services\Matchup\MlbMatchupService;
+use App\Services\PitcherArsenalService;
 use App\Services\PlayerStatsService;
 use App\Services\Probability\ProbabilityEngine;
+use App\Services\RecentFormService;
+use App\Services\Scoring\HrScoreService;
 use App\Services\WeatherService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -79,6 +84,10 @@ class TodaySlateService
         private readonly WeatherService $weather,
         private readonly MlbMatchupService $matchup,
         private readonly PlayerStatsService $playerStats,
+        private readonly RecentFormService $recentForm,
+        private readonly BatterSplitsService $batterSplits,
+        private readonly HrScoreService $hrScoreService,
+        private readonly PitcherArsenalService $pitcherArsenal,
     ) {
     }
 
@@ -90,8 +99,12 @@ class TodaySlateService
      *     away_team: string,
      *     starter_home: ?string,
      *     starter_home_hand: ?string,
+     *     starter_home_mlb_id: ?int,
      *     starter_away: ?string,
      *     starter_away_hand: ?string,
+     *     starter_away_mlb_id: ?int,
+     *     starter_away_hr9: ?float,
+     *     starter_away_arsenal: ?array<string, mixed>,
      *     players: array<int, array{
      *         name: string,
      *         mlb_id: ?int,
@@ -184,6 +197,7 @@ class TodaySlateService
 
             $pitcherHr9Fav = false;
             $pitcherFbFav = false;
+            $pitcherHrPer9 = $matchupCtx?->season_hr9;
             if ($matchupCtx !== null) {
                 if ($matchupCtx->season_hr9 !== null
                     && $matchupCtx->season_hr9 >= self::PITCHER_HR9_FAVORABLE_MIN) {
@@ -223,6 +237,7 @@ class TodaySlateService
                     $pitcherHand,
                 );
 
+                $result = null;
                 try {
                     $result = $this->probability->computeForWithBatter($draft, $batterProfile);
                     $score = $result->score;
@@ -230,6 +245,39 @@ class TodaySlateService
                 } catch (Throwable $e) {
                     $score = null;
                     $topMods = [];
+                }
+
+                // Compose the propalytics-style HR score. Never throws: any
+                // upstream miss (null recent form / null splits / null pitcher
+                // HR/9) collapses into the base probability without lifts.
+                $hrScore = null;
+                if ($result !== null) {
+                    $recent = null;
+                    $splits = null;
+                    if ($mlbId > 0) {
+                        try {
+                            $recent = $this->recentForm->getRecentForm($mlbId);
+                        } catch (Throwable $e) {
+                            $recent = null;
+                        }
+                        try {
+                            $splits = $this->batterSplits->getSplits($mlbId);
+                        } catch (Throwable $e) {
+                            $splits = null;
+                        }
+                    }
+                    try {
+                        $hrScore = $this->hrScoreService->compute(
+                            $result,
+                            $recent,
+                            $splits,
+                            $pitcherHrPer9,
+                            in_array($pitcherHand, ['L', 'R'], true) ? $pitcherHand : 'U',
+                            $batterProfile?->bats ?? 'R',
+                        );
+                    } catch (Throwable $e) {
+                        $hrScore = null;
+                    }
                 }
 
                 $scored[] = [
@@ -241,6 +289,7 @@ class TodaySlateService
                     'probability_score' => $score,
                     'top_modifiers'     => $topMods,
                     'batter'            => $this->batterPayload($batterProfile, $pitcherHand),
+                    'hrScore'           => $this->hrScorePayload($hrScore),
                 ];
             }
 
@@ -260,18 +309,116 @@ class TodaySlateService
                 return $bs <=> $as;
             });
 
+            // Prefetch the AWAY starter's pitch arsenal so the /today analysis
+            // drawer renders instantly without a second HTTP hop when the
+            // owner taps ANALYSIS. Service is cached 6h per pitcher, so this
+            // is a no-op on repeat slate builds within the day. Null / failure
+            // maps to `starter_away_arsenal => null` and the drawer omits the
+            // section.
+            $awayArsenalPayload = null;
+            $awayStarterId = $game['starter_away_mlb_id'] ?? null;
+            if (is_int($awayStarterId) && $awayStarterId > 0) {
+                try {
+                    $arsenal = $this->pitcherArsenal->getArsenal($awayStarterId);
+                    if ($arsenal !== null) {
+                        $awayArsenalPayload = $arsenal->toLivewire();
+                    }
+                } catch (Throwable $e) {
+                    $awayArsenalPayload = null;
+                }
+            }
+
             $slate[] = [
-                'home_team'         => $homeAbbr,
-                'away_team'         => $awayAbbr,
-                'starter_home'      => $game['starter_home'],
-                'starter_home_hand' => $game['starter_home_hand'],
-                'starter_away'      => $game['starter_away'],
-                'starter_away_hand' => $game['starter_away_hand'],
-                'players'           => $scored,
+                'home_team'             => $homeAbbr,
+                'away_team'             => $awayAbbr,
+                'starter_home'          => $game['starter_home'],
+                'starter_home_hand'     => $game['starter_home_hand'],
+                'starter_home_mlb_id'   => $game['starter_home_mlb_id'] ?? null,
+                'starter_away'          => $game['starter_away'],
+                'starter_away_hand'     => $game['starter_away_hand'],
+                'starter_away_mlb_id'   => $game['starter_away_mlb_id'] ?? null,
+                'starter_away_hr9'      => $pitcherHrPer9,
+                'starter_away_arsenal'  => $awayArsenalPayload,
+                'players'               => $scored,
             ];
         }
 
+        $this->assignMedals($slate);
+
         return $slate;
+    }
+
+    /**
+     * Rank every scored hitter across the entire slate by hrScore.score DESC
+     * and stamp 'gold' / 'silver' / 'bronze' on the top three. Medals are
+     * scarce by construction — exactly three per slate — so the blade can
+     * treat them as a signal, not a suggestion.
+     *
+     * Mutates $slate in place (medals are added to the players list under
+     * each game). Hitters without a computed hrScore are ineligible for a
+     * medal and are skipped during ranking.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function assignMedals(array &$slate): void
+    {
+        // Collect index pairs (gameIdx, playerIdx) with a numeric score so
+        // the sort has O(N) memory instead of copying full payloads.
+        $ranked = [];
+        foreach ($slate as $gi => $game) {
+            foreach ($game['players'] as $pi => $p) {
+                $hr = $p['hrScore'] ?? null;
+                if (! is_array($hr) || ! isset($hr['score'])) {
+                    continue;
+                }
+                $ranked[] = [
+                    'gi'    => $gi,
+                    'pi'    => $pi,
+                    'score' => (int) $hr['score'],
+                ];
+            }
+        }
+
+        if ($ranked === []) {
+            return;
+        }
+
+        usort($ranked, fn ($a, $b) => $b['score'] <=> $a['score']);
+
+        $medals = ['gold', 'silver', 'bronze'];
+        foreach (array_slice($ranked, 0, 3) as $i => $row) {
+            $medal = $medals[$i];
+            $existing = $slate[$row['gi']]['players'][$row['pi']]['hrScore'] ?? null;
+            if (! is_array($existing)) {
+                continue;
+            }
+            $existing['medal'] = $medal;
+            $slate[$row['gi']]['players'][$row['pi']]['hrScore'] = $existing;
+        }
+    }
+
+    /**
+     * Serialise an HrScore into the plain-array shape the blade consumes.
+     * Null when there is no computed score (game-level probability failed
+     * upstream), so the view can suppress the whole HR-score block.
+     *
+     * @return array{score:int, tier:string, medal:?string, recentHr:?int, splitOps:?float, pitcherTag:string, breakdown:array<int, array{label:string, delta:float}>}|null
+     */
+    private function hrScorePayload(?HrScore $hrScore): ?array
+    {
+        if ($hrScore === null) {
+            return null;
+        }
+
+        return [
+            'score'      => $hrScore->score,
+            'tier'       => $hrScore->tier,
+            'medal'      => $hrScore->medal,
+            'recentHr'   => $hrScore->recentHr,
+            'splitOps'   => $hrScore->splitOps,
+            'pitcherTag' => $hrScore->pitcherTag,
+            'breakdown'  => $hrScore->breakdown,
+        ];
     }
 
     /**
@@ -331,14 +478,18 @@ class TodaySlateService
                 $starterAway = data_get($game, 'teams.away.probablePitcher.fullName');
                 $handHome = data_get($game, 'teams.home.probablePitcher.pitchHand.code');
                 $handAway = data_get($game, 'teams.away.probablePitcher.pitchHand.code');
+                $idHome = data_get($game, 'teams.home.probablePitcher.id');
+                $idAway = data_get($game, 'teams.away.probablePitcher.id');
 
                 $out[] = [
-                    'home_abbr'         => $homeAbbr,
-                    'away_abbr'         => $awayAbbr,
-                    'starter_home'      => is_string($starterHome) && $starterHome !== '' ? $starterHome : null,
-                    'starter_home_hand' => in_array($handHome, ['L', 'R'], true) ? $handHome : null,
-                    'starter_away'      => is_string($starterAway) && $starterAway !== '' ? $starterAway : null,
-                    'starter_away_hand' => in_array($handAway, ['L', 'R'], true) ? $handAway : null,
+                    'home_abbr'           => $homeAbbr,
+                    'away_abbr'           => $awayAbbr,
+                    'starter_home'        => is_string($starterHome) && $starterHome !== '' ? $starterHome : null,
+                    'starter_home_hand'   => in_array($handHome, ['L', 'R'], true) ? $handHome : null,
+                    'starter_home_mlb_id' => is_numeric($idHome) ? (int) $idHome : null,
+                    'starter_away'        => is_string($starterAway) && $starterAway !== '' ? $starterAway : null,
+                    'starter_away_hand'   => in_array($handAway, ['L', 'R'], true) ? $handAway : null,
+                    'starter_away_mlb_id' => is_numeric($idAway) ? (int) $idAway : null,
                 ];
             }
         }

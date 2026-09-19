@@ -1,0 +1,395 @@
+@props([
+    'item' => [],   // one pick from Today::analyzingItem() — see docblock there.
+])
+
+@php
+    // ---------------------------------------------------------------------
+    // Normalise every field. The pick payload originates from
+    // TodaySlateService and rides through a Livewire computed, so shapes
+    // are dependable — but every read is still guarded so a partial payload
+    // renders instead of exploding.
+    // ---------------------------------------------------------------------
+    $name     = (string) ($item['name'] ?? 'Unknown');
+    $team     = (string) ($item['team'] ?? '');
+    $position = $item['position'] ?? null;
+    $mlbId    = $item['mlb_id'] ?? null;
+    $mlbIdInt = is_numeric($mlbId) ? (int) $mlbId : null;
+
+    $headshot = \App\Support\MlbAssets::headshot($mlbIdInt);
+    $initials = \App\Support\MlbAssets::initials($name);
+
+    $hr        = is_array($item['hrScore'] ?? null) ? $item['hrScore'] : [];
+    $score     = $hr['score']      ?? null;
+    $tier      = $hr['tier']       ?? null;
+    $medal     = $hr['medal']      ?? null;
+    $recentHr  = $hr['recentHr']   ?? null;
+    $splitOps  = $hr['splitOps']   ?? null;
+    $pitcherTag = $hr['pitcherTag'] ?? 'NEUTRAL';
+    $breakdown = is_array($hr['breakdown'] ?? null) ? $hr['breakdown'] : [];
+
+    // Fallback: derive a rough score from probability when Agent 1 hasn't
+    // populated hrScore for this row yet.
+    if ($score === null && isset($item['probability_score']) && is_numeric($item['probability_score'])) {
+        $score = (int) round(((float) $item['probability_score']) * 100);
+    }
+
+    $batter        = is_array($item['batter'] ?? null) ? $item['batter'] : null;
+    $batterHand    = $batter['bats'] ?? null;
+    $handEdge      = $batter['handedness_edge'] ?? null;
+    $topModifiers  = is_array($item['top_modifiers'] ?? null) ? $item['top_modifiers'] : [];
+
+    $tierLabel = $tier ? strtoupper((string) $tier) : null;
+    $medalGlyph = match($medal) {
+        'gold'   => '1st',
+        'silver' => '2nd',
+        'bronze' => '3rd',
+        default  => null,
+    };
+
+    // ----- Enclosing game context ---------------------------------------
+    $game = is_array($item['_game'] ?? null) ? $item['_game'] : [];
+    $homeTeam       = (string) ($game['home_team'] ?? '');
+    $awayTeam       = (string) ($game['away_team'] ?? '');
+    $oppPitcher     = $game['starter_away'] ?? null;
+    $oppPitcherHand = $game['starter_away_hand'] ?? null;
+    $oppPitcherId   = $game['starter_away_mlb_id'] ?? null;
+    $oppPitcherHr9  = $game['starter_away_hr9'] ?? null;
+
+    // Weather + park — TodaySlateService doesn't currently ship these on
+    // the game payload, but we read them defensively so a follow-up that
+    // adds them lights up the drawer without another edit here.
+    $weather   = is_array($game['weather'] ?? null) ? $game['weather'] : null;
+    $parkIndex = $homeTeam !== '' ? \App\Data\MlbStadiums::parkHrIndex($homeTeam) : null;
+    $stadium   = $homeTeam !== '' ? \App\Data\MlbStadiums::findByTeamCode($homeTeam) : null;
+    $parkName  = is_array($stadium) ? ($stadium['name'] ?? null) : null;
+
+    // Arsenal — attached by TodaySlateService::buildSlate.
+    $arsenal = is_array($game['starter_away_arsenal'] ?? null) ? $game['starter_away_arsenal'] : null;
+    $arsenalPitches = is_array($arsenal['pitches'] ?? null) ? $arsenal['pitches'] : [];
+
+    // ----- Pill styling helpers -----------------------------------------
+    $tierRingClass = match($tier) {
+        'elite'  => 'ring-2 ring-green/60',
+        'target' => 'ring-2 ring-amber/50',
+        'avoid'  => 'ring-2 ring-red/50',
+        default  => 'ring-1 ring-border-soft',
+    };
+    $scoreTone = match($tier) {
+        'elite'  => 'text-green',
+        'target' => 'text-amber',
+        'avoid'  => 'text-red',
+        default  => 'text-text',
+    };
+    $pitcherTagClasses = match($pitcherTag) {
+        'ATTACK' => 'bg-green/15 text-green border-green/40',
+        'TARGET' => 'bg-amber/15 text-amber border-amber/40',
+        'AVOID'  => 'bg-red/15 text-red border-red/40',
+        default  => 'bg-slate-mid/60 text-text-mid border-border-soft',
+    };
+    $medalBadge = match($medal) {
+        'gold'   => 'bg-amber/15 text-amber border-amber/40',
+        'silver' => 'bg-text-mid/10 text-text-strong border-border-soft',
+        'bronze' => 'bg-red/10 text-red border-red/30',
+        default  => null,
+    };
+
+    // ----- Flag prefill link (same shape as the small +FLAG button) -----
+    $flagQuery = [
+        'player' => $name,
+        'team'   => $team,
+    ];
+    if ($mlbIdInt !== null && $mlbIdInt > 0) {
+        $flagQuery['mlb_id'] = $mlbIdInt;
+    }
+    if (is_numeric($oppPitcherId) && (int) $oppPitcherId > 0) {
+        $flagQuery['pitcher_mlb_id'] = (int) $oppPitcherId;
+    }
+    $flagHref = route('flags.new', $flagQuery, absolute: false);
+
+    // Number formatting helpers.
+    $fmtDelta = function ($delta): string {
+        if (! is_numeric($delta)) return '—';
+        $v = (float) $delta;
+        $sign = $v > 0 ? '+' : ($v < 0 ? '' : '');
+        return $sign . (abs($v - (int) $v) < 0.05
+            ? (string) (int) round($v)
+            : number_format($v, 1));
+    };
+    $fmtRate = function ($v, int $decimals = 3): string {
+        if ($v === null || $v === '' || ! is_numeric($v)) return '—';
+        return number_format((float) $v, $decimals, '.', '');
+    };
+@endphp
+
+{{-- =====================================================================
+     Drawer overlay. Clicks on the backdrop (self, not children) close.
+     ESC closes via the outer div's keydown handler. Focus is placed on
+     the close button on mount for keyboard nav.
+     ===================================================================== --}}
+<div
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pick-analysis-title"
+    wire:click.self="closeAnalysis"
+    wire:keydown.escape.window="closeAnalysis"
+    tabindex="-1"
+    class="fixed inset-0 z-50 flex justify-center md:justify-end
+           bg-black/60 backdrop-blur-sm
+           animate-[fadeIn_120ms_ease-out]"
+>
+    <aside
+        class="relative w-full md:max-w-md
+               bg-canvas border-l border-border-soft
+               md:rounded-l-r14 rounded-t-r14 md:rounded-t-none
+               shadow-2xl
+               max-h-full md:max-h-screen overflow-y-auto
+               translate-y-0
+               md:translate-x-0
+               p-5 pt-4"
+    >
+        {{-- Close button ------------------------------------------------ --}}
+        <div class="flex justify-end -mr-1 -mt-1 mb-1">
+            <button
+                type="button"
+                wire:click="closeAnalysis"
+                class="inline-flex items-center justify-center w-9 h-9 rounded-full
+                       text-text-mid hover:text-text-strong hover:bg-slate/60
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green
+                       transition-colors"
+                aria-label="Close analysis"
+                autofocus
+            >
+                <span aria-hidden="true" class="text-xl leading-none">&times;</span>
+            </button>
+        </div>
+
+        {{-- Identity ---------------------------------------------------- --}}
+        <div class="flex items-start gap-3 mb-4">
+            <div class="shrink-0">
+                @if($headshot)
+                    <img
+                        src="{{ $headshot }}"
+                        alt="{{ $name }}"
+                        width="80" height="80"
+                        loading="lazy"
+                        class="w-20 h-20 rounded-full bg-slate-mid object-cover border border-border-soft {{ $tierRingClass }}"
+                    />
+                @else
+                    <div
+                        class="w-20 h-20 rounded-full bg-slate-mid flex items-center justify-center
+                               border border-border-soft {{ $tierRingClass }}"
+                        aria-label="{{ $name }} initials"
+                    >
+                        <span class="font-mono text-mono-xl text-text-mid">{{ $initials }}</span>
+                    </div>
+                @endif
+            </div>
+
+            <div class="min-w-0 flex-1">
+                <h2 id="pick-analysis-title" class="text-title text-text font-semibold tracking-tight truncate">
+                    {{ strtoupper($name) }}
+                </h2>
+                <div class="mt-0.5 text-eyebrow uppercase text-text-mid tracking-widest">
+                    {{ $team }}@if($position) · {{ $position }}@endif@if($batterHand) · {{ $batterHand }}HB @endif
+                </div>
+                @if($medalGlyph && $medalBadge)
+                    <span class="mt-2 inline-flex items-center px-2 py-0.5 rounded-r7
+                                 text-nano uppercase tracking-widest font-semibold border {{ $medalBadge }}">
+                        {{ $medalGlyph }} on slate
+                    </span>
+                @endif
+            </div>
+        </div>
+
+        {{-- Score banner ------------------------------------------------ --}}
+        @if(is_numeric($score))
+            <div class="rounded-r12 border border-border-soft bg-slate/50 px-4 py-3 mb-4 text-center">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest">SCORE</div>
+                <div class="mt-1 flex items-baseline justify-center gap-2">
+                    <span class="font-mono text-mono-xl {{ $scoreTone }} leading-none">{{ (int) $score }}</span>
+                    @if($tierLabel)
+                        <span class="text-eyebrow uppercase tracking-widest {{ $scoreTone }}">
+                            · {{ $tierLabel }}
+                        </span>
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        {{-- Matchup ----------------------------------------------------- --}}
+        @if($oppPitcher || $awayTeam !== '' || $weather)
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Matchup</div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-2.5 space-y-1.5">
+                    @if($oppPitcher)
+                        <div class="text-card text-text truncate">
+                            vs {{ $oppPitcher }}@if($oppPitcherHand) <span class="text-text-mid">[{{ $oppPitcherHand }}]</span>@endif@if($awayTeam !== '') · <span class="text-text-mid">{{ $awayTeam }}</span>@endif
+                        </div>
+                    @endif
+                    @if($parkName)
+                        <div class="text-meta text-text-mid">
+                            {{ $parkName }}@if($parkIndex !== null && $parkIndex !== 100) · <span class="font-mono">Park HR idx {{ $parkIndex }}</span>@endif
+                        </div>
+                    @endif
+                    @if($pitcherTag && $pitcherTag !== 'NEUTRAL')
+                        <div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                text-nano uppercase tracking-widest font-semibold {{ $pitcherTagClasses }}">
+                                {{ $pitcherTag }}@if(is_numeric($oppPitcherHr9)) · {{ number_format((float) $oppPitcherHr9, 2) }} HR/9 @if($batterHand) vs {{ $batterHand }}HB @endif@endif
+                            </span>
+                        </div>
+                    @endif
+                    @if(is_array($weather))
+                        @php
+                            $temp = $weather['temperature_f'] ?? null;
+                            $wind = $weather['wind_mph'] ?? null;
+                            $windDir = $weather['wind_direction'] ?? null;
+                        @endphp
+                        @if($temp !== null || $wind !== null)
+                            <div class="text-meta text-text-mid font-mono">
+                                @if($temp !== null)
+                                    {{ (int) $temp }}&deg;F
+                                @endif
+                                @if($wind !== null)
+                                    · wind {{ (int) $wind }}mph
+                                    @if($windDir) {{ $windDir }} @endif
+                                @endif
+                            </div>
+                        @endif
+                    @endif
+                    @if($handEdge)
+                        <div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-r7
+                                text-nano uppercase tracking-widest font-mono
+                                bg-amber/10 text-amber border border-amber/30">
+                                {{ $handEdge }}
+                            </span>
+                        </div>
+                    @endif
+                </div>
+            </section>
+        @endif
+
+        {{-- Score breakdown --------------------------------------------- --}}
+        @if($breakdown !== [])
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Score Breakdown</div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 divide-y divide-border">
+                    @foreach($breakdown as $row)
+                        @php
+                            $label = (string) ($row['label'] ?? '');
+                            $delta = $row['delta'] ?? null;
+                            $isNeg = is_numeric($delta) && (float) $delta < 0;
+                            $isPos = is_numeric($delta) && (float) $delta > 0;
+                            $deltaTone = $isNeg ? 'text-red' : ($isPos ? 'text-green' : 'text-text');
+                        @endphp
+                        <div class="flex items-center justify-between px-3 py-2 text-meta">
+                            <span class="text-text-strong truncate pr-3">{{ $label }}</span>
+                            <span class="font-mono {{ $deltaTone }}">{{ $fmtDelta($delta) }}</span>
+                        </div>
+                    @endforeach
+                    @if(is_numeric($score))
+                        <div class="flex items-center justify-between px-3 py-2 text-card font-semibold bg-slate/60">
+                            <span class="text-text uppercase tracking-widest text-eyebrow">TOTAL</span>
+                            <span class="font-mono {{ $scoreTone }}">{{ (int) $score }}</span>
+                        </div>
+                    @endif
+                </div>
+            </section>
+        @endif
+
+        {{-- Pitcher arsenal --------------------------------------------- --}}
+        @if($arsenalPitches !== [])
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
+                    Pitcher Arsenal
+                    @if($oppPitcher) — {{ $oppPitcher }} @endif
+                </div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 divide-y divide-border">
+                    @foreach($arsenalPitches as $pitch)
+                        @php
+                            $pn   = (string) ($pitch['name'] ?? '');
+                            $use  = $pitch['usage'] ?? null;
+                            $hr9p = $pitch['hrPer9'] ?? null;
+                        @endphp
+                        <div class="flex items-center justify-between gap-2 px-3 py-2 text-meta">
+                            <span class="text-text-strong truncate">{{ $pn }}</span>
+                            <div class="flex items-center gap-4 shrink-0 font-mono text-text-mid">
+                                <span>{{ is_numeric($use) ? number_format((float) $use, 0) . '%' : '—' }}</span>
+                                <span>HR/9 {{ $hr9p === null ? '—' : number_format((float) $hr9p, 2) }}</span>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        {{-- Recent form ------------------------------------------------- --}}
+        @if($recentHr !== null)
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form — Last 10 Games</div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3">
+                    <div class="flex items-baseline gap-4 font-mono">
+                        <div>
+                            <div class="text-nano uppercase text-text-dim tracking-widest">HR</div>
+                            <div class="mt-0.5 text-mono-lg text-text">{{ (int) $recentHr }}</div>
+                        </div>
+                        @if(isset($hr['recentSlg']) && is_numeric($hr['recentSlg']))
+                            <div>
+                                <div class="text-nano uppercase text-text-dim tracking-widest">SLG</div>
+                                <div class="mt-0.5 text-mono-lg text-text">{{ $fmtRate($hr['recentSlg']) }}</div>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </section>
+        @endif
+
+        {{-- Splits ------------------------------------------------------ --}}
+        @if($splitOps !== null)
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Splits — This Season</div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 font-mono text-meta text-text">
+                    @if($oppPitcherHand)
+                        vs {{ $oppPitcherHand }}HP · <span class="text-text-strong">{{ $fmtRate($splitOps) }} OPS</span>
+                    @else
+                        Platoon OPS · <span class="text-text-strong">{{ $fmtRate($splitOps) }}</span>
+                    @endif
+                </div>
+            </section>
+        @endif
+
+        {{-- Top modifiers (legacy probability lifts) -------------------- --}}
+        @if($topModifiers !== [])
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Aligned Factors</div>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach($topModifiers as $mod)
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-r7
+                            text-nano uppercase tracking-widest
+                            bg-slate-mid/70 text-text-mid border border-border-soft">
+                            {{ $mod }}
+                        </span>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        {{-- Flag CTA ---------------------------------------------------- --}}
+        <div class="mt-6">
+            <a
+                href="{{ $flagHref }}"
+                wire:navigate
+                class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-r10
+                       text-card uppercase tracking-widest font-semibold
+                       bg-green/15 text-green border border-green/40
+                       hover:bg-green/25 hover:border-green/60
+                       transition-colors
+                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+            >
+                <span aria-hidden="true">+</span>
+                <span>Flag this player</span>
+            </a>
+        </div>
+    </aside>
+</div>

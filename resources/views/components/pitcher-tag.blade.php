@@ -1,0 +1,27 @@
+@props([
+    'type' => 'NEUTRAL',   // ATTACK | TARGET | NEUTRAL | AVOID
+    'hr9'  => null,        // optional float — season HR/9 of the pitcher
+])
+
+@php
+    $t = strtoupper((string) $type);
+    $palette = [
+        'ATTACK'  => ['cls' => 'bg-red/15 text-red border-red/40',       'label' => 'ATTACK'],
+        'TARGET'  => ['cls' => 'bg-amber/15 text-amber border-amber/40', 'label' => 'TARGET'],
+        'NEUTRAL' => ['cls' => 'bg-slate-mid/60 text-text-mid border-border-soft', 'label' => 'NEUTRAL'],
+        'AVOID'   => ['cls' => 'bg-green/15 text-green-dim border-green/30', 'label' => 'AVOID'],
+    ];
+    $cfg = $palette[$t] ?? $palette['NEUTRAL'];
+    $hr9Fmt = is_numeric($hr9) ? number_format((float) $hr9, 2, '.', '') : null;
+@endphp
+
+<span
+    {{ $attributes->merge([
+        'class' => "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-r7 border text-nano uppercase tracking-widest font-semibold {$cfg['cls']}",
+    ]) }}
+>
+    <span>{{ $cfg['label'] }}</span>
+    @if($hr9Fmt !== null)
+        <span class="font-mono text-mono-nano opacity-80">· {{ $hr9Fmt }} HR/9</span>
+    @endif
+</span>

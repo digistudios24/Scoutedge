@@ -39,10 +39,10 @@ it('applies the position base rate for each supported position', function (
     expect($td)->toBeInstanceOf(TdScore::class)
         ->and($td->score)->toBe($expectedBase);
 })->with([
-    'RB' => ['RB', 40],
-    'WR' => ['WR', 32],
-    'TE' => ['TE', 24],
-    'QB' => ['QB', 18],
+    'RB' => ['RB', 52],
+    'WR' => ['WR', 44],
+    'TE' => ['TE', 34],
+    'QB' => ['QB', 26],
 ]);
 
 it('buckets the tier from the final score', function (
@@ -53,19 +53,21 @@ it('buckets the tier from the final score', function (
     string $expectedTier,
 ) {
     $svc = new TdScoreService();
-    // Add hot recent-form (+8) to reach elite band on RB.
+    // Add hot recent-form (+8) to hit the top of the range.
     $recent = new NflRecentForm(tdCount: 3, gamesCounted: 3);
 
     $td = $svc->compute($position, $recent, $def, $isHome, $gameScript);
 
     expect($td->tier)->toBe($expectedTier);
 })->with([
-    // RB base 40 + def(+15) + rec(+8) + home(+3) + script(+5) = 71 → target
-    'target-band' => ['RB', new NflDefenseProfile(3, 3.0), true, true, 'target'],
-    // WR base 32 + rec(+8) = 40 → avoid
-    'avoid-band'  => ['WR', null, false, false, 'avoid'],
-    // TE base 24 + def(+15) + rec(+8) + home(+3) + script(+5) = 55 → watch
-    'watch-band'  => ['TE', new NflDefenseProfile(1, 4.0), true, true, 'watch'],
+    // RB base 52 + def(+15) + rec(+8) + home(+3) + script(+5) = 83 → elite (>=72)
+    'elite-band'  => ['RB', new NflDefenseProfile(3, 3.0), true, true, 'elite'],
+    // WR base 44 + def(+15) + rec(+8) = 67 → target (>=58, <72)
+    'target-band' => ['WR', new NflDefenseProfile(3, 3.0), false, false, 'target'],
+    // TE base 34 + def(+10) + rec(+8) = 52 → watch (>=42, <58)
+    'watch-band'  => ['TE', new NflDefenseProfile(8, 3.5), false, false, 'watch'],
+    // QB base 26 + rec(+8) = 34 → avoid (<42)
+    'avoid-band'  => ['QB', null, false, false, 'avoid'],
 ]);
 
 it('treats an unknown position as base 0 and floors accordingly', function () {
@@ -91,7 +93,7 @@ it('applies the defense modifier at each rank band', function (
 
     $td = $svc->compute('WR', null, $def, false, false);
 
-    expect($td->score)->toBe(32 + $expectedDelta)
+    expect($td->score)->toBe(44 + $expectedDelta)
         ->and($td->opponentDefRank)->toBe($rank)
         ->and($td->defenseTag)->toBe($expectedTag);
 })->with([
@@ -114,7 +116,7 @@ it('handles a null defense profile as no modifier and NEUTRAL tag', function () 
 
     $td = $svc->compute('WR', null, null, false, false);
 
-    expect($td->score)->toBe(32)
+    expect($td->score)->toBe(44)
         ->and($td->opponentDefRank)->toBeNull()
         ->and($td->defenseTag)->toBe('NEUTRAL');
 });
@@ -125,7 +127,7 @@ it('handles a defense profile with null rank as no modifier and NEUTRAL tag', fu
 
     $td = $svc->compute('WR', null, $def, false, false);
 
-    expect($td->score)->toBe(32)
+    expect($td->score)->toBe(44)
         ->and($td->opponentDefRank)->toBeNull()
         ->and($td->defenseTag)->toBe('NEUTRAL');
 });
@@ -144,7 +146,7 @@ it('applies the recent-form modifier at each TD threshold', function (
 
     $td = $svc->compute('WR', $recent, null, false, false);
 
-    expect($td->score)->toBe(32 + $expectedDelta)
+    expect($td->score)->toBe(44 + $expectedDelta)
         ->and($td->recentTd)->toBe($tdCount);
 })->with([
     'hot-2-tds'          => [2, 3, 8],
@@ -161,7 +163,7 @@ it('leaves the score untouched when recent form is null (no signal)', function (
 
     $td = $svc->compute('WR', null, null, false, false);
 
-    expect($td->score)->toBe(32)
+    expect($td->score)->toBe(44)
         ->and($td->recentTd)->toBeNull();
 });
 
@@ -188,8 +190,8 @@ it('applies +3 for home teams and nothing on the road', function () {
     $home = $svc->compute('WR', null, null, true, false);
     $away = $svc->compute('WR', null, null, false, false);
 
-    expect($home->score)->toBe(35)
-        ->and($away->score)->toBe(32);
+    expect($home->score)->toBe(47)
+        ->and($away->score)->toBe(44);
 });
 
 it('applies +5 when the game script fits and nothing when it doesn’t', function () {
@@ -198,8 +200,8 @@ it('applies +5 when the game script fits and nothing when it doesn’t', functio
     $fit    = $svc->compute('WR', null, null, false, true);
     $noFit  = $svc->compute('WR', null, null, false, false);
 
-    expect($fit->score)->toBe(37)
-        ->and($noFit->score)->toBe(32);
+    expect($fit->score)->toBe(49)
+        ->and($noFit->score)->toBe(44);
 });
 
 // -----------------------------------------------------------------------------
@@ -211,16 +213,11 @@ it('caps the final score at 100 even when every modifier piles on', function () 
     $recent = new NflRecentForm(tdCount: 5, gamesCounted: 3);              // +8
     $def    = new NflDefenseProfile(positionRank: 1, tdsAllowedPerGame: 4); // +15
 
-    // RB 40 + 15 + 8 + 3 + 5 = 71, but let's push further with home + script.
-    // Actually RB caps at 71 with all lifts on, which is fine — force with WR
-    // and manually add up: 32 + 15 + 8 + 3 + 5 = 63. Still not >100. Base can
-    // never exceed RB 40; use a hypothetical to prove clamp anyway.
+    // RB 52 + 15 + 8 + 3 + 5 = 83, well under the 100 clamp.
     $td = $svc->compute('RB', $recent, $def, true, true);
 
-    // 40 + 15 + 8 + 3 + 5 = 71, well under 100 — clamp not actually needed
-    // but assert score correct.
-    expect($td->score)->toBe(71)
-        ->and($td->tier)->toBe('target');
+    expect($td->score)->toBe(83)
+        ->and($td->tier)->toBe('elite');
 });
 
 it('floors the final score at 0 even when penalties push below zero', function () {
@@ -251,13 +248,13 @@ it('never assigns a medal — that is a ranking artefact the caller stamps on', 
 });
 
 it('withMedal() rebuilds the DTO with the medal populated', function () {
-    $td = new TdScore(score: 71, tier: 'target', opponentDefRank: 5);
+    $td = new TdScore(score: 83, tier: 'elite', opponentDefRank: 5);
     $gold = $td->withMedal('gold');
 
     expect($gold)->not->toBe($td)
         ->and($gold->medal)->toBe('gold')
-        ->and($gold->score)->toBe(71)
-        ->and($gold->tier)->toBe('target')
+        ->and($gold->score)->toBe(83)
+        ->and($gold->tier)->toBe('elite')
         ->and($gold->opponentDefRank)->toBe(5);
 });
 
@@ -272,7 +269,7 @@ it('always includes the base rate row in the breakdown', function () {
     expect($td->breakdown)->not->toBeEmpty();
     $first = $td->breakdown[0];
     expect($first['label'])->toBe('Base rate (WR)')
-        ->and($first['delta'])->toBe(32.0);
+        ->and($first['delta'])->toBe(44.0);
 });
 
 it('appends a breakdown row per applied lift', function () {

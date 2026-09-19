@@ -24,21 +24,35 @@ use App\Dtos\TdScore;
  */
 class TdScoreService
 {
-    /** Position → base anytime-TD probability starting point. */
+    /**
+     * Position → base anytime-TD probability starting point.
+     *
+     * Bumped in v2 from RB40 / WR32 / TE24 / QB18. The originals plus the
+     * ceiling of +31 in modifiers produced a maximum RB score of 71 — which
+     * meant every RB alive was permanently locked below the 85-elite band.
+     * These bases + the recalibrated tier cuts below let real anytime-TD
+     * candidates land in target / elite when the matchup justifies it.
+     */
     private const POSITION_BASE_RATE = [
-        'RB' => 40,
-        'WR' => 32,
-        'TE' => 24,
-        'QB' => 18, // rushing TDs only
+        'RB' => 52,
+        'WR' => 44,
+        'TE' => 34,
+        'QB' => 26, // rushing TDs only
     ];
 
     // --- tier cuts (final score → tier bucket) ------------------------------
+    //
+    // Tuned to the actual NFL score range. Modifier ceiling is ~+31 and
+    // floor is ~-13, so an RB spans roughly 39-83, a WR 31-75, etc. The
+    // MLB engine tops at ~85 because HR is fundamentally lower-probability
+    // per game than anytime-TD, so shared tier bands don't work across
+    // sports. See per-sport calibration note in the class docblock.
 
-    private const TIER_ELITE_MIN  = 85;
+    private const TIER_ELITE_MIN  = 72;
 
-    private const TIER_TARGET_MIN = 70;
+    private const TIER_TARGET_MIN = 58;
 
-    private const TIER_WATCH_MIN  = 50;
+    private const TIER_WATCH_MIN  = 42;
 
     // --- recent-form thresholds ---------------------------------------------
 

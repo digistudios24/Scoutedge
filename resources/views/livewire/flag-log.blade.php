@@ -174,15 +174,27 @@
                         type="button"
                         wire:click="toggleFactor('{{ $f['key'] }}')"
                         aria-pressed="{{ $on ? 'true' : 'false' }}"
-                        class="flex items-center justify-between gap-2 px-3 py-2.5
+                        aria-describedby="factor-hint-{{ $f['key'] }}"
+                        class="flex items-start justify-between gap-2 px-3 py-2.5
                             rounded-r10 border text-left transition-all duration-150
                             @if($on) bg-green/[0.08] border-green
                             @else bg-slate border-border-soft hover:border-border-soft/80
                             @endif"
                     >
-                        <span class="text-[12px] font-medium leading-tight
-                            @if($on) text-text @else text-text-mid @endif">
-                            {{ $f['label'] }}
+                        <span class="flex-1 min-w-0">
+                            <span class="block text-[12px] font-medium leading-tight
+                                @if($on) text-text @else text-text-mid @endif">
+                                {{ $f['label'] }}
+                            </span>
+                            @if(!empty($f['hint']))
+                                <span
+                                    id="factor-hint-{{ $f['key'] }}"
+                                    class="block text-[10px] leading-snug mt-1
+                                        @if($on) text-text-mid @else text-text-dim @endif"
+                                >
+                                    {{ $f['hint'] }}
+                                </span>
+                            @endif
                         </span>
                         <span
                             aria-hidden="true"

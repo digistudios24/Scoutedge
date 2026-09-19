@@ -166,12 +166,12 @@
                     @endif
                 </div>
                 @if($observation)
-                    <div class="text-meta text-text-mid truncate max-w-[220px]">
+                    <div class="text-meta text-text-mid line-clamp-2 leading-snug">
                         {{ $observation }}
                     </div>
                 @endif
             </div>
-            <div class="text-right ml-3">
+            <div class="text-right ml-3 shrink-0">
                 @if($isDecided)
                     <x-flag-card.verdict-badge :verdict="$verdict" />
                 @elseif($daysLeft !== null)
@@ -200,12 +200,12 @@
                     @endif
                 </div>
                 @if($observation)
-                    <div class="text-meta text-text-mid truncate max-w-[220px]">
+                    <div class="text-meta text-text-mid line-clamp-2 leading-snug">
                         {{ $observation }}
                     </div>
                 @endif
             </div>
-            <div class="text-right ml-3">
+            <div class="text-right ml-3 shrink-0">
                 @if($daysLeft !== null)
                     <div class="font-mono text-[17px] font-semibold text-text leading-none">
                         {{ $daysLeft }}d
@@ -236,12 +236,12 @@
                     @endif
                 </div>
                 @if($observation)
-                    <div class="text-meta text-text-mid truncate max-w-[220px]">
+                    <div class="text-meta text-text-mid line-clamp-2 leading-snug">
                         {{ $observation }}
                     </div>
                 @endif
             </div>
-            <div class="text-right ml-3">
+            <div class="text-right ml-3 shrink-0">
                 <x-flag-card.verdict-badge :verdict="$verdict" />
             </div>
         </div>

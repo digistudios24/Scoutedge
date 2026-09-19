@@ -1,0 +1,801 @@
+<?php
+
+namespace App\Services\NflTodaySlate;
+
+use App\Dtos\NflDefenseProfile;
+use App\Dtos\NflRecentForm;
+use App\Dtos\TdScore;
+use App\Services\NflDefenseService;
+use App\Services\NflRecentFormService;
+use App\Services\Scoring\TdScoreService;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * NflTodaySlateService — assemble the "today's NFL slate" the owner sees on
+ * /today for Anytime-TD picks. Mirrors the shape of MLB TodaySlateService so
+ * the /today Livewire component (Agent 3) can render both surfaces with the
+ * same card structure.
+ *
+ * Data flow:
+ *   1. Day-of-week routing picks the target ESPN kickoff date (Thu / Sun /
+ *      Mon, or the next relevant game when the owner previews mid-week).
+ *   2. Hit ESPN's public scoreboard endpoint for that date, extract each
+ *      event's kickoff time, venue, teams, and (best-effort) favorite hint.
+ *   3. For each game: load home + away rosters via Http::pool so both teams
+ *      arrive in one round-trip. Filter to skill positions (WR/RB/TE/QB) and
+ *      pluck each player's ESPN athlete id.
+ *   4. Score every player via TdScoreService::compute() using
+ *      NflRecentFormService + NflDefenseService (Agent 1's fetchers). Sort
+ *      home + away combined DESC by tdScore.score and keep the top 10 per
+ *      game.
+ *   5. Flatten every scored player across the full slate and stamp
+ *      gold/silver/bronze on the top three. Medals are scarce (three per
+ *      slate) so the blade can treat them as a signal.
+ *   6. Optional weather summary for outdoor stadiums via Open-Meteo. Domes
+ *      / retractables always yield null. Any HTTP failure → null so the card
+ *      renders without a weather row.
+ *
+ * The entire slate is cached 30 minutes per date under an NFL-specific key
+ * so repeated /today loads don't re-scan the roster or hit ESPN.
+ *
+ * All external calls are best-effort. Any failure → the affected game is
+ * skipped or its data field goes null. slateFor() NEVER throws upward.
+ */
+class NflTodaySlateService
+{
+    private const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+
+    private const ESPN_ROSTER_BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams';
+
+    private const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
+
+    private const TIMEOUT_SECONDS = 8;
+
+    /** 30 minutes per date. */
+    private const CACHE_TTL_SECONDS = 1800;
+
+    /** 24h per team's roster — call-ups / trades are already picked up by players:sync. */
+    private const ROSTER_CACHE_TTL_SECONDS = 86400;
+
+    /** Skill positions considered for anytime-TD scoring. */
+    private const SKILL_POSITIONS = ['WR', 'RB', 'TE', 'QB'];
+
+    /** How many players per game to surface (across BOTH teams). */
+    private const PLAYERS_PER_GAME = 10;
+
+    /**
+     * Teams whose home stadium is domed / retractable — weather fetch is
+     * skipped so we never render a bogus reading for an indoor game.
+     * Sourced from the strict contract; keep in sync with any venue moves.
+     */
+    private const DOME_TEAMS = ['DET', 'MIN', 'LV', 'NO', 'HOU', 'ATL', 'ARI', 'IND', 'LAR'];
+
+    /**
+     * Outdoor stadium coordinates for Open-Meteo. Teams not in this list get
+     * weather_summary = null (fetch skipped as "coords unknown", which the
+     * contract folds under "fetch failed"). Domes are excluded by design.
+     *
+     * @var array<string, array{lat: float, lon: float}>
+     */
+    private const OUTDOOR_COORDS = [
+        'BAL' => ['lat' => 39.278, 'lon' => -76.622],
+        'BUF' => ['lat' => 42.774, 'lon' => -78.787],
+        'CAR' => ['lat' => 35.226, 'lon' => -80.853],
+        'CHI' => ['lat' => 41.862, 'lon' => -87.617],
+        'CIN' => ['lat' => 39.095, 'lon' => -84.516],
+        'CLE' => ['lat' => 41.506, 'lon' => -81.699],
+        'DAL' => ['lat' => 32.748, 'lon' => -97.093],
+        'DEN' => ['lat' => 39.744, 'lon' => -105.020],
+        'GB'  => ['lat' => 44.501, 'lon' => -88.062],
+        'JAX' => ['lat' => 30.324, 'lon' => -81.638],
+        'KC'  => ['lat' => 39.049, 'lon' => -94.484],
+        'LAC' => ['lat' => 33.953, 'lon' => -118.339],
+        'MIA' => ['lat' => 25.958, 'lon' => -80.239],
+        'NE'  => ['lat' => 42.091, 'lon' => -71.264],
+        'NYG' => ['lat' => 40.813, 'lon' => -74.074],
+        'NYJ' => ['lat' => 40.813, 'lon' => -74.074],
+        'PHI' => ['lat' => 39.901, 'lon' => -75.168],
+        'PIT' => ['lat' => 40.447, 'lon' => -80.016],
+        'SEA' => ['lat' => 47.595, 'lon' => -122.331],
+        'SF'  => ['lat' => 37.403, 'lon' => -121.970],
+        'TB'  => ['lat' => 27.976, 'lon' => -82.503],
+        'TEN' => ['lat' => 36.166, 'lon' => -86.771],
+        'WSH' => ['lat' => 38.908, 'lon' => -76.864],
+    ];
+
+    public function __construct(
+        private readonly NflRecentFormService $recentForm,
+        private readonly NflDefenseService $defense,
+        private readonly TdScoreService $tdScore,
+    ) {
+    }
+
+    /**
+     * Return the assembled slate for the day the injected clock points at.
+     * Whole slate is memoized 30 minutes so repeated visits skip the ESPN
+     * scoreboard + roster round-trips.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function slateFor(?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now(config('app.timezone'));
+        $target = $this->targetDateFor($now);
+
+        $cacheKey = 'nfl.slate.'.$target->format('Ymd');
+
+        return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($target) {
+            try {
+                return $this->buildSlate($target);
+            } catch (Throwable $e) {
+                Log::warning('NflTodaySlateService: slate build failed', [
+                    'date'  => $target->toDateString(),
+                    'error' => $e->getMessage(),
+                ]);
+
+                return [];
+            }
+        });
+    }
+
+    /**
+     * Day-of-week routing.
+     *
+     *   Thu           → TNF only (today)
+     *   Fri / Sat     → next Sunday (preview)
+     *   Sun           → Sunday games
+     *   Mon           → MNF (today)
+     *   Tue / Wed     → upcoming Thursday if any, else next Sunday
+     */
+    private function targetDateFor(CarbonImmutable $now): CarbonImmutable
+    {
+        $dow = (int) $now->dayOfWeek; // 0 = Sun, 1 = Mon, ..., 6 = Sat
+
+        return match ($dow) {
+            0 => $now,                                // Sunday
+            1 => $now,                                // Monday
+            2, 3 => $now->next(CarbonImmutable::THURSDAY),
+            4 => $now,                                // Thursday
+            5, 6 => $now->next(CarbonImmutable::SUNDAY),
+            default => $now,
+        };
+    }
+
+    /**
+     * Fetch the ESPN scoreboard for a specific date and assemble the slate.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildSlate(CarbonImmutable $target): array
+    {
+        $games = $this->fetchScheduleFor($target);
+        if ($games === []) {
+            return [];
+        }
+
+        $assembled = [];
+
+        foreach ($games as $game) {
+            $built = $this->buildGame($game);
+            if ($built !== null) {
+                $assembled[] = $built;
+            }
+        }
+
+        $this->assignMedals($assembled);
+
+        return $assembled;
+    }
+
+    /**
+     * Hit ESPN's public scoreboard for the target kickoff date.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchScheduleFor(CarbonImmutable $target): array
+    {
+        try {
+            $response = Http::timeout(self::TIMEOUT_SECONDS)
+                ->acceptJson()
+                ->get(self::ESPN_SCOREBOARD, [
+                    'dates' => $target->format('Ymd'),
+                ]);
+        } catch (Throwable $e) {
+            Log::warning('NflTodaySlateService: scoreboard HTTP failed', [
+                'date'  => $target->toDateString(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return [];
+        }
+
+        if (! $response->successful()) {
+            return [];
+        }
+
+        $events = data_get($response->json(), 'events', []);
+        if (! is_array($events) || $events === []) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($events as $event) {
+            $eventId = data_get($event, 'id');
+            $eventId = is_numeric($eventId) ? (int) $eventId : 0;
+            if ($eventId <= 0) {
+                continue;
+            }
+
+            $competition = data_get($event, 'competitions.0');
+            if (! is_array($competition)) {
+                continue;
+            }
+
+            $competitors = data_get($competition, 'competitors', []);
+            if (! is_array($competitors) || count($competitors) < 2) {
+                continue;
+            }
+
+            $home = null;
+            $away = null;
+            foreach ($competitors as $c) {
+                $side = (string) data_get($c, 'homeAway', '');
+                if ($side === 'home') {
+                    $home = $c;
+                } elseif ($side === 'away') {
+                    $away = $c;
+                }
+            }
+            if (! is_array($home) || ! is_array($away)) {
+                continue;
+            }
+
+            $homeCode = strtoupper((string) data_get($home, 'team.abbreviation', ''));
+            $awayCode = strtoupper((string) data_get($away, 'team.abbreviation', ''));
+            if ($homeCode === '' || $awayCode === '') {
+                continue;
+            }
+
+            $homeEspnId = data_get($home, 'team.id');
+            $awayEspnId = data_get($away, 'team.id');
+
+            // Kickoff — ESPN returns UTC ISO. Convert to ET 24h HH:MM.
+            $kickoffIso = (string) data_get($event, 'date', '');
+            $gameTime = '';
+            if ($kickoffIso !== '') {
+                try {
+                    $gameTime = CarbonImmutable::parse($kickoffIso)
+                        ->setTimezone(config('app.timezone'))
+                        ->format('H:i');
+                } catch (Throwable $e) {
+                    $gameTime = '';
+                }
+            }
+
+            $venue = (string) data_get($competition, 'venue.fullName', '');
+
+            // Game-script hint — derive from favorite abbreviation when odds
+            // are exposed. ESPN carries an `odds` array on the competition;
+            // `details` looks like "KC -3.5" so we match the favorite by
+            // team code. Absent / unparseable → 'Neutral'.
+            $scriptHint = $this->gameScriptHint($competition, $homeCode, $awayCode);
+
+            $out[] = [
+                'game_id'            => $eventId,
+                'game_time'          => $gameTime,
+                'venue'              => $venue,
+                'home_team'          => $homeCode,
+                'away_team'          => $awayCode,
+                'home_team_espn_id'  => is_numeric($homeEspnId) ? (int) $homeEspnId : null,
+                'away_team_espn_id'  => is_numeric($awayEspnId) ? (int) $awayEspnId : null,
+                'game_script_hint'   => $scriptHint,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Assemble one game entry, or null when neither roster loads.
+     *
+     * @param  array<string, mixed>  $game
+     * @return array<string, mixed>|null
+     */
+    private function buildGame(array $game): ?array
+    {
+        $homeCode = (string) $game['home_team'];
+        $awayCode = (string) $game['away_team'];
+
+        // Both rosters in one round-trip so a 32-team Sunday still assembles
+        // in one HTTP burst per game instead of two.
+        $rosters = $this->fetchRostersFor([$homeCode, $awayCode]);
+        $homeRoster = $rosters[$homeCode] ?? [];
+        $awayRoster = $rosters[$awayCode] ?? [];
+
+        if ($homeRoster === [] && $awayRoster === []) {
+            // Silent skip — the whole game can't load a single skill player.
+            return null;
+        }
+
+        $isIndoor = in_array($homeCode, self::DOME_TEAMS, true);
+        $weatherSummary = null;
+        if (! $isIndoor) {
+            $weatherSummary = $this->weatherSummaryFor($homeCode);
+        }
+
+        $scriptHint = (string) ($game['game_script_hint'] ?? 'Neutral');
+
+        // Score every skill player on both teams; keep top-N combined.
+        $scored = [];
+        foreach ($this->skillPlayers($homeRoster) as $p) {
+            $row = $this->scorePlayer(
+                player: $p,
+                team: $homeCode,
+                opponent: $awayCode,
+                isHome: true,
+                scriptHint: $scriptHint,
+            );
+            if ($row !== null) {
+                $scored[] = $row;
+            }
+        }
+        foreach ($this->skillPlayers($awayRoster) as $p) {
+            $row = $this->scorePlayer(
+                player: $p,
+                team: $awayCode,
+                opponent: $homeCode,
+                isHome: false,
+                scriptHint: $scriptHint,
+            );
+            if ($row !== null) {
+                $scored[] = $row;
+            }
+        }
+
+        // Sort combined DESC by tdScore.score, then take top-N.
+        usort($scored, function ($a, $b) {
+            $as = (int) ($a['tdScore']['score'] ?? 0);
+            $bs = (int) ($b['tdScore']['score'] ?? 0);
+
+            return $bs <=> $as;
+        });
+
+        $players = array_slice($scored, 0, self::PLAYERS_PER_GAME);
+
+        return [
+            'game_id'            => (int) $game['game_id'],
+            'game_time'          => (string) $game['game_time'],
+            'venue'              => (string) $game['venue'],
+            'home_team'          => $homeCode,
+            'away_team'          => $awayCode,
+            'home_team_espn_id'  => $game['home_team_espn_id'] ?? null,
+            'away_team_espn_id'  => $game['away_team_espn_id'] ?? null,
+            'is_indoor'          => $isIndoor,
+            'weather_summary'    => $weatherSummary,
+            'game_script_hint'   => $scriptHint,
+            'players'            => $players,
+        ];
+    }
+
+    /**
+     * Score a single player. Returns the plain-array row the blade consumes,
+     * or null when the row can't be built (missing name / position).
+     *
+     * @param  array<string, mixed>  $player
+     * @return array<string, mixed>|null
+     */
+    private function scorePlayer(
+        array $player,
+        string $team,
+        string $opponent,
+        bool $isHome,
+        string $scriptHint,
+    ): ?array {
+        $name = (string) ($player['name'] ?? '');
+        $position = strtoupper((string) ($player['position'] ?? ''));
+        $espnId = isset($player['espn_id']) && is_numeric($player['espn_id'])
+            ? (int) $player['espn_id']
+            : 0;
+
+        if ($name === '' || ! in_array($position, self::SKILL_POSITIONS, true)) {
+            return null;
+        }
+
+        // Recent form — Agent 1's fetcher caches per athlete under the hood.
+        $recent = null;
+        if ($espnId > 0) {
+            try {
+                $recent = $this->recentForm->getRecentTds($espnId);
+            } catch (Throwable $e) {
+                $recent = null;
+            }
+        }
+
+        // Opponent defense at this position — Agent 1's fetcher caches
+        // per (team, position) under the hood.
+        $opponentDef = null;
+        try {
+            $opponentDef = $this->defense->getDefenseForPosition($opponent, $position);
+        } catch (Throwable $e) {
+            $opponentDef = null;
+        }
+
+        $gameScriptFits = $this->gameScriptFits($position, $isHome, $scriptHint);
+
+        $tdScore = null;
+        try {
+            $tdScore = $this->tdScore->compute(
+                position: $position,
+                recentForm: $recent instanceof NflRecentForm ? $recent : null,
+                opponentDef: $opponentDef instanceof NflDefenseProfile ? $opponentDef : null,
+                isHome: $isHome,
+                gameScriptFits: $gameScriptFits,
+            );
+        } catch (Throwable $e) {
+            $tdScore = null;
+        }
+
+        if (! $tdScore instanceof TdScore) {
+            return null;
+        }
+
+        return [
+            'name'     => $name,
+            'espn_id'  => $espnId > 0 ? $espnId : null,
+            'team'     => $team,
+            'position' => $position,
+            'opponent' => $opponent,
+            'is_home'  => $isHome,
+            'tdScore'  => $this->tdScorePayload($tdScore),
+        ];
+    }
+
+    /**
+     * Rough game-script proxy — WR/TE benefit when their team is a home
+     * underdog (playing from behind = more pass volume); RB benefits when
+     * their team is a home favorite (grinding out clock = more goal-line
+     * touches). Everyone else gets false. Populates true only when the
+     * script hint is meaningful — a plain 'Neutral' game keeps everyone
+     * false.
+     */
+    private function gameScriptFits(string $position, bool $isHome, string $scriptHint): bool
+    {
+        if (! $isHome) {
+            return false;
+        }
+
+        if (in_array($position, ['WR', 'TE'], true)) {
+            return $scriptHint === 'Away favored';
+        }
+        if ($position === 'RB') {
+            return $scriptHint === 'Home favored';
+        }
+
+        return false;
+    }
+
+    /**
+     * Fetch both rosters in a single Http::pool round-trip. Each team is
+     * cached 24h to keep the ESPN roster surface off the hot path.
+     *
+     * @param  array<int, string>  $teamCodes
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function fetchRostersFor(array $teamCodes): array
+    {
+        $result = [];
+        $need = [];
+
+        foreach ($teamCodes as $code) {
+            $code = strtoupper((string) $code);
+            $cacheKey = 'nfl.roster.'.$code;
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                $result[$code] = $cached;
+                continue;
+            }
+            $need[] = $code;
+        }
+
+        if ($need === []) {
+            return $result;
+        }
+
+        try {
+            /** @var array<string, Response|Throwable> $responses */
+            $responses = Http::pool(function (Pool $pool) use ($need) {
+                $requests = [];
+                foreach ($need as $code) {
+                    $requests[] = $pool->as('roster:'.$code)
+                        ->timeout(self::TIMEOUT_SECONDS)
+                        ->acceptJson()
+                        ->get(self::ESPN_ROSTER_BASE.'/'.strtolower($code).'/roster');
+                }
+
+                return $requests;
+            });
+        } catch (Throwable $e) {
+            Log::warning('NflTodaySlateService: roster pool HTTP failed', [
+                'teams' => $need,
+                'error' => $e->getMessage(),
+            ]);
+
+            foreach ($need as $code) {
+                $result[$code] = [];
+            }
+
+            return $result;
+        }
+
+        foreach ($need as $code) {
+            $resp = $responses['roster:'.$code] ?? null;
+            $players = [];
+            if ($resp instanceof Response && $resp->successful()) {
+                $players = $this->parseRoster($resp->json(), $code);
+            }
+            $result[$code] = $players;
+            Cache::put('nfl.roster.'.$code, $players, self::ROSTER_CACHE_TTL_SECONDS);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Parse an ESPN team roster payload into a flat list of skill-position
+     * players with ESPN athlete ids. Handles the two common shapes: a top-
+     * level `athletes` list, or the grouped shape where `athletes` is a
+     * list of position groups each with an `items` array.
+     *
+     * @param  mixed  $json
+     * @return array<int, array<string, mixed>>
+     */
+    private function parseRoster(mixed $json, string $team): array
+    {
+        $out = [];
+
+        $athletes = data_get($json, 'athletes', []);
+        if (! is_array($athletes)) {
+            return $out;
+        }
+
+        // Grouped shape: [ { position: 'offense', items: [ ... ] }, ... ]
+        $flat = [];
+        if (isset($athletes[0]) && is_array($athletes[0]) && isset($athletes[0]['items'])) {
+            foreach ($athletes as $group) {
+                $items = data_get($group, 'items', []);
+                if (is_array($items)) {
+                    foreach ($items as $a) {
+                        $flat[] = $a;
+                    }
+                }
+            }
+        } else {
+            $flat = $athletes;
+        }
+
+        foreach ($flat as $a) {
+            if (! is_array($a)) {
+                continue;
+            }
+            $espnId = data_get($a, 'id');
+            $espnId = is_numeric($espnId) ? (int) $espnId : 0;
+            $name = (string) (data_get($a, 'displayName') ?? data_get($a, 'fullName') ?? '');
+            $pos = strtoupper((string) (data_get($a, 'position.abbreviation') ?? data_get($a, 'position.name') ?? ''));
+
+            if ($name === '' || $espnId <= 0) {
+                continue;
+            }
+            if (! in_array($pos, self::SKILL_POSITIONS, true)) {
+                continue;
+            }
+
+            $out[] = [
+                'name'     => $name,
+                'espn_id'  => $espnId,
+                'team'     => $team,
+                'position' => $pos,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Return the given roster limited to skill positions (defensive filter
+     * — parseRoster already filters, but a hand-crafted stub in tests may
+     * include non-skill rows).
+     *
+     * @param  array<int, array<string, mixed>>  $roster
+     * @return array<int, array<string, mixed>>
+     */
+    private function skillPlayers(array $roster): array
+    {
+        $out = [];
+        foreach ($roster as $p) {
+            if (! is_array($p)) {
+                continue;
+            }
+            $pos = strtoupper((string) ($p['position'] ?? ''));
+            if (in_array($pos, self::SKILL_POSITIONS, true)) {
+                $out[] = $p;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Fetch current weather for the home stadium and format it as the short
+     * summary string the /today card renders. Domes short-circuit before we
+     * get here. Any failure → null.
+     */
+    private function weatherSummaryFor(string $homeCode): ?string
+    {
+        $coords = self::OUTDOOR_COORDS[$homeCode] ?? null;
+        if ($coords === null) {
+            return null;
+        }
+
+        try {
+            $response = Http::timeout(self::TIMEOUT_SECONDS)
+                ->acceptJson()
+                ->get(self::OPEN_METEO_ENDPOINT, [
+                    'latitude'         => $coords['lat'],
+                    'longitude'        => $coords['lon'],
+                    'current'          => 'temperature_2m,wind_speed_10m,wind_direction_10m',
+                    'temperature_unit' => 'fahrenheit',
+                    'wind_speed_unit'  => 'mph',
+                ]);
+        } catch (Throwable $e) {
+            return null;
+        }
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $current = data_get($response->json(), 'current');
+        if (! is_array($current)) {
+            return null;
+        }
+
+        $temp = data_get($current, 'temperature_2m');
+        $wind = data_get($current, 'wind_speed_10m');
+        $dir  = data_get($current, 'wind_direction_10m');
+
+        if (! is_numeric($temp) || ! is_numeric($wind)) {
+            return null;
+        }
+
+        $tempF = (int) round((float) $temp);
+        $windMph = (int) round((float) $wind);
+
+        // Cardinal direction the wind is coming FROM (Open-Meteo convention).
+        $compass = is_numeric($dir) ? $this->compassFor((float) $dir) : '';
+        $tail = $compass !== '' ? " out {$compass}" : '';
+
+        return "{$tempF}°F · wind {$windMph}mph{$tail}";
+    }
+
+    /**
+     * Compass label for a bearing in degrees (0 = N, 90 = E, ...).
+     */
+    private function compassFor(float $deg): string
+    {
+        $names = ['N','NE','E','SE','S','SW','W','NW'];
+        $idx = (int) floor((($deg % 360 + 360) % 360) / 45.0 + 0.5) % 8;
+
+        return $names[$idx];
+    }
+
+    /**
+     * Derive the game-script hint from the ESPN odds array when carried.
+     * Falls back to 'Neutral' whenever the data is missing / unparseable so
+     * downstream code always has a string.
+     *
+     * @param  array<string, mixed>  $competition
+     */
+    private function gameScriptHint(array $competition, string $homeCode, string $awayCode): string
+    {
+        $odds = data_get($competition, 'odds.0');
+        if (! is_array($odds)) {
+            return 'Neutral';
+        }
+
+        // `details` is typically "KC -3.5" — team code + signed spread.
+        $details = (string) data_get($odds, 'details', '');
+        if ($details !== '') {
+            $parts = preg_split('/\s+/', trim($details));
+            if (is_array($parts) && count($parts) >= 2) {
+                $fav = strtoupper((string) $parts[0]);
+                if ($fav === $homeCode) {
+                    return 'Home favored';
+                }
+                if ($fav === $awayCode) {
+                    return 'Away favored';
+                }
+            }
+        }
+
+        // Some payloads expose `homeTeamOdds.favorite` boolean.
+        $homeFav = data_get($odds, 'homeTeamOdds.favorite');
+        $awayFav = data_get($odds, 'awayTeamOdds.favorite');
+        if ($homeFav === true) {
+            return 'Home favored';
+        }
+        if ($awayFav === true) {
+            return 'Away favored';
+        }
+
+        return 'Neutral';
+    }
+
+    /**
+     * Flatten every scored player across the whole slate and stamp
+     * gold/silver/bronze on the top three by tdScore.score. Mutates the
+     * slate in place — matches the MLB implementation so Agent 3 can
+     * reuse the same medal-render helper.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function assignMedals(array &$slate): void
+    {
+        $ranked = [];
+        foreach ($slate as $gi => $game) {
+            foreach ($game['players'] as $pi => $p) {
+                $td = $p['tdScore'] ?? null;
+                if (! is_array($td) || ! isset($td['score'])) {
+                    continue;
+                }
+                $ranked[] = [
+                    'gi'    => $gi,
+                    'pi'    => $pi,
+                    'score' => (int) $td['score'],
+                ];
+            }
+        }
+
+        if ($ranked === []) {
+            return;
+        }
+
+        usort($ranked, fn ($a, $b) => $b['score'] <=> $a['score']);
+
+        $medals = ['gold', 'silver', 'bronze'];
+        foreach (array_slice($ranked, 0, 3) as $i => $row) {
+            $medal = $medals[$i];
+            $existing = $slate[$row['gi']]['players'][$row['pi']]['tdScore'] ?? null;
+            if (! is_array($existing)) {
+                continue;
+            }
+            $existing['medal'] = $medal;
+            $slate[$row['gi']]['players'][$row['pi']]['tdScore'] = $existing;
+        }
+    }
+
+    /**
+     * Serialise a TdScore into the plain-array shape the blade consumes.
+     * Medal is left null here — assignMedals() stamps top-three later.
+     *
+     * @return array{score:int, tier:string, medal:?string, recentTd:?int, opponentDefRank:?int, defenseTag:string, breakdown:array<int, array{label:string, delta:float}>}
+     */
+    private function tdScorePayload(TdScore $td): array
+    {
+        return [
+            'score'           => $td->score,
+            'tier'            => $td->tier,
+            'medal'           => $td->medal,
+            'recentTd'        => $td->recentTd,
+            'opponentDefRank' => $td->opponentDefRank,
+            'defenseTag'      => $td->defenseTag,
+            'breakdown'       => $td->breakdown,
+        ];
+    }
+}

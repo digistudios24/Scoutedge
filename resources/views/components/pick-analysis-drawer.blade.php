@@ -4,28 +4,62 @@
 
 @php
     // ---------------------------------------------------------------------
-    // Normalise every field. The pick payload originates from
-    // TodaySlateService and rides through a Livewire computed, so shapes
-    // are dependable — but every read is still guarded so a partial payload
-    // renders instead of exploding.
+    // Sport routing. The presence of `tdScore` on the item is the sole
+    // signal — NflTodaySlateService attaches it, TodaySlateService doesn't.
+    // If both are somehow present (defensive), prefer the one matching
+    // the current Livewire sport prop when it's readable, else prefer
+    // tdScore (the newer surface).
+    // ---------------------------------------------------------------------
+    $hasTd = is_array($item['tdScore'] ?? null);
+    $hasHr = is_array($item['hrScore'] ?? null);
+    $isNfl = $hasTd && ! $hasHr;
+    if ($hasTd && $hasHr) {
+        // Both present — resolve by pick position (NFL rows never have
+        // mlb_id, MLB rows always do).
+        $isNfl = ! isset($item['mlb_id']);
+    }
+
+    // ---------------------------------------------------------------------
+    // Normalise every field. The pick payload originates from the slate
+    // service and rides through a Livewire computed, so shapes are
+    // dependable — but every read is guarded so a partial payload renders
+    // instead of exploding.
     // ---------------------------------------------------------------------
     $name     = (string) ($item['name'] ?? 'Unknown');
     $team     = (string) ($item['team'] ?? '');
     $position = $item['position'] ?? null;
     $mlbId    = $item['mlb_id'] ?? null;
     $mlbIdInt = is_numeric($mlbId) ? (int) $mlbId : null;
+    $espnId   = $item['espn_id'] ?? null;
+    $espnIdInt = is_numeric($espnId) ? (int) $espnId : null;
 
-    $headshot = \App\Support\MlbAssets::headshot($mlbIdInt);
-    $initials = \App\Support\MlbAssets::initials($name);
+    if ($isNfl) {
+        $headshot = \App\Support\NflAssets::headshot($espnIdInt);
+        $initials = \App\Support\NflAssets::initials($name);
+    } else {
+        $headshot = \App\Support\MlbAssets::headshot($mlbIdInt);
+        $initials = \App\Support\MlbAssets::initials($name);
+    }
 
+    // Sport-agnostic score DTO used for tier / medal / breakdown / score.
     $hr        = is_array($item['hrScore'] ?? null) ? $item['hrScore'] : [];
-    $score     = $hr['score']      ?? null;
-    $tier      = $hr['tier']       ?? null;
-    $medal     = $hr['medal']      ?? null;
-    $recentHr  = $hr['recentHr']   ?? null;
-    $splitOps  = $hr['splitOps']   ?? null;
+    $td        = is_array($item['tdScore'] ?? null) ? $item['tdScore'] : [];
+    $scoreDto  = $isNfl ? $td : $hr;
+
+    $score     = $scoreDto['score']     ?? null;
+    $tier      = $scoreDto['tier']      ?? null;
+    $medal     = $scoreDto['medal']     ?? null;
+    $breakdown = is_array($scoreDto['breakdown'] ?? null) ? $scoreDto['breakdown'] : [];
+
+    // MLB-only fields — safely null when isNfl.
+    $recentHr   = $hr['recentHr']   ?? null;
+    $splitOps   = $hr['splitOps']   ?? null;
     $pitcherTag = $hr['pitcherTag'] ?? 'NEUTRAL';
-    $breakdown = is_array($hr['breakdown'] ?? null) ? $hr['breakdown'] : [];
+
+    // NFL-only fields — safely null when ! isNfl.
+    $recentTd     = $td['recentTd']        ?? null;
+    $oppDefRank   = $td['opponentDefRank'] ?? null;
+    $defenseTag   = (string) ($td['defenseTag'] ?? 'NEUTRAL');
 
     // Fallback: derive a rough score from probability when Agent 1 hasn't
     // populated hrScore for this row yet.
@@ -57,15 +91,29 @@
 
     // Weather + park — TodaySlateService doesn't currently ship these on
     // the game payload, but we read them defensively so a follow-up that
-    // adds them lights up the drawer without another edit here.
+    // adds them lights up the drawer without another edit here. The NFL
+    // service ships a plain-text `weather_summary` string instead.
     $weather   = is_array($game['weather'] ?? null) ? $game['weather'] : null;
-    $parkIndex = $homeTeam !== '' ? \App\Data\MlbStadiums::parkHrIndex($homeTeam) : null;
-    $stadium   = $homeTeam !== '' ? \App\Data\MlbStadiums::findByTeamCode($homeTeam) : null;
+    $weatherNflSummary = is_string($game['weather_summary'] ?? null) ? $game['weather_summary'] : null;
+
+    $parkIndex = (! $isNfl && $homeTeam !== '')
+        ? \App\Data\MlbStadiums::parkHrIndex($homeTeam)
+        : null;
+    $stadium   = (! $isNfl && $homeTeam !== '')
+        ? \App\Data\MlbStadiums::findByTeamCode($homeTeam)
+        : null;
     $parkName  = is_array($stadium) ? ($stadium['name'] ?? null) : null;
 
-    // Arsenal — attached by TodaySlateService::buildSlate.
+    // Arsenal — attached by TodaySlateService::buildSlate. MLB-only.
     $arsenal = is_array($game['starter_away_arsenal'] ?? null) ? $game['starter_away_arsenal'] : null;
     $arsenalPitches = is_array($arsenal['pitches'] ?? null) ? $arsenal['pitches'] : [];
+
+    // NFL-only enclosing context.
+    $nflIsHome    = (bool) ($item['is_home'] ?? false);
+    $nflOpponent  = $item['opponent']
+                    ?? ($nflIsHome ? ($game['away_team'] ?? null) : ($game['home_team'] ?? null));
+    $nflVenue     = $game['venue'] ?? null;
+    $nflScript    = $game['game_script_hint'] ?? null;
 
     // ----- Pill styling helpers -----------------------------------------
     $tierRingClass = match($tier) {
@@ -80,7 +128,9 @@
         'avoid'  => 'text-red',
         default  => 'text-text',
     };
-    $pitcherTagClasses = match($pitcherTag) {
+    // The matchup pill = pitcher tag for MLB, defense tag for NFL.
+    $matchupTag = $isNfl ? $defenseTag : $pitcherTag;
+    $pitcherTagClasses = match($matchupTag) {
         'ATTACK' => 'bg-green/15 text-green border-green/40',
         'TARGET' => 'bg-amber/15 text-amber border-amber/40',
         'AVOID'  => 'bg-red/15 text-red border-red/40',
@@ -98,11 +148,21 @@
         'player' => $name,
         'team'   => $team,
     ];
-    if ($mlbIdInt !== null && $mlbIdInt > 0) {
-        $flagQuery['mlb_id'] = $mlbIdInt;
-    }
-    if (is_numeric($oppPitcherId) && (int) $oppPitcherId > 0) {
-        $flagQuery['pitcher_mlb_id'] = (int) $oppPitcherId;
+    if ($isNfl) {
+        $flagQuery['sport'] = 'NFL';
+        if ($position) {
+            $flagQuery['position'] = $position;
+        }
+        if ($espnIdInt !== null && $espnIdInt > 0) {
+            $flagQuery['espn_id'] = $espnIdInt;
+        }
+    } else {
+        if ($mlbIdInt !== null && $mlbIdInt > 0) {
+            $flagQuery['mlb_id'] = $mlbIdInt;
+        }
+        if (is_numeric($oppPitcherId) && (int) $oppPitcherId > 0) {
+            $flagQuery['pitcher_mlb_id'] = (int) $oppPitcherId;
+        }
     }
     $flagHref = route('flags.new', $flagQuery, absolute: false);
 
@@ -190,7 +250,7 @@
                     {{ strtoupper($name) }}
                 </h2>
                 <div class="mt-0.5 text-eyebrow uppercase text-text-mid tracking-widest">
-                    {{ $team }}@if($position) · {{ $position }}@endif@if($batterHand) · {{ $batterHand }}HB @endif
+                    {{ $team }}@if($position) · {{ $position }}@endif@if(! $isNfl && $batterHand) · {{ $batterHand }}HB @endif
                 </div>
                 @if($medalGlyph && $medalBadge)
                     <span class="mt-2 inline-flex items-center px-2 py-0.5 rounded-r7
@@ -216,58 +276,104 @@
             </div>
         @endif
 
-        {{-- Matchup ----------------------------------------------------- --}}
-        @if($oppPitcher || $awayTeam !== '' || $weather)
+        {{-- Matchup — NFL branch. Guarded by $isNfl so the MLB block below
+             renders whenever the pick isn't NFL. Split into TWO independent
+             top-level @if blocks (rather than @if/@else) because Livewire's
+             BLOCK-marker wrapping around a nested @if/@else pair breaks the
+             PHP `if/else` pairing at compile time. --}}
+        @if($isNfl && ($nflOpponent || $nflVenue || $weatherNflSummary || ($matchupTag && $matchupTag !== 'NEUTRAL')))
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Matchup</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-2.5 space-y-1.5">
-                    @if($oppPitcher)
+                    @if($nflOpponent)
                         <div class="text-card text-text truncate">
-                            vs {{ $oppPitcher }}@if($oppPitcherHand) <span class="text-text-mid">[{{ $oppPitcherHand }}]</span>@endif@if($awayTeam !== '') · <span class="text-text-mid">{{ $awayTeam }}</span>@endif
+                            vs <span class="font-mono">{{ $nflOpponent }}</span> Defense
+                            @if(is_numeric($oppDefRank))
+                                <span class="text-text-mid">(#{{ (int) $oppDefRank }}@if($position) vs {{ $position }}@endif)</span>
+                            @endif
                         </div>
                     @endif
-                    @if($parkName)
-                        <div class="text-meta text-text-mid">
-                            {{ $parkName }}@if($parkIndex !== null && $parkIndex !== 100) · <span class="font-mono">Park HR idx {{ $parkIndex }}</span>@endif
-                        </div>
+                    @if($nflVenue)
+                        <div class="text-meta text-text-mid">{{ $nflVenue }}</div>
                     @endif
-                    @if($pitcherTag && $pitcherTag !== 'NEUTRAL')
+                    @if($matchupTag && $matchupTag !== 'NEUTRAL')
                         <div>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
                                 text-nano uppercase tracking-widest font-semibold {{ $pitcherTagClasses }}">
-                                {{ $pitcherTag }}@if(is_numeric($oppPitcherHr9)) · {{ number_format((float) $oppPitcherHr9, 2) }} HR/9 @if($batterHand) vs {{ $batterHand }}HB @endif@endif
+                                {{ $matchupTag }}@if(is_numeric($oppDefRank)) · #{{ (int) $oppDefRank }}@if($position) vs {{ $position }}@endif @endif
                             </span>
                         </div>
                     @endif
-                    @if(is_array($weather))
-                        @php
-                            $temp = $weather['temperature_f'] ?? null;
-                            $wind = $weather['wind_mph'] ?? null;
-                            $windDir = $weather['wind_direction'] ?? null;
-                        @endphp
-                        @if($temp !== null || $wind !== null)
-                            <div class="text-meta text-text-mid font-mono">
-                                @if($temp !== null)
-                                    {{ (int) $temp }}&deg;F
-                                @endif
-                                @if($wind !== null)
-                                    · wind {{ (int) $wind }}mph
-                                    @if($windDir) {{ $windDir }} @endif
-                                @endif
-                            </div>
-                        @endif
+                    @if(is_string($weatherNflSummary) && trim($weatherNflSummary) !== '')
+                        <div class="text-meta text-text-mid font-mono">{{ $weatherNflSummary }}</div>
                     @endif
-                    @if($handEdge)
+                    @if(is_string($nflScript) && strtoupper($nflScript) !== 'NEUTRAL' && trim($nflScript) !== '')
                         <div>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-r7
-                                text-nano uppercase tracking-widest font-mono
-                                bg-amber/10 text-amber border border-amber/30">
-                                {{ $handEdge }}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                text-nano uppercase tracking-widest font-semibold
+                                bg-slate-mid/70 text-text-mid border-border-soft">
+                                Game script: {{ $nflScript }}
                             </span>
                         </div>
                     @endif
                 </div>
             </section>
+        @endif
+
+        {{-- Matchup — MLB branch. --}}
+        @if(! $isNfl)
+            @if($oppPitcher || $awayTeam !== '' || $weather)
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Matchup</div>
+                    <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-2.5 space-y-1.5">
+                        @if($oppPitcher)
+                            <div class="text-card text-text truncate">
+                                vs {{ $oppPitcher }}@if($oppPitcherHand) <span class="text-text-mid">[{{ $oppPitcherHand }}]</span>@endif@if($awayTeam !== '') · <span class="text-text-mid">{{ $awayTeam }}</span>@endif
+                            </div>
+                        @endif
+                        @if($parkName)
+                            <div class="text-meta text-text-mid">
+                                {{ $parkName }}@if($parkIndex !== null && $parkIndex !== 100) · <span class="font-mono">Park HR idx {{ $parkIndex }}</span>@endif
+                            </div>
+                        @endif
+                        @if($pitcherTag && $pitcherTag !== 'NEUTRAL')
+                            <div>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                    text-nano uppercase tracking-widest font-semibold {{ $pitcherTagClasses }}">
+                                    {{ $pitcherTag }}@if(is_numeric($oppPitcherHr9)) · {{ number_format((float) $oppPitcherHr9, 2) }} HR/9 @if($batterHand) vs {{ $batterHand }}HB @endif@endif
+                                </span>
+                            </div>
+                        @endif
+                        @if(is_array($weather))
+                            @php
+                                $temp = $weather['temperature_f'] ?? null;
+                                $wind = $weather['wind_mph'] ?? null;
+                                $windDir = $weather['wind_direction'] ?? null;
+                            @endphp
+                            @if($temp !== null || $wind !== null)
+                                <div class="text-meta text-text-mid font-mono">
+                                    @if($temp !== null)
+                                        {{ (int) $temp }}&deg;F
+                                    @endif
+                                    @if($wind !== null)
+                                        · wind {{ (int) $wind }}mph
+                                        @if($windDir) {{ $windDir }} @endif
+                                    @endif
+                                </div>
+                            @endif
+                        @endif
+                        @if($handEdge)
+                            <div>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7
+                                    text-nano uppercase tracking-widest font-mono
+                                    bg-amber/10 text-amber border border-amber/30">
+                                    {{ $handEdge }}
+                                </span>
+                            </div>
+                        @endif
+                    </div>
+                </section>
+            @endif
         @endif
 
         {{-- Score breakdown --------------------------------------------- --}}
@@ -298,8 +404,9 @@
             </section>
         @endif
 
-        {{-- Pitcher arsenal --------------------------------------------- --}}
-        @if($arsenalPitches !== [])
+        {{-- Pitcher arsenal (MLB only — NFL has no analogue with the
+             current NflTodaySlateService payload; skip entirely for NFL). --}}
+        @if(! $isNfl && $arsenalPitches !== [])
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
                     Pitcher Arsenal
@@ -324,8 +431,25 @@
             </section>
         @endif
 
-        {{-- Recent form ------------------------------------------------- --}}
-        @if($recentHr !== null)
+        {{-- Recent form — NFL branch. Two flat @if statements instead of
+             an @if/@else pair so Livewire's blade compiler doesn't split
+             the matching PHP if/else across marker-wrapped scopes. --}}
+        @if($isNfl && $recentTd !== null)
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form — Last 3 Games</div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3">
+                    <div class="flex items-baseline gap-4 font-mono">
+                        <div>
+                            <div class="text-nano uppercase text-text-dim tracking-widest">TD</div>
+                            <div class="mt-0.5 text-mono-lg text-text">{{ (int) $recentTd }}</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        @endif
+
+        {{-- Recent form — MLB branch. --}}
+        @if(! $isNfl && $recentHr !== null)
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form — Last 10 Games</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3">
@@ -345,8 +469,10 @@
             </section>
         @endif
 
-        {{-- Splits ------------------------------------------------------ --}}
-        @if($splitOps !== null)
+        {{-- Splits — MLB only. TdScore doesn't carry per-position
+             TDs-allowed detail today (aggregate rank renders in the matchup
+             pill), so the NFL branch omits this section entirely. --}}
+        @if(! $isNfl && $splitOps !== null)
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Splits — This Season</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 font-mono text-meta text-text">

@@ -2,9 +2,17 @@
     $slate     = $this->slate;
     $dateLabel = $this->dateLabel;
     $gameCount = count($slate);
+    $sport     = strtoupper((string) $this->sport);
+    $isNfl     = $sport === 'NFL';
 
-    // Flat index for the ANALYSIS drawer hook so Agent 3's drawer can key
-    // off a stable, session-scoped id per pick (game × player position).
+    // Cross-sport labels for the leaderboard section.
+    $topPicksSubtitle = $isNfl ? 'Most likely to score a TD'   : 'Most likely to home run';
+    $topPicksRankedBy = $isNfl ? 'Ranked by TD Score'          : 'Ranked by HR Score';
+    $emptyBodyLabel   = $isNfl ? 'No games on the NFL slate.'  : 'No games on the slate.';
+    $emptyHintLabel   = $isNfl ? 'Check back on game day.'     : 'Check back tomorrow.';
+
+    // Flat index for the ANALYSIS drawer hook — a stable, session-scoped id
+    // per pick (game × player position) that survives the sport toggle.
     $flatIndex = 0;
 @endphp
 
@@ -47,6 +55,7 @@
         {{-- Sticky filter bar (sport tabs + min-score slider + sort). --}}
         <div class="px-6">
             <x-slate-filter-bar
+                :sport="$sport"
                 :game-count="$gameCount"
                 :min-score="$minScore"
                 :sort-by="$sortBy"
@@ -60,8 +69,8 @@
             <div class="px-6">
                 <div class="rounded-r14 border border-border-soft bg-slate/40 px-5 py-8 text-center">
                     <div class="text-eyebrow uppercase text-text-dim mb-2 tracking-widest">No games</div>
-                    <div class="text-card text-text">No games on the slate.</div>
-                    <div class="text-meta text-text-mid mt-1">Check back tomorrow.</div>
+                    <div class="text-card text-text">{{ $emptyBodyLabel }}</div>
+                    <div class="text-meta text-text-mid mt-1">{{ $emptyHintLabel }}</div>
                 </div>
             </div>
         @else
@@ -78,10 +87,10 @@
                 <div class="flex items-baseline justify-between">
                     <div>
                         <x-eyebrow color="green">Tonight's Top Flags</x-eyebrow>
-                        <div class="text-card text-text mt-1">Most likely to home run</div>
+                        <div class="text-card text-text mt-1">{{ $topPicksSubtitle }}</div>
                     </div>
                     <div class="text-nano uppercase text-text-dim tracking-widest">
-                        Ranked by HR Score
+                        {{ $topPicksRankedBy }}
                     </div>
                 </div>
 
@@ -91,7 +100,9 @@
                             $rank      = $topPick['_rank'] ?? null;
                             $flatIdx   = $topPick['_flatIndex'] ?? 0;
                             $topGame   = $topPick['_game'] ?? [];
-                            $medalType = $topPick['hrScore']['medal'] ?? null;
+                            $medalType = $topPick['hrScore']['medal']
+                                       ?? $topPick['tdScore']['medal']
+                                       ?? null;
                             $isTopThree = in_array($medalType, ['gold', 'silver', 'bronze'], true);
 
                             // Per-tier visual language for the rank rail.
@@ -141,13 +152,21 @@
                                 <span class="sr-only">Rank {{ $rank }}{{ $isTopThree ? ', '.$rankLabel : '' }}</span>
                             </div>
 
-                            {{-- PICK CARD --}}
+                            {{-- PICK CARD — route to the sport-matched variant. --}}
                             <div class="flex-1 min-w-0">
-                                <x-hr-pick-card
-                                    :item="$topPick"
-                                    :game="$topGame"
-                                    :item-index="$flatIdx"
-                                />
+                                @if($isNfl)
+                                    <x-td-pick-card
+                                        :item="$topPick"
+                                        :game="$topGame"
+                                        :item-index="$flatIdx"
+                                    />
+                                @else
+                                    <x-hr-pick-card
+                                        :item="$topPick"
+                                        :game="$topGame"
+                                        :item-index="$flatIdx"
+                                    />
+                                @endif
                             </div>
                         </div>
                     @endforeach
@@ -174,7 +193,11 @@
 
                 <section class="rounded-r14 border border-border-soft bg-slate/30 overflow-hidden">
 
-                    <x-game-header-card :game="$game" />
+                    @if($isNfl)
+                        <x-nfl-game-header-card :game="$game" />
+                    @else
+                        <x-game-header-card :game="$game" />
+                    @endif
 
                     @if(empty($players))
                         <div class="px-4 py-6 text-center">
@@ -188,11 +211,19 @@
                     @else
                         <div class="p-3 space-y-3">
                             @foreach ($players as $player)
-                                <x-hr-pick-card
-                                    :item="$player"
-                                    :game="$game"
-                                    :item-index="$flatIndex"
-                                />
+                                @if($isNfl)
+                                    <x-td-pick-card
+                                        :item="$player"
+                                        :game="$game"
+                                        :item-index="$flatIndex"
+                                    />
+                                @else
+                                    <x-hr-pick-card
+                                        :item="$player"
+                                        :game="$game"
+                                        :item-index="$flatIndex"
+                                    />
+                                @endif
                                 @php $flatIndex++; @endphp
                             @endforeach
                         </div>

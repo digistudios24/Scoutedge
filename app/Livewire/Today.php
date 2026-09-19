@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
 use Carbon\CarbonImmutable;
 use Livewire\Attributes\Computed;
@@ -31,8 +32,15 @@ use Livewire\Component;
 #[Title("Today's slate · ScoutEdge")]
 class Today extends Component
 {
-    /** Sport toggle. MLB is the only value the component acts on today. */
+    /**
+     * Sport toggle. 'MLB' hits TodaySlateService (HR picks); 'NFL' hits
+     * NflTodaySlateService (Anytime-TD picks). Any other value collapses
+     * to an empty slate.
+     */
     public string $sport = 'MLB';
+
+    /** Sports the toggle acts on today. */
+    private const SUPPORTED_SPORTS = ['MLB', 'NFL'];
 
     /**
      * Minimum HrScore.score a pick must have to render (0-100).
@@ -73,10 +81,61 @@ class Today extends Component
     #[Computed]
     public function rawSlate(): array
     {
-        if ($this->sport !== 'MLB') {
-            return [];
+        return match ($this->sport) {
+            'MLB' => app(TodaySlateService::class)->slateFor(),
+            'NFL' => app(NflTodaySlateService::class)->slateFor(),
+            default => [],
+        };
+    }
+
+    /**
+     * Fired by the sport tab in slate-filter-bar. Guards the incoming value
+     * so a stray tab (or old client) can't push us into an unsupported sport.
+     * Resetting analyzingIndex here keeps a drawer from re-opening against
+     * a stale index that no longer maps into the new slate.
+     */
+    public function setSport(string $sport): void
+    {
+        $s = strtoupper($sport);
+        if (! in_array($s, self::SUPPORTED_SPORTS, true)) {
+            return;
         }
-        return app(TodaySlateService::class)->slateFor();
+        if ($this->sport === $s) {
+            return;
+        }
+        $this->sport = $s;
+        $this->analyzingIndex = null;
+    }
+
+    /**
+     * Extract the sort key for a single pick in a sport-agnostic way. The
+     * MLB slate carries `hrScore.*`; the NFL slate carries `tdScore.*`. This
+     * helper is the ONE place `slate()` / `topPicks()` cross that divide.
+     *
+     *   score       → HR score  || TD score
+     *   recentHr    → last-10 HR || last-3 TD  (dropdown label swaps per sport)
+     *   splitOps    → split OPS  || opponent DEF rank (LOW = better matchup;
+     *                                                  we invert so DESC still
+     *                                                  reads "hardest first")
+     *
+     * @param  array<string, mixed>  $player
+     */
+    private function scoreKeyFor(array $player, string $sortBy): ?float
+    {
+        $hr = is_array($player['hrScore'] ?? null) ? $player['hrScore'] : [];
+        $td = is_array($player['tdScore'] ?? null) ? $player['tdScore'] : [];
+
+        $val = match ($sortBy) {
+            'score'    => $hr['score']    ?? $td['score']    ?? null,
+            'recentHr' => $hr['recentHr'] ?? $td['recentTd'] ?? null,
+            'splitOps' => $hr['splitOps']
+                          ?? (isset($td['opponentDefRank']) && is_numeric($td['opponentDefRank'])
+                                ? (33 - (int) $td['opponentDefRank']) // invert: rank 1 (worst D) → 32
+                                : null),
+            default    => null,
+        };
+
+        return is_numeric($val) ? (float) $val : null;
     }
 
     /**
@@ -103,21 +162,25 @@ class Today extends Component
         foreach ($games as $gIdx => $game) {
             $players = is_array($game['players'] ?? null) ? $game['players'] : [];
 
-            // Filter: keep picks with hrScore.score >= $min. Picks that
-            // haven't been scored by Agent 1 yet (score null) survive
-            // only when the slider is at 0 — anything above cuts them out.
+            // Filter: keep picks with score >= $min. Picks that haven't been
+            // scored yet (score null) survive only when the slider is at 0 —
+            // anything above cuts them out. Reads hrScore.score OR tdScore.score
+            // via the sport-agnostic helper.
             if ($min > 0) {
                 $players = array_values(array_filter($players, function ($p) use ($min) {
-                    $s = $p['hrScore']['score'] ?? null;
-                    return is_numeric($s) && (int) $s >= $min;
+                    if (! is_array($p)) {
+                        return false;
+                    }
+                    $s = $this->scoreKeyFor($p, 'score');
+                    return $s !== null && $s >= $min;
                 }));
             }
 
             // Sort DESC by the chosen key, nulls last, alpha tiebreak
             // for determinism.
             usort($players, function ($a, $b) use ($sortBy) {
-                $av = $a['hrScore'][$sortBy] ?? null;
-                $bv = $b['hrScore'][$sortBy] ?? null;
+                $av = is_array($a) ? $this->scoreKeyFor($a, $sortBy) : null;
+                $bv = is_array($b) ? $this->scoreKeyFor($b, $sortBy) : null;
 
                 if ($av === null && $bv === null) {
                     return strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
@@ -155,15 +218,35 @@ class Today extends Component
     /**
      * Fire a soft-nav to /flags/new with query params so FlagLog::mount can
      * pre-fill the form and trigger its weather + player + matchup fetches.
+     *
+     * MLB path: `player + team + mlb_id`.
+     * NFL path: `player + team + sport=NFL + position + espn_id` — no MLB id
+     *           exists so we pass through the ESPN id under its own key and
+     *           tag the sport so the flag form knows which stack to load.
      */
-    public function flagPlayer(string $playerName, string $team, ?int $mlbId = null): void
-    {
+    public function flagPlayer(
+        string $playerName,
+        string $team,
+        ?int $mlbId = null,
+        ?string $sport = null,
+        ?string $position = null,
+        ?int $espnId = null,
+    ): void {
         $params = [
             'player' => $playerName,
             'team'   => $team,
         ];
         if ($mlbId !== null && $mlbId > 0) {
             $params['mlb_id'] = $mlbId;
+        }
+        if ($sport !== null && $sport !== '') {
+            $params['sport'] = strtoupper($sport);
+        }
+        if ($position !== null && $position !== '') {
+            $params['position'] = $position;
+        }
+        if ($espnId !== null && $espnId > 0) {
+            $params['espn_id'] = $espnId;
         }
 
         $this->redirectRoute('flags.new', $params, navigate: true);
@@ -235,10 +318,12 @@ class Today extends Component
             }
         }
 
-        // Cross-game sort by HR score DESC. Picks without a score sink.
+        // Cross-game sort by composite score DESC. Reads hrScore.score for
+        // MLB and tdScore.score for NFL via the sport-agnostic helper. Picks
+        // without a score sink to the bottom.
         usort($all, function ($a, $b) {
-            $as = $a['hrScore']['score'] ?? -1;
-            $bs = $b['hrScore']['score'] ?? -1;
+            $as = $this->scoreKeyFor(is_array($a) ? $a : [], 'score') ?? -1.0;
+            $bs = $this->scoreKeyFor(is_array($b) ? $b : [], 'score') ?? -1.0;
             $cmp = $bs <=> $as;
             if ($cmp !== 0) {
                 return $cmp;

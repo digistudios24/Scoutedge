@@ -1,20 +1,29 @@
 @props([
-    'gameCount' => 0,        // MLB game count (small chip)
-    'minScore'  => 0,        // current Livewire minScore prop
-    'sortBy'    => 'score',  // current Livewire sortBy prop
+    'sport'     => 'MLB',     // current Livewire sport prop (MLB | NFL)
+    'gameCount' => 0,         // game count for the ACTIVE sport
+    'minScore'  => 0,         // current Livewire minScore prop
+    'sortBy'    => 'score',   // current Livewire sortBy prop
 ])
+
+@php
+    $sport = strtoupper((string) $sport);
+@endphp
 
 <div class="sticky top-0 z-30 -mx-6 px-6 py-3 bg-canvas/85 backdrop-blur border-b border-border-soft">
     <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 
-        {{-- Sport tabs --}}
+        {{-- Sport tabs — MLB + NFL are wired; NBA is still stubbed. --}}
         <div class="flex items-center gap-1.5">
             <button
                 type="button"
-                class="px-3 py-1.5 rounded-r7 text-micro uppercase tracking-widest font-semibold
-                    bg-green/15 text-green border border-green/40"
-                aria-pressed="true"
-            >MLB · {{ $gameCount }}</button>
+                wire:click="setSport('MLB')"
+                @class([
+                    'px-3 py-1.5 rounded-r7 text-micro uppercase tracking-widest font-semibold transition-colors',
+                    'bg-green/15 text-green border border-green/40'          => $sport === 'MLB',
+                    'bg-transparent text-text-mid border border-border-soft hover:border-border/80 hover:text-text' => $sport !== 'MLB',
+                ])
+                aria-pressed="{{ $sport === 'MLB' ? 'true' : 'false' }}"
+            >MLB{{ $sport === 'MLB' ? ' · ' . $gameCount : '' }}</button>
 
             <span
                 class="px-3 py-1.5 rounded-r7 text-micro uppercase tracking-widest
@@ -23,12 +32,17 @@
                 title="NBA opens Oct 22"
             >NBA · 0</span>
 
-            <span
-                class="px-3 py-1.5 rounded-r7 text-micro uppercase tracking-widest
-                    bg-transparent text-text-dim border border-border-soft cursor-not-allowed"
-                aria-disabled="true"
-                title="NFL — Sundays"
-            >NFL · 0</span>
+            <button
+                type="button"
+                wire:click="setSport('NFL')"
+                @class([
+                    'px-3 py-1.5 rounded-r7 text-micro uppercase tracking-widest font-semibold transition-colors',
+                    'bg-green/15 text-green border border-green/40'          => $sport === 'NFL',
+                    'bg-transparent text-text-mid border border-border-soft hover:border-border/80 hover:text-text' => $sport !== 'NFL',
+                ])
+                aria-pressed="{{ $sport === 'NFL' ? 'true' : 'false' }}"
+                title="Anytime TD picks"
+            >NFL{{ $sport === 'NFL' ? ' · ' . $gameCount : '' }}</button>
         </div>
 
         {{-- Filters --}}
@@ -49,7 +63,8 @@
                 </span>
             </label>
 
-            {{-- Sort dropdown --}}
+            {{-- Sort dropdown — labels swap per sport but option values stay
+                 stable so the Livewire wire model remains a single string. --}}
             <label class="flex items-center gap-2">
                 <span class="text-nano uppercase tracking-widest text-text-mid shrink-0">Sort</span>
                 <select
@@ -59,9 +74,14 @@
                            focus:outline-none focus:ring-2 focus:ring-green/60"
                     aria-label="Sort picks by"
                 >
-                    <option value="score">Score (high → low)</option>
-                    <option value="recentHr">Recent HR (high → low)</option>
-                    <option value="splitOps">Split OPS (high → low)</option>
+                    <option value="score">Score (high &rarr; low)</option>
+                    @if($sport === 'NFL')
+                        <option value="recentHr">Recent TD (high &rarr; low)</option>
+                        <option value="splitOps">Opp D rank (worst &rarr; best)</option>
+                    @else
+                        <option value="recentHr">Recent HR (high &rarr; low)</option>
+                        <option value="splitOps">Split OPS (high &rarr; low)</option>
+                    @endif
                 </select>
             </label>
         </div>

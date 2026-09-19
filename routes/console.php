@@ -40,3 +40,22 @@ Schedule::command('slate:warm')
     ->onOneServer()
     ->withoutOverlapping()
     ->runInBackground();
+
+// NFL /today cache-warmer. Runs Thursday and Sunday at 08:00 ET — the two
+// mornings whose kickoffs the slate router surfaces (TNF + Sunday games).
+// See WarmSlateCommand.
+Schedule::command('slate:warm --sport=nfl')
+    ->thursdays()
+    ->at('08:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+Schedule::command('slate:warm --sport=nfl')
+    ->sundays()
+    ->at('08:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();

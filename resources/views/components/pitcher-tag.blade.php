@@ -1,6 +1,7 @@
 @props([
-    'type' => 'NEUTRAL',   // ATTACK | TARGET | NEUTRAL | AVOID
-    'hr9'  => null,        // optional float — season HR/9 of the pitcher
+    'type'     => 'NEUTRAL',   // ATTACK | TARGET | NEUTRAL | AVOID
+    'hr9'      => null,        // optional float — season HR/9 of the pitcher (MLB)
+    'subtitle' => null,        // optional trailing string — e.g. NFL "#9 vs RB"
 ])
 
 @php
@@ -13,6 +14,7 @@
     ];
     $cfg = $palette[$t] ?? $palette['NEUTRAL'];
     $hr9Fmt = is_numeric($hr9) ? number_format((float) $hr9, 2, '.', '') : null;
+    $subFmt = ($subtitle !== null && trim((string) $subtitle) !== '') ? (string) $subtitle : null;
 @endphp
 
 <span
@@ -23,5 +25,7 @@
     <span>{{ $cfg['label'] }}</span>
     @if($hr9Fmt !== null)
         <span class="font-mono text-mono-nano opacity-80">· {{ $hr9Fmt }} HR/9</span>
+    @elseif($subFmt !== null)
+        <span class="font-mono text-mono-nano opacity-80">· {{ $subFmt }}</span>
     @endif
 </span>

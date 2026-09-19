@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
 use Illuminate\Console\Command;
 use Throwable;
@@ -9,21 +10,18 @@ use Throwable;
 /**
  * slate:warm — nightly cache-warmer for /today.
  *
- * TodaySlateService::slateFor() memoizes the whole slate (schedule + pitcher
- * stats + weather + batter profiles) in the cache for 30 minutes per date.
- * Left cold, the first owner visit of the day pays for every StatsAPI /
- * weather / roster hit — several seconds of blocking work behind the
- * Livewire response.
+ * TodaySlateService::slateFor() / NflTodaySlateService::slateFor() memoize
+ * the whole slate for 30 minutes per date. Left cold, the first owner visit
+ * of the day pays for every StatsAPI / ESPN / weather / roster hit —
+ * several seconds of blocking work behind the Livewire response.
  *
- * This command is fired by the Laravel scheduler at 08:00 America/New_York
- * (see bootstrap/app.php ->withSchedule). At that point the day's schedule
- * and probable-pitcher assignments are stable, so pre-fetching the slate
- * primes the cache before the owner opens the page. The first real visit is
- * a straight cache hit.
+ * The Laravel scheduler fires this command at 08:00 America/New_York:
+ *   · MLB — daily
+ *   · NFL — Thursday and Sunday (see routes/console.php)
  *
  * Best-effort by design: any throw is reported and returns FAILURE so the
  * scheduler surfaces the miss, but a cold cache is not a page-breaking
- * condition — TodaySlateService still renders on-demand.
+ * condition — the slate service still renders on-demand.
  */
 class WarmSlateCommand extends Command
 {
@@ -31,15 +29,21 @@ class WarmSlateCommand extends Command
 
     protected $description = 'Pre-fetches today\'s slate so /today loads instantly for the first user visit of the day.';
 
-    public function handle(TodaySlateService $slate): int
+    public function handle(): int
     {
-        $sport = (string) $this->option('sport');
+        $sport = strtolower((string) $this->option('sport'));
         $this->info("Warming {$sport} slate for ".now()->toDateString());
 
         $start = microtime(true);
 
         try {
-            $result = $slate->slateFor();
+            // Resolve the target slate service lazily so a broken MLB
+            // dependency graph doesn't sink an NFL warm (and vice versa).
+            $result = match ($sport) {
+                'nfl'   => app(NflTodaySlateService::class)->slateFor(),
+                default => app(TodaySlateService::class)->slateFor(),
+            };
+
             $count = is_array($result) ? count($result) : 0;
             $elapsed = (int) round((microtime(true) - $start) * 1000);
             $this->info("Warmed {$count} games in {$elapsed}ms.");

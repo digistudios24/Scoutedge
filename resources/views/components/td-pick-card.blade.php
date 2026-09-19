@@ -1,0 +1,215 @@
+@props([
+    'item'      => [],   // NflTodaySlateService player row + Agent 1 tdScore
+    'game'      => [],   // enclosing NFL game context (home_team, away_team, ...)
+    'itemIndex' => 0,    // stable index used to key the ANALYSIS drawer
+])
+
+@php
+    use App\Support\NflAssets;
+
+    $name     = (string) ($item['name'] ?? 'Unknown');
+    $team     = (string) ($item['team'] ?? '');
+    $position = $item['position'] ?? null;
+    $espnId   = $item['espn_id'] ?? null;
+    $isHome   = (bool) ($item['is_home'] ?? false);
+
+    // Opponent — from the player row when present, otherwise derive from the
+    // enclosing game payload so a slate service that omits `opponent` still
+    // renders correctly.
+    $opponent = $item['opponent']
+        ?? ($isHome ? ($game['away_team'] ?? null) : ($game['home_team'] ?? null));
+
+    $headshot = NflAssets::headshot(is_numeric($espnId) ? (int) $espnId : null);
+    $initials = NflAssets::initials($name);
+
+    // Agent 1's TdScore payload — same shape rules as HrScore. Every field
+    // is optional so the card degrades gracefully when a row hasn't been
+    // scored yet.
+    $td          = is_array($item['tdScore'] ?? null) ? $item['tdScore'] : [];
+    $score       = $td['score']           ?? null;
+    $tier        = $td['tier']            ?? null;
+    $medal       = $td['medal']           ?? null;
+    $recentTd    = $td['recentTd']        ?? null;
+    $oppDefRank  = $td['opponentDefRank'] ?? null;
+    $defenseTag  = (string) ($td['defenseTag'] ?? 'NEUTRAL');
+
+    // Tier ring: elite = green glow, target = amber, watch = dim, avoid = red.
+    $tierRing = match($tier) {
+        'elite'  => 'ring-2 ring-green/50',
+        'target' => 'ring-2 ring-amber/40',
+        'avoid'  => 'ring-2 ring-red/40',
+        default  => 'ring-1 ring-border-soft',
+    };
+
+    // Score tint mirrors the tier / raw score bucket.
+    $scoreTone = match(true) {
+        $tier === 'elite',  is_numeric($score) && $score >= 80 => 'text-green',
+        $tier === 'target', is_numeric($score) && $score >= 60 => 'text-amber',
+        $tier === 'avoid',  is_numeric($score) && $score < 40  => 'text-red',
+        default => 'text-text',
+    };
+
+    // Defense-tag pill subtitle — "#9 vs RB". Skip the "vs POS" leg when we
+    // don't know the position so we never render an empty "vs".
+    $rankLabel = is_numeric($oppDefRank) ? '#' . (int) $oppDefRank : null;
+    $tagSubtitle = null;
+    if ($rankLabel !== null && $position) {
+        $tagSubtitle = "{$rankLabel} vs {$position}";
+    } elseif ($rankLabel !== null) {
+        $tagSubtitle = $rankLabel;
+    } elseif ($position) {
+        $tagSubtitle = "vs {$position}";
+    }
+@endphp
+
+<article
+    class="relative rounded-r14 bg-slate/60 border border-border-soft {{ $tierRing }}
+           p-4 transition-colors focus-within:border-green/40 hover:border-border/80"
+    aria-label="{{ $name }} anytime touchdown pick"
+>
+    {{-- Row 1: headshot | identity | medal ------------------------------- --}}
+    <div class="flex items-start gap-3">
+
+        {{-- Player headshot (or initials fallback). Lazy-loaded so a full
+             NFL Sunday slate doesn't fire hundreds of CDN requests up-front. --}}
+        <div class="shrink-0">
+            @if($headshot)
+                <img
+                    src="{{ $headshot }}"
+                    alt="{{ $name }}"
+                    width="56" height="56"
+                    loading="lazy"
+                    class="w-14 h-14 rounded-full bg-slate-mid object-cover border border-border-soft"
+                />
+            @else
+                <div
+                    class="w-14 h-14 rounded-full bg-slate-mid flex items-center justify-center
+                           border border-border-soft"
+                    aria-label="{{ $name }} initials"
+                >
+                    <span class="font-mono text-mono-lg text-text-mid">{{ $initials }}</span>
+                </div>
+            @endif
+        </div>
+
+        {{-- Identity + medal --}}
+        <div class="min-w-0 flex-1">
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-card text-text font-semibold tracking-tight truncate">
+                        {{ $name }}
+                    </div>
+                    <div class="text-eyebrow uppercase text-text-mid mt-0.5 tracking-widest">
+                        <span class="font-mono">{{ $team }}</span>@if($position) · {{ $position }}@endif
+                    </div>
+                </div>
+
+                @if($medal)
+                    <x-pick-medal :type="$medal" class="shrink-0" />
+                @endif
+            </div>
+
+            {{-- vs Opposing Defense line --}}
+            @if($opponent)
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="text-nano uppercase tracking-widest text-text-dim">vs</span>
+                    <span class="text-meta text-text-strong truncate">
+                        <span class="font-mono">{{ $opponent }}</span> Defense
+                    </span>
+                </div>
+            @endif
+
+            {{-- Defense tag pill (ATTACK / TARGET / NEUTRAL / AVOID) --}}
+            <div class="mt-2">
+                <x-pitcher-tag :type="$defenseTag" :subtitle="$tagSubtitle" />
+            </div>
+        </div>
+    </div>
+
+    {{-- Row 2: stat tiles ------------------------------------------------ --}}
+    @php
+        $tiles = [];
+        if (is_numeric($score)) {
+            $tiles[] = [
+                'label' => 'Score',
+                'value' => (string) (int) $score,
+                'sub'   => $tier ? strtoupper((string) $tier) : null,
+                'tone'  => $scoreTone,
+            ];
+        }
+        if ($recentTd !== null) {
+            $tiles[] = [
+                'label' => 'Recent',
+                'value' => (string) (int) $recentTd . ' TD',
+                'sub'   => 'L3',
+                'tone'  => 'text-text',
+            ];
+        }
+        if ($oppDefRank !== null) {
+            $tiles[] = [
+                'label' => 'Opp D',
+                'value' => '#' . (int) $oppDefRank,
+                'sub'   => $position ? 'vs ' . $position : null,
+                'tone'  => 'text-text',
+            ];
+        }
+    @endphp
+
+    @if($tiles !== [])
+        <div class="mt-3 grid gap-2" style="grid-template-columns: repeat({{ count($tiles) }}, minmax(0, 1fr));">
+            @foreach($tiles as $tile)
+                <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                    <div class="text-nano uppercase tracking-widest text-text-dim">{{ $tile['label'] }}</div>
+                    <div class="mt-1 font-mono text-mono-lg {{ $tile['tone'] }} leading-none">
+                        {{ $tile['value'] }}
+                    </div>
+                    @if(! empty($tile['sub']))
+                        <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">
+                            {{ $tile['sub'] }}
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    {{-- Row 3: action buttons ------------------------------------------- --}}
+    <div class="mt-4 flex items-center justify-between gap-2">
+        <button
+            type="button"
+            wire:click="flagPlayer(
+                @js($name),
+                @js($team),
+                @js(null),
+                @js('NFL'),
+                @js($position),
+                @js(is_numeric($espnId) ? (int) $espnId : null)
+            )"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
+                text-nano uppercase tracking-widest font-semibold
+                bg-green/10 text-green border border-green/30
+                hover:bg-green/20 hover:border-green/50
+                transition-colors
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+            aria-label="Flag {{ $name }}"
+        >
+            <span aria-hidden="true">+</span>
+            <span>Flag</span>
+        </button>
+
+        <button
+            type="button"
+            wire:click="analyze({{ (int) $itemIndex }})"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
+                text-nano uppercase tracking-widest font-semibold
+                bg-transparent text-text-strong border border-border-soft
+                hover:border-border/80 hover:text-text
+                transition-colors
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-mid"
+            aria-label="Analysis for {{ $name }}"
+        >
+            <span aria-hidden="true">&#9432;</span>
+            <span>Analysis</span>
+        </button>
+    </div>
+</article>

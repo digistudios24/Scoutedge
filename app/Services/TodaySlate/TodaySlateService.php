@@ -10,6 +10,7 @@ use App\Models\Flag;
 use App\Services\BatterSplitsService;
 use App\Services\FlagService;
 use App\Services\Matchup\MlbMatchupService;
+use App\Services\MlbActiveRosterService;
 use App\Services\PitcherArsenalService;
 use App\Services\PlayerStatsService;
 use App\Services\Probability\ProbabilityEngine;
@@ -88,6 +89,7 @@ class TodaySlateService
         private readonly BatterSplitsService $batterSplits,
         private readonly HrScoreService $hrScoreService,
         private readonly PitcherArsenalService $pitcherArsenal,
+        private readonly MlbActiveRosterService $activeRoster,
     ) {
     }
 
@@ -160,6 +162,15 @@ class TodaySlateService
             // surface above alphabet-early bench bats.
             $homeHitters = $this->hittersForTeam($roster, $homeAbbr);
             $awayHitters = $this->hittersForTeam($roster, $awayAbbr);
+
+            // Filter out injured / optioned players. mlb.json is the full
+            // 40-man; the 26-man ACTIVE roster is fetched live per team and
+            // cached 1h. Empty result from the service = "no filter available"
+            // (StatsAPI hiccup) — we prefer to show every hitter over blanking
+            // the game.
+            $homeHitters = $this->filterToActive($homeHitters, $homeAbbr);
+            $awayHitters = $this->filterToActive($awayHitters, $awayAbbr);
+
             if ($homeHitters === [] && $awayHitters === []) {
                 continue;
             }
@@ -553,6 +564,30 @@ class TodaySlateService
             fn ($e) => $e['row'],
             array_slice($indexed, 0, $take),
         );
+    }
+
+    /**
+     * Intersect a roster-JSON hitter list with the team's live 26-man active
+     * roster so injured / optioned players never surface on the slate. When
+     * the active-roster service returns [] (transient StatsAPI failure or an
+     * unknown team code), we pass through the input unchanged — better to
+     * show a possibly-injured hitter than blank the entire team card.
+     *
+     * @param  array<int, array<string, mixed>>  $hitters
+     * @return array<int, array<string, mixed>>
+     */
+    private function filterToActive(array $hitters, string $teamCode): array
+    {
+        $activeIds = $this->activeRoster->getActiveMlbIds($teamCode);
+        if ($activeIds === []) {
+            return $hitters;
+        }
+        $activeSet = array_flip($activeIds); // O(1) membership
+
+        return array_values(array_filter($hitters, static function ($h) use ($activeSet) {
+            $mlbId = $h['mlb_id'] ?? null;
+            return is_numeric($mlbId) && isset($activeSet[(int) $mlbId]);
+        }));
     }
 
     /**

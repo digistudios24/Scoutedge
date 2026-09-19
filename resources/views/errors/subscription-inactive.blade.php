@@ -39,9 +39,9 @@
                 <p class="text-body text-text-mid leading-normal mt-3">
                     Reactivate via Whop, or contact
                     <a
-                        href="mailto:hello@scoutedge.example"
+                        href="mailto:digistudios24@gmail.com"
                         class="text-green hover:underline"
-                    >hello@scoutedge.example</a>.
+                    >digistudios24@gmail.com</a>.
                 </p>
 
                 @auth

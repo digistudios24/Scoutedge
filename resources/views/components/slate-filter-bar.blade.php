@@ -76,11 +76,11 @@
                 >
                     <option value="score">Score (high &rarr; low)</option>
                     @if($sport === 'NFL')
-                        <option value="recentHr">Recent TD (high &rarr; low)</option>
-                        <option value="splitOps">Opp D rank (worst &rarr; best)</option>
+                        <option value="recentHr">Recent TDs (high &rarr; low)</option>
+                        <option value="splitOps" title="Opponent's defensive rank vs this position — worst defenses first">Opponent D rank (worst &rarr; best)</option>
                     @else
-                        <option value="recentHr">Recent HR (high &rarr; low)</option>
-                        <option value="splitOps">Split OPS (high &rarr; low)</option>
+                        <option value="recentHr">Recent HRs (high &rarr; low)</option>
+                        <option value="splitOps" title="On-base Plus Slugging (OPS) vs the opposing pitcher's hand — higher is better">Batter OPS split (high &rarr; low)</option>
                     @endif
                 </select>
             </label>

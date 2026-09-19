@@ -113,7 +113,7 @@
     // SSOT amended 2026-09-11: only 1-day and 2-day windows exist.
     $windowRows = [
         ['label' => '1 day', 'rate' => $byWindow[1] ?? null],
-        ['label' => '2 day', 'rate' => $byWindow[2] ?? null],
+        ['label' => '2 days', 'rate' => $byWindow[2] ?? null],
     ];
 
     // ---- New: observation-type rows for Panel A. ---------------------

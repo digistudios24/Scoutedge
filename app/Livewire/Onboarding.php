@@ -72,9 +72,18 @@ class Onboarding extends Component
 
         $user = auth()->user();
 
-        $target = ($user && $user->role === 'owner')
-            ? route('flags.new')
-            : route('pick.today');
+        // Route to the surface the user actually has access to. Owners go to
+        // the flag entry form; active subscribers to the pick card; anyone
+        // else (new user, lapsed subscription) is bounced back through the
+        // /dashboard trampoline, which sends them home with a clean redirect
+        // instead of hitting subscriber-only middleware and getting a 403.
+        if ($user?->role === 'owner') {
+            $target = route('flags.new');
+        } elseif ($user?->role === 'subscriber' && in_array($user->subscription_status, ['active', 'trialing'], true)) {
+            $target = route('pick.today');
+        } else {
+            $target = route('dashboard');
+        }
 
         $this->redirect($target, navigate: true);
     }

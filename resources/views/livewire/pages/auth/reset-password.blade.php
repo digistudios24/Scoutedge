@@ -65,7 +65,7 @@ new #[Layout('layouts.guest')] class extends Component
 
 <div>
     <div class="text-center mb-6">
-        <x-eyebrow color="green" class="mb-2">New passphrase</x-eyebrow>
+        <x-eyebrow color="green" class="mb-2">New password</x-eyebrow>
         <h2 class="text-card-lg text-text">Set it.</h2>
     </div>
 

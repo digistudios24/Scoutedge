@@ -128,7 +128,7 @@
         <div class="grid grid-cols-2 gap-2.5">
             {{-- DvP tile ------------------------------------------------- --}}
             <div class="rounded-r10 border border-border bg-slate-mid px-3 py-2.5">
-                <div class="text-nano uppercase text-text-dim">DvP proxy</div>
+                <div class="text-nano uppercase text-text-dim" title="Defense vs Position — points allowed by opponent to this position, per game">Defense vs Pos</div>
                 <div class="mt-1 flex items-baseline gap-1.5">
                     <span class="font-mono text-mono-lg text-text">{{ $fmt1($dvp) }}</span>
                     @if($dvpArrow)

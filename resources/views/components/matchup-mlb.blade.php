@@ -185,7 +185,7 @@
                     @elseif($parkIdx < 100)
                         ({{ $parkIdx - 100 }})
                     @else
-                        (NEU)
+                        (neutral)
                     @endif
                 </span>
             </span>

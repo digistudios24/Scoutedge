@@ -172,6 +172,7 @@
                     @php $on = (bool) ($this->sport_data[$f['key']] ?? false); @endphp
                     <button
                         type="button"
+                        wire:key="factor-{{ $sportValue }}-{{ $f['key'] }}"
                         wire:click="toggleFactor('{{ $f['key'] }}')"
                         aria-pressed="{{ $on ? 'true' : 'false' }}"
                         aria-describedby="factor-hint-{{ $f['key'] }}"
@@ -459,7 +460,7 @@
                     type="text"
                     wire:model.blur="position"
                     maxlength="6"
-                    placeholder="Pos (DH)"
+                    placeholder="{{ $sportValue === 'MLB' ? 'Pos (DH)' : ($sportValue === 'NBA' ? 'Pos (SG)' : 'Pos (WR)') }}"
                     aria-label="Position"
                     class="w-full px-3 py-2 bg-slate border border-border rounded-r10
                         font-mono text-mono-sm uppercase tracking-[0.06em] text-text-mid
@@ -641,7 +642,7 @@
                 maxlength="200"
                 rows="4"
                 required
-                placeholder="What did you see? Bat speed, timing, matchup, weather…"
+                placeholder="{{ $sportValue === 'MLB' ? 'What did you see? Bat speed, timing, matchup, weather…' : ($sportValue === 'NBA' ? 'What did you see? Shot form, spacing, matchup, minutes…' : 'What did you see? Route, snaps, matchup, script…') }}"
                 aria-label="Observation"
                 class="w-full px-4 py-4 bg-slate border border-border-soft rounded-r12
                     text-[15px] leading-[1.5] text-text placeholder:text-text-dim

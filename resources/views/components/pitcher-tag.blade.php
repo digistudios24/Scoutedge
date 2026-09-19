@@ -7,10 +7,14 @@
 @php
     $t = strtoupper((string) $type);
     $palette = [
-        'ATTACK'  => ['cls' => 'bg-red/15 text-red border-red/40',       'label' => 'ATTACK'],
-        'TARGET'  => ['cls' => 'bg-amber/15 text-amber border-amber/40', 'label' => 'TARGET'],
+        // ATTACK = green (the hitter should attack — pitcher/defense gives up
+        // lots of HRs/TDs). AVOID = red (skip — matchup is bad for the hitter).
+        // This matches the semantics HrScoreService/TdScoreService encode and
+        // the color language pick-analysis-drawer already uses.
+        'ATTACK'  => ['cls' => 'bg-green/15 text-green-dim border-green/30', 'label' => 'ATTACK'],
+        'TARGET'  => ['cls' => 'bg-amber/15 text-amber border-amber/40',     'label' => 'TARGET'],
         'NEUTRAL' => ['cls' => 'bg-slate-mid/60 text-text-mid border-border-soft', 'label' => 'NEUTRAL'],
-        'AVOID'   => ['cls' => 'bg-green/15 text-green-dim border-green/30', 'label' => 'AVOID'],
+        'AVOID'   => ['cls' => 'bg-red/15 text-red border-red/40',           'label' => 'AVOID'],
     ];
     $cfg = $palette[$t] ?? $palette['NEUTRAL'];
     $hr9Fmt = is_numeric($hr9) ? number_format((float) $hr9, 2, '.', '') : null;

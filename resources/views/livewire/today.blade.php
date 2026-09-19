@@ -100,6 +100,7 @@
                             $rank      = $topPick['_rank'] ?? null;
                             $flatIdx   = $topPick['_flatIndex'] ?? 0;
                             $topGame   = $topPick['_game'] ?? [];
+                            $topKey    = 'top-'.$sport.'-'.$flatIdx.'-'.($topPick['name'] ?? '');
                             $medalType = $topPick['hrScore']['medal']
                                        ?? $topPick['tdScore']['medal']
                                        ?? null;
@@ -119,7 +120,7 @@
                              number and a tier label. Top 3 get a real glow + gradient
                              ribbon; 4-10 get the green ScoutEdge accent so they still
                              read as "ranked" without hijacking the podium colors. --}}
-                        <div class="flex items-stretch gap-3 group">
+                        <div wire:key="{{ $topKey }}" class="flex items-stretch gap-3 group">
 
                             {{-- RANK RAIL --}}
                             <div class="relative flex-shrink-0 w-16 sm:w-20 flex flex-col items-center justify-center py-3">
@@ -189,9 +190,10 @@
             @foreach ($slate as $game)
                 @php
                     $players = $game['players'] ?? [];
+                    $gameKey = 'game-'.$sport.'-'.($game['game_id'] ?? $loop->index);
                 @endphp
 
-                <section class="rounded-r14 border border-border-soft bg-slate/30 overflow-hidden">
+                <section wire:key="{{ $gameKey }}" class="rounded-r14 border border-border-soft bg-slate/30 overflow-hidden">
 
                     @if($isNfl)
                         <x-nfl-game-header-card :game="$game" />
@@ -211,19 +213,22 @@
                     @else
                         <div class="p-3 space-y-3">
                             @foreach ($players as $player)
-                                @if($isNfl)
-                                    <x-td-pick-card
-                                        :item="$player"
-                                        :game="$game"
-                                        :item-index="$flatIndex"
-                                    />
-                                @else
-                                    <x-hr-pick-card
-                                        :item="$player"
-                                        :game="$game"
-                                        :item-index="$flatIndex"
-                                    />
-                                @endif
+                                @php $playerKey = 'pick-'.$sport.'-'.$flatIndex.'-'.($player['name'] ?? ''); @endphp
+                                <div wire:key="{{ $playerKey }}">
+                                    @if($isNfl)
+                                        <x-td-pick-card
+                                            :item="$player"
+                                            :game="$game"
+                                            :item-index="$flatIndex"
+                                        />
+                                    @else
+                                        <x-hr-pick-card
+                                            :item="$player"
+                                            :game="$game"
+                                            :item-index="$flatIndex"
+                                        />
+                                    @endif
+                                </div>
                                 @php $flatIndex++; @endphp
                             @endforeach
                         </div>

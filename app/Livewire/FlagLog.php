@@ -201,13 +201,29 @@ class FlagLog extends Component
             ->toDateString();
 
         // Create-mode query-string prefill. The Today slate links here with
-        // ?player=Aaron+Judge&team=NYY&mlb_id=592450; pre-fill the props and
-        // kick the side-effect fetches (weather + matchup + player stats) so
-        // the form lands ready-to-scan rather than empty.
+        // ?player=Aaron+Judge&team=NYY&mlb_id=592450 (MLB) or
+        // ?player=Patrick+Mahomes&team=KC&sport=NFL&position=QB&espn_id=3139477
+        // (NFL); pre-fill the props and kick the side-effect fetches so the
+        // form lands ready-to-scan rather than empty.
         if (($flag === null || ! $flag->exists) && request()->isMethod('GET')) {
-            $qPlayer = request()->query('player');
-            $qTeam   = request()->query('team');
-            $qMlbId  = request()->query('mlb_id');
+            $qPlayer   = request()->query('player');
+            $qTeam     = request()->query('team');
+            $qMlbId    = request()->query('mlb_id');
+            $qSport    = request()->query('sport');
+            $qPosition = request()->query('position');
+
+            // Sport MUST be resolved BEFORE any side-effect that branches
+            // on sport (fetchWeatherFor, fetchPlayerStats) so an NFL link
+            // isn't handled through the MLB code path.
+            if (is_string($qSport) && trim($qSport) !== '') {
+                $candidate = strtoupper(trim($qSport));
+                if (in_array($candidate, Sport::values(), true)) {
+                    $this->sport = Sport::from($candidate);
+                    // Reset the factor template for the new sport so
+                    // MLB defaults don't linger on an NFL form.
+                    $this->sport_data = $this->emptyFactorMap($this->sport);
+                }
+            }
 
             if (is_string($qPlayer) && trim($qPlayer) !== '') {
                 $this->player_name = trim($qPlayer);
@@ -215,22 +231,26 @@ class FlagLog extends Component
             if (is_string($qTeam) && trim($qTeam) !== '') {
                 $this->team = strtoupper(trim($qTeam));
             }
+            if (is_string($qPosition) && trim($qPosition) !== '') {
+                $this->position = strtoupper(trim($qPosition));
+            }
             if (is_numeric($qMlbId) && (int) $qMlbId > 0) {
                 $this->mlbId = (int) $qMlbId;
                 // Fire the same side-effect fetches the Livewire hooks would
-                // fire on a manual set. Best-effort — failures are swallowed
-                // by the individual methods.
+                // fire on a manual set. Best-effort — a failure just means the
+                // stats card stays hidden. Report so upstream telemetry
+                // still sees the miss instead of the failure disappearing.
                 try {
                     $this->fetchPlayerStats();
                 } catch (\Throwable $e) {
-                    // no-op
+                    report($e);
                 }
             }
             if ($this->team !== '') {
                 try {
                     $this->updatedTeam($this->team);
                 } catch (\Throwable $e) {
-                    // no-op
+                    report($e);
                 }
             }
         }

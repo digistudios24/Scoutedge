@@ -8,27 +8,29 @@
     // ---- Factor label map (union of the three sports; label lookup only).
     // Kept inline because the labels are display-only and the source of
     // truth (FlagLog::factorKeys) is a render-order structure, not a map.
+    // Plain-English labels aligned with FlagLog::factorKeys() so a factor
+    // chip on the record reads the same as the toggle that produced it.
     $factorLabels = [
         // MLB
-        'platoon_advantage'         => 'Platoon',
-        'pitcher_fb_rate_favorable' => 'Pitcher FB%',
-        'pitcher_hr9_favorable'     => 'Pitcher HR/9',
-        'bullpen_favorable'         => 'Bullpen',
-        'park_hr_factor_favorable'  => 'Park HR',
-        'wind_out'                  => 'Wind out',
-        'temperature_favorable'     => 'Temp',
+        'platoon_advantage'         => 'Platoon edge',
+        'pitcher_fb_rate_favorable' => 'Fly-ball pitcher',
+        'pitcher_hr9_favorable'     => 'HR-prone pitcher',
+        'bullpen_favorable'         => 'Weak bullpen',
+        'park_hr_factor_favorable'  => "Hitter's park",
+        'wind_out'                  => 'Wind blowing out',
+        'temperature_favorable'     => 'Warm weather',
         // NBA
-        'opponent_dvp_favorable'    => 'DvP',
-        'pace_favorable'            => 'Pace',
-        'rest_favorable'            => 'Rest',
-        'minutes_context_favorable' => 'Minutes up',
+        'opponent_dvp_favorable'    => 'Weak defense',
+        'pace_favorable'            => 'Fast pace',
+        'rest_favorable'            => 'Well-rested',
+        'minutes_context_favorable' => 'More minutes',
         // NFL
-        'opponent_def_favorable'    => 'Opp D',
-        'snap_trend_favorable'      => 'Snaps up',
-        'game_script_favorable'     => 'Game script',
-        'share_trend_favorable'     => 'Share up',
+        'opponent_def_favorable'    => 'Weak defense',
+        'snap_trend_favorable'      => 'More snaps',
+        'game_script_favorable'     => 'Game script fits',
+        'share_trend_favorable'     => 'Bigger role',
         // Shared
-        'matchup_notes_favorable'   => 'Obs edge',
+        'matchup_notes_favorable'   => 'You saw something',
     ];
 
     // ---- Verdict-badge visuals (mirrors x-flag-card.verdict-badge but
@@ -79,6 +81,10 @@
         <div>
             <x-eyebrow color="dim" class="mb-2">Record</x-eyebrow>
             <h1 class="text-title text-text">Past reads.</h1>
+            <p class="text-meta text-text-mid mt-1 leading-snug">
+                Model = your rule-based score at flag time.
+                CLV = closing-line value (odds at flag vs. close). Green means you beat the market.
+            </p>
         </div>
         <div class="text-right shrink-0">
             <x-mono-number size="xl" color="text" class="leading-none">
@@ -171,10 +177,18 @@
     @if($flags->isEmpty())
         <div class="px-6 pt-6">
             <div class="rounded-r14 border border-border-soft bg-slate/60 px-5 py-8 text-center">
-                <div class="text-text-mid text-body leading-relaxed">
+                <div class="text-text-mid text-body leading-relaxed mb-5">
                     No decided flags yet.<br />
                     File a few, mark some verdicts, come back.
                 </div>
+                <a
+                    href="{{ route('flags.new') }}"
+                    wire:navigate
+                    class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-green/15 text-green border border-green/40 rounded-r10 text-meta uppercase font-semibold tracking-widest hover:bg-green/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+                >
+                    <span aria-hidden="true">+</span>
+                    File your first flag
+                </a>
             </div>
         </div>
     @else

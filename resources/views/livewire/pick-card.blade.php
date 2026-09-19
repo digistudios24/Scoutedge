@@ -9,7 +9,7 @@
             </div>
             <button
                 type="button"
-                onclick="if (navigator.share) { navigator.share({title:'Today’s Card', url: window.location.href}) } else { navigator.clipboard.writeText(window.location.href) }"
+                onclick="if (navigator.share) { navigator.share({title:'Today\'s Card', url: window.location.href}) } else { navigator.clipboard.writeText(window.location.href) }"
                 class="text-micro text-text-dim hover:text-text uppercase tracking-widest mt-1"
                 aria-label="Share today's card"
             >

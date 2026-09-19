@@ -732,7 +732,7 @@ footer {
         <div class="middle"><div class="glyph">30s</div></div>
         <div class="body">
           <h4>File a flag.</h4>
-          <p>Player, sport, what you saw, confidence tier, window. One thumb. Live the moment you tap file.</p>
+          <p>Player, sport, what you saw, confidence tier, window. One thumb. Live the moment you tap File.</p>
         </div>
       </div>
 
@@ -871,9 +871,14 @@ footer {
       <span style="color:var(--text-dim); margin-left:8px;">· v0.1 · 2026</span>
     </div>
     <div class="foot-links">
-      <a href="{{ url('/design-system') }}">Design system</a>
       <a href="#how">How it works</a>
+      <a href="#picks">Picks</a>
       <a href="#principles">Principles</a>
+      @auth
+        <a href="{{ url('/dashboard') }}">Dashboard</a>
+      @else
+        <a href="{{ route('login') }}">Log in</a>
+      @endauth
     </div>
   </div>
 </footer>

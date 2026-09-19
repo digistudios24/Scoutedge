@@ -41,21 +41,19 @@ Schedule::command('slate:warm')
     ->withoutOverlapping()
     ->runInBackground();
 
-// NFL /today cache-warmer. Runs Thursday and Sunday at 08:00 ET — the two
-// mornings whose kickoffs the slate router surfaces (TNF + Sunday games).
-// See WarmSlateCommand.
-Schedule::command('slate:warm --sport=nfl')
-    ->thursdays()
-    ->at('08:00')
-    ->timezone(config('scoutedge.timezone'))
-    ->onOneServer()
-    ->withoutOverlapping()
-    ->runInBackground();
-
-Schedule::command('slate:warm --sport=nfl')
-    ->sundays()
-    ->at('08:00')
-    ->timezone(config('scoutedge.timezone'))
-    ->onOneServer()
-    ->withoutOverlapping()
-    ->runInBackground();
+// NFL /today cache-warmer. Runs Thu / Fri / Sat / Sun / Mon at 08:00 ET so
+// every day that could show a slate (TNF, Sunday preview, Sunday live, MNF)
+// lands on a warm cache. NFL first-fetch is 30-60s because it's ~30 team
+// rosters + ~200 player game logs across ESPN — a cold hit mid-week feels
+// broken even though it isn't. Blanketing 5 mornings costs ~10 API calls a
+// day (each service is cache-first) and buys instant loads every day. See
+// WarmSlateCommand.
+foreach (['thursdays', 'fridays', 'saturdays', 'sundays', 'mondays'] as $dayMethod) {
+    Schedule::command('slate:warm --sport=nfl')
+        ->{$dayMethod}()
+        ->at('08:00')
+        ->timezone(config('scoutedge.timezone'))
+        ->onOneServer()
+        ->withoutOverlapping()
+        ->runInBackground();
+}

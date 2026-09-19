@@ -44,9 +44,22 @@
          wire:loading.delay.long so cache-hit renders never flash it.
          ===================================================================== --}}
     <div wire:loading.delay.long class="text-center py-16">
-        <div class="inline-flex items-center gap-3 text-text-mid">
-            <div class="w-4 h-4 border-2 border-green border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
-            <span class="text-meta uppercase tracking-widest">Loading tonight's slate…</span>
+        <div class="inline-flex flex-col items-center gap-3 text-text-mid px-6 max-w-lg mx-auto">
+            <div class="flex items-center gap-3">
+                <div class="w-4 h-4 border-2 border-green border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
+                <span class="text-meta uppercase tracking-widest">
+                    @if($isNfl)
+                        Loading NFL slate…
+                    @else
+                        Loading tonight's slate…
+                    @endif
+                </span>
+            </div>
+            @if($isNfl)
+                <p class="text-meta text-text-dim leading-snug">
+                    First NFL load of the day can take up to a minute — we're pulling every team roster + recent-form + defense stats from ESPN. Won't take this long next time.
+                </p>
+            @endif
         </div>
     </div>
 

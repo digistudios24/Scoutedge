@@ -155,145 +155,61 @@ class TodaySlateService
             $homeAbbr = $game['home_abbr'];
             $awayAbbr = $game['away_abbr'];
 
-            $teamHitters = $this->hittersForTeam($roster, $homeAbbr);
-            if ($teamHitters === []) {
+            // Star-power sort per team: fetch every hitter's BatterProfile in
+            // one Http::pool round-trip and rank by ISO desc so real HR threats
+            // surface above alphabet-early bench bats.
+            $homeHitters = $this->hittersForTeam($roster, $homeAbbr);
+            $awayHitters = $this->hittersForTeam($roster, $awayAbbr);
+            if ($homeHitters === [] && $awayHitters === []) {
                 continue;
             }
 
-            // Star-power sort: fetch every hitter's BatterProfile in one
-            // Http::pool round-trip, then rank by ISO desc so real HR
-            // threats (Soto, Judge, Alonso) surface above alphabet-early
-            // bench bats. Nulls (rookies / call-ups without a season line)
-            // sort last but stay in the pool. See TodaySlateStarSortTest.
-            $profiles = $this->fetchBatterProfilesFor($teamHitters);
-            $players = $this->rankByStarPower($teamHitters, $profiles, self::PLAYERS_PER_GAME);
+            $homeProfiles = $this->fetchBatterProfilesFor($homeHitters);
+            $awayProfiles = $this->fetchBatterProfilesFor($awayHitters);
+            $homePlayers  = $this->rankByStarPower($homeHitters, $homeProfiles, self::PLAYERS_PER_GAME);
+            $awayPlayers  = $this->rankByStarPower($awayHitters, $awayProfiles, self::PLAYERS_PER_GAME);
 
-            // Cache-worthy context once per home team:
+            // Park + weather are shared by BOTH sides — they're playing in
+            // the home team's stadium.
             $parkFavorable = MlbStadiums::parkHrIndex($homeAbbr) >= 105;
-
             $weather = null;
             try {
                 $weather = $this->weather->forStadium($homeAbbr);
             } catch (Throwable $e) {
                 $weather = null;
             }
-
             $windOut = $weather?->blowing_out === true;
-            $tempFav = $weather !== null
-                && $weather->temperature_f >= 70.0;
+            $tempFav = $weather !== null && $weather->temperature_f >= 70.0;
 
-            // Fetch matchup context ONCE per home team using a probe flag.
-            $matchupCtx = null;
-            try {
-                $probe = new Flag();
-                $probe->sport = Sport::MLB;
-                $probe->team = $homeAbbr;
-                $probe->player_name = 'probe';
-                $probe->flagged_date = $dateStr;
-                $matchupCtx = $this->matchup->forFlag($probe);
-            } catch (Throwable $e) {
-                $matchupCtx = null;
-            }
+            // Fetch BOTH pitcher matchup contexts. Home hitters face the AWAY
+            // starter; away hitters face the HOME starter — need both.
+            $awayPitcherCtx = $this->fetchMatchupContext($homeAbbr, $dateStr); // pitcher facing home = away starter
+            $homePitcherCtx = $this->fetchMatchupContext($awayAbbr, $dateStr); // pitcher facing away = home starter
 
-            $pitcherHr9Fav = false;
-            $pitcherFbFav = false;
-            $pitcherHrPer9 = $matchupCtx?->season_hr9;
-            if ($matchupCtx !== null) {
-                if ($matchupCtx->season_hr9 !== null
-                    && $matchupCtx->season_hr9 >= self::PITCHER_HR9_FAVORABLE_MIN) {
-                    $pitcherHr9Fav = true;
-                }
-                foreach ($matchupCtx->pitch_mix as $row) {
-                    if (($row['pitch'] ?? null) === 'Fastball'
-                        && ((float) ($row['usage_pct'] ?? 0)) >= self::PITCHER_FB_FAVORABLE_MIN) {
-                        $pitcherFbFav = true;
-                        break;
-                    }
-                }
-            }
+            // Score home hitters vs AWAY starter, then away hitters vs HOME
+            // starter — same helper, different pitcher context per side.
+            $homeScored = $this->scoreHittersVsPitcher(
+                players:       $homePlayers,
+                profiles:      $homeProfiles,
+                pitcherCtx:    $awayPitcherCtx,
+                pitcherHand:   $game['starter_away_hand'],
+                parkFavorable: $parkFavorable,
+                windOut:       $windOut,
+                tempFav:       $tempFav,
+            );
+            $awayScored = $this->scoreHittersVsPitcher(
+                players:       $awayPlayers,
+                profiles:      $awayProfiles,
+                pitcherCtx:    $homePitcherCtx,
+                pitcherHand:   $game['starter_home_hand'],
+                parkFavorable: $parkFavorable,
+                windOut:       $windOut,
+                tempFav:       $tempFav,
+            );
 
-            // The pitcher facing home hitters is the AWAY starter — feed
-            // that hand into the pseudo-flag so the batter-level handedness
-            // modifier can fire.
-            $pitcherHand = $game['starter_away_hand'];
+            $scored = array_merge($homeScored, $awayScored);
 
-            $scored = [];
-            foreach ($players as $p) {
-                $mlbId = isset($p['mlb_id']) ? (int) $p['mlb_id'] : 0;
-
-                // Reuse the profile fetched by fetchBatterProfilesFor()
-                // above — do NOT double-fetch. mlb.json has no projected
-                // lineup index, so lineupSpot stays null (the powerTier +
-                // handedness lifts still apply).
-                $batterProfile = $profiles[$mlbId] ?? null;
-
-                $draft = $this->draftFlagFor(
-                    $p,
-                    $parkFavorable,
-                    $windOut,
-                    $tempFav,
-                    $pitcherHr9Fav,
-                    $pitcherFbFav,
-                    $pitcherHand,
-                );
-
-                $result = null;
-                try {
-                    $result = $this->probability->computeForWithBatter($draft, $batterProfile);
-                    $score = $result->score;
-                    $topMods = $this->topModifierLabels($result->modifiers, 3);
-                } catch (Throwable $e) {
-                    $score = null;
-                    $topMods = [];
-                }
-
-                // Compose the propalytics-style HR score. Never throws: any
-                // upstream miss (null recent form / null splits / null pitcher
-                // HR/9) collapses into the base probability without lifts.
-                $hrScore = null;
-                if ($result !== null) {
-                    $recent = null;
-                    $splits = null;
-                    if ($mlbId > 0) {
-                        try {
-                            $recent = $this->recentForm->getRecentForm($mlbId);
-                        } catch (Throwable $e) {
-                            $recent = null;
-                        }
-                        try {
-                            $splits = $this->batterSplits->getSplits($mlbId);
-                        } catch (Throwable $e) {
-                            $splits = null;
-                        }
-                    }
-                    try {
-                        $hrScore = $this->hrScoreService->compute(
-                            $result,
-                            $recent,
-                            $splits,
-                            $pitcherHrPer9,
-                            in_array($pitcherHand, ['L', 'R'], true) ? $pitcherHand : 'U',
-                            $batterProfile?->bats ?? 'R',
-                        );
-                    } catch (Throwable $e) {
-                        $hrScore = null;
-                    }
-                }
-
-                $scored[] = [
-                    'name'              => (string) $p['name'],
-                    'mlb_id'            => isset($p['mlb_id']) ? (int) $p['mlb_id'] : null,
-                    'team'              => (string) $p['team'],
-                    'position'          => isset($p['pos']) ? (string) $p['pos'] : null,
-                    'position_hand'     => $batterProfile?->bats,
-                    'probability_score' => $score,
-                    'top_modifiers'     => $topMods,
-                    'batter'            => $this->batterPayload($batterProfile, $pitcherHand),
-                    'hrScore'           => $this->hrScorePayload($hrScore),
-                ];
-            }
-
-            // Sort desc by score (null last).
+            // Sort combined desc by score (null last).
             usort($scored, function ($a, $b) {
                 $as = $a['probability_score'];
                 $bs = $b['probability_score'];
@@ -309,24 +225,13 @@ class TodaySlateService
                 return $bs <=> $as;
             });
 
-            // Prefetch the AWAY starter's pitch arsenal so the /today analysis
-            // drawer renders instantly without a second HTTP hop when the
-            // owner taps ANALYSIS. Service is cached 6h per pitcher, so this
-            // is a no-op on repeat slate builds within the day. Null / failure
-            // maps to `starter_away_arsenal => null` and the drawer omits the
-            // section.
-            $awayArsenalPayload = null;
-            $awayStarterId = $game['starter_away_mlb_id'] ?? null;
-            if (is_int($awayStarterId) && $awayStarterId > 0) {
-                try {
-                    $arsenal = $this->pitcherArsenal->getArsenal($awayStarterId);
-                    if ($arsenal !== null) {
-                        $awayArsenalPayload = $arsenal->toLivewire();
-                    }
-                } catch (Throwable $e) {
-                    $awayArsenalPayload = null;
-                }
-            }
+            // Prefetch BOTH starters' arsenals so the /today analysis drawer
+            // renders instantly without a second HTTP hop, whether the tapped
+            // hitter is HOME (facing the away starter) or AWAY (facing the
+            // home starter). PitcherArsenalService is cached 6h so repeat
+            // builds are a no-op. Null / failure → drawer omits the section.
+            $awayArsenalPayload = $this->fetchArsenalPayload($game['starter_away_mlb_id'] ?? null);
+            $homeArsenalPayload = $this->fetchArsenalPayload($game['starter_home_mlb_id'] ?? null);
 
             $slate[] = [
                 'home_team'             => $homeAbbr,
@@ -334,10 +239,12 @@ class TodaySlateService
                 'starter_home'          => $game['starter_home'],
                 'starter_home_hand'     => $game['starter_home_hand'],
                 'starter_home_mlb_id'   => $game['starter_home_mlb_id'] ?? null,
+                'starter_home_hr9'      => $homePitcherCtx?->season_hr9,
+                'starter_home_arsenal'  => $homeArsenalPayload,
                 'starter_away'          => $game['starter_away'],
                 'starter_away_hand'     => $game['starter_away_hand'],
                 'starter_away_mlb_id'   => $game['starter_away_mlb_id'] ?? null,
-                'starter_away_hr9'      => $pitcherHrPer9,
+                'starter_away_hr9'      => $awayPitcherCtx?->season_hr9,
                 'starter_away_arsenal'  => $awayArsenalPayload,
                 'players'               => $scored,
             ];
@@ -646,6 +553,155 @@ class TodaySlateService
             fn ($e) => $e['row'],
             array_slice($indexed, 0, $take),
         );
+    }
+
+    /**
+     * Fetch a pitcher's arsenal as a Livewire-ready payload. Wraps
+     * PitcherArsenalService with the null-guard + try/catch every caller in
+     * this file needs. Cached inside the service (6h TTL) so repeat calls
+     * within the day are free.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function fetchArsenalPayload(?int $pitcherMlbId): ?array
+    {
+        if (! is_int($pitcherMlbId) || $pitcherMlbId <= 0) {
+            return null;
+        }
+        try {
+            $arsenal = $this->pitcherArsenal->getArsenal($pitcherMlbId);
+            return $arsenal?->toLivewire();
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Fetch the MlbMatchupContext for a team's own STARTER — i.e. the pitcher
+     * who is opposing hitters from the OTHER side. Cached inside MatchupService
+     * (3h TTL) so calling it once per team per game is cheap. Returns null on
+     * any failure so a bad ESPN response doesn't kill the whole slate.
+     */
+    private function fetchMatchupContext(string $teamForContext, string $dateStr): ?\App\Dtos\MlbMatchupContext
+    {
+        try {
+            $probe = new Flag();
+            $probe->sport = Sport::MLB;
+            $probe->team = $teamForContext;
+            $probe->player_name = 'probe';
+            $probe->flagged_date = $dateStr;
+            return $this->matchup->forFlag($probe);
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Score every hitter in `$players` against a specific pitcher's matchup
+     * context. Extracted from buildSlate() so it can be called once for the
+     * home lineup (facing the away starter) and once for the away lineup
+     * (facing the home starter). Each pitcher has its own HR/9, pitch mix,
+     * and hand.
+     *
+     * @param  array<int, array<string, mixed>>  $players
+     * @param  array<int, ?\App\Dtos\BatterProfile>  $profiles  keyed by mlb_id
+     * @return array<int, array<string, mixed>>  scored slate items ready for merge
+     */
+    private function scoreHittersVsPitcher(
+        array $players,
+        array $profiles,
+        ?\App\Dtos\MlbMatchupContext $pitcherCtx,
+        ?string $pitcherHand,
+        bool $parkFavorable,
+        bool $windOut,
+        bool $tempFav,
+    ): array {
+        $pitcherHr9Fav = false;
+        $pitcherFbFav  = false;
+        $pitcherHrPer9 = $pitcherCtx?->season_hr9;
+        if ($pitcherCtx !== null) {
+            if ($pitcherCtx->season_hr9 !== null
+                && $pitcherCtx->season_hr9 >= self::PITCHER_HR9_FAVORABLE_MIN) {
+                $pitcherHr9Fav = true;
+            }
+            foreach ($pitcherCtx->pitch_mix as $row) {
+                if (($row['pitch'] ?? null) === 'Fastball'
+                    && ((float) ($row['usage_pct'] ?? 0)) >= self::PITCHER_FB_FAVORABLE_MIN) {
+                    $pitcherFbFav = true;
+                    break;
+                }
+            }
+        }
+
+        $scored = [];
+        foreach ($players as $p) {
+            $mlbId = isset($p['mlb_id']) ? (int) $p['mlb_id'] : 0;
+            $batterProfile = $profiles[$mlbId] ?? null;
+
+            $draft = $this->draftFlagFor(
+                $p,
+                $parkFavorable,
+                $windOut,
+                $tempFav,
+                $pitcherHr9Fav,
+                $pitcherFbFav,
+                $pitcherHand,
+            );
+
+            $result = null;
+            try {
+                $result = $this->probability->computeForWithBatter($draft, $batterProfile);
+                $score = $result->score;
+                $topMods = $this->topModifierLabels($result->modifiers, 3);
+            } catch (Throwable $e) {
+                $score = null;
+                $topMods = [];
+            }
+
+            $hrScore = null;
+            if ($result !== null) {
+                $recent = null;
+                $splits = null;
+                if ($mlbId > 0) {
+                    try {
+                        $recent = $this->recentForm->getRecentForm($mlbId);
+                    } catch (Throwable $e) {
+                        $recent = null;
+                    }
+                    try {
+                        $splits = $this->batterSplits->getSplits($mlbId);
+                    } catch (Throwable $e) {
+                        $splits = null;
+                    }
+                }
+                try {
+                    $hrScore = $this->hrScoreService->compute(
+                        $result,
+                        $recent,
+                        $splits,
+                        $pitcherHrPer9,
+                        in_array($pitcherHand, ['L', 'R'], true) ? $pitcherHand : 'U',
+                        $batterProfile?->bats ?? 'R',
+                    );
+                } catch (Throwable $e) {
+                    $hrScore = null;
+                }
+            }
+
+            $scored[] = [
+                'name'              => (string) $p['name'],
+                'mlb_id'            => isset($p['mlb_id']) ? (int) $p['mlb_id'] : null,
+                'team'              => (string) $p['team'],
+                'position'          => isset($p['pos']) ? (string) $p['pos'] : null,
+                'position_hand'     => $batterProfile?->bats,
+                'probability_score' => $score,
+                'top_modifiers'     => $topMods,
+                'batter'            => $this->batterPayload($batterProfile, $pitcherHand),
+                'hrScore'           => $this->hrScorePayload($hrScore),
+            ];
+        }
+
+        return $scored;
     }
 
     /**

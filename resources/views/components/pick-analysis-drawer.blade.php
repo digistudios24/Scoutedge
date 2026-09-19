@@ -84,10 +84,26 @@
     $game = is_array($item['_game'] ?? null) ? $item['_game'] : [];
     $homeTeam       = (string) ($game['home_team'] ?? '');
     $awayTeam       = (string) ($game['away_team'] ?? '');
-    $oppPitcher     = $game['starter_away'] ?? null;
-    $oppPitcherHand = $game['starter_away_hand'] ?? null;
-    $oppPitcherId   = $game['starter_away_mlb_id'] ?? null;
-    $oppPitcherHr9  = $game['starter_away_hr9'] ?? null;
+
+    // Which pitcher does THIS batter face? Home hitters face the AWAY
+    // starter; away hitters face the HOME starter. Read the right side of
+    // the game payload based on batter's team.
+    $batterTeamUpper = strtoupper((string) ($item['team'] ?? ''));
+    $batterIsHome    = $homeTeam !== '' && $batterTeamUpper === strtoupper($homeTeam);
+
+    if ($batterIsHome) {
+        $oppPitcher     = $game['starter_away'] ?? null;
+        $oppPitcherHand = $game['starter_away_hand'] ?? null;
+        $oppPitcherId   = $game['starter_away_mlb_id'] ?? null;
+        $oppPitcherHr9  = $game['starter_away_hr9'] ?? null;
+        $arsenalKey     = 'starter_away_arsenal';
+    } else {
+        $oppPitcher     = $game['starter_home'] ?? null;
+        $oppPitcherHand = $game['starter_home_hand'] ?? null;
+        $oppPitcherId   = $game['starter_home_mlb_id'] ?? null;
+        $oppPitcherHr9  = $game['starter_home_hr9'] ?? null;
+        $arsenalKey     = 'starter_home_arsenal';
+    }
 
     // Weather + park — TodaySlateService doesn't currently ship these on
     // the game payload, but we read them defensively so a follow-up that
@@ -104,8 +120,9 @@
         : null;
     $parkName  = is_array($stadium) ? ($stadium['name'] ?? null) : null;
 
-    // Arsenal — attached by TodaySlateService::buildSlate. MLB-only.
-    $arsenal = is_array($game['starter_away_arsenal'] ?? null) ? $game['starter_away_arsenal'] : null;
+    // Arsenal — attached by TodaySlateService::buildSlate. MLB-only. Read
+    // the correct starter's arsenal based on the batter's side of the game.
+    $arsenal = is_array($game[$arsenalKey] ?? null) ? $game[$arsenalKey] : null;
     $arsenalPitches = is_array($arsenal['pitches'] ?? null) ? $arsenal['pitches'] : [];
 
     // NFL-only enclosing context.

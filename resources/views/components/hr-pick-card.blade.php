@@ -30,12 +30,25 @@
         $score = (int) round(((float) $item['probability_score']) * 100);
     }
 
-    // Opposing pitcher (visible on the hitter's line): the AWAY starter for
-    // home hitters. TodaySlate rows all belong to the home team today.
-    $oppPitcherName = $game['starter_away']         ?? null;
-    $oppPitcherHand = $game['starter_away_hand']    ?? null;
-    $oppPitcherId   = $game['starter_away_mlb_id']  ?? null;
-    $oppHeadshot    = MlbAssets::headshot(is_numeric($oppPitcherId) ? (int) $oppPitcherId : null);
+    // Opposing pitcher (visible on the hitter's line). Home hitters face the
+    // AWAY starter; away hitters face the HOME starter. Pick the right one by
+    // comparing this hitter's team code to the game's home_team.
+    $homeTeamCode = strtoupper((string) ($game['home_team'] ?? ''));
+    $batterTeamCode = strtoupper((string) $team);
+    $batterIsHome = $homeTeamCode !== '' && $batterTeamCode === $homeTeamCode;
+
+    if ($batterIsHome) {
+        $oppPitcherName = $game['starter_away']        ?? null;
+        $oppPitcherHand = $game['starter_away_hand']   ?? null;
+        $oppPitcherId   = $game['starter_away_mlb_id'] ?? null;
+        $pitcherHr9     = $game['starter_away_hr9']    ?? null;
+    } else {
+        $oppPitcherName = $game['starter_home']        ?? null;
+        $oppPitcherHand = $game['starter_home_hand']   ?? null;
+        $oppPitcherId   = $game['starter_home_mlb_id'] ?? null;
+        $pitcherHr9     = $game['starter_home_hr9']    ?? null;
+    }
+    $oppHeadshot = MlbAssets::headshot(is_numeric($oppPitcherId) ? (int) $oppPitcherId : null);
 
     // Tier ring: elite = green glow, target = amber, watch = dim, avoid = red.
     $tierRing = match($tier) {
@@ -52,10 +65,6 @@
         $tier === 'avoid',  is_numeric($score) && $score < 40  => 'text-red',
         default => 'text-text',
     };
-
-    // Season HR/9 sometimes travels alongside the pitcher tag inside the
-    // game payload; pass through when present.
-    $pitcherHr9 = $game['starter_away_hr9'] ?? null;
 @endphp
 
 <article

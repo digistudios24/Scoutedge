@@ -358,9 +358,19 @@
                             $flatIdx   = $topPick['_flatIndex'] ?? 0;
                             $topGame   = $topPick['_game'] ?? [];
                             $topKey    = 'top-'.$sport.'-'.$flatIdx.'-'.($topPick['name'] ?? '');
-                            $medalType = $topPick['hrScore']['medal']
-                                       ?? $topPick['tdScore']['medal']
-                                       ?? null;
+
+                            // Medal derives from the VISIBLE rank, not from
+                            // the pre-stamped hrScore/tdScore.medal field —
+                            // that was assigned by the service at slate-build
+                            // time and can drift out of sync with Livewire's
+                            // topPicks() re-sort (tie-breakers, filter state).
+                            // Whatever the user sees as "01" is always gold.
+                            $medalType = match ((int) $rank) {
+                                1 => 'gold',
+                                2 => 'silver',
+                                3 => 'bronze',
+                                default => null,
+                            };
                             // Per-tier visual language for the rank rail. Podium
                             // 1-3 gets classic gold/silver/bronze; ranks 4-8 get
                             // their own gemstone tier so every top-8 pick has a

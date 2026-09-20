@@ -23,12 +23,15 @@ final class CacheSchema
      *   MlbMatchupContext, NbaMatchupContext, NflMatchupContext.
      *
      * History:
+     *   v5 — 2026-09-20 · defensive bump after recurring cache poisoning
+     *                     (belt + suspenders — Today.php fail-soft catches
+     *                     any that still slip through).
      *   v4 — 2026-09-20 · NFL roster active-status filter (drops IR / PS).
      *   v3 — 2026-09-20 · unified schema versioning across all DTO caches.
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v4';
+    public const VERSION = 'v5';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

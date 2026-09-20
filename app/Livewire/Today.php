@@ -76,16 +76,45 @@ class Today extends Component
      * or sort applied. Kept separate so `slate()` can layer on the view
      * state without hitting the service twice.
      *
+     * FAIL-SOFT: any throw from the service (including a poisoned cache
+     * unserialize producing `__PHP_Incomplete_Class`, an ESPN 500, or a
+     * DTO shape mismatch) is caught, logged, and collapsed to an empty
+     * slate. The /today page renders its empty-state card instead of a
+     * generic 500. This is the last line of defense — CacheSchema
+     * versioning tries to prevent the class of bug up front, but if a
+     * stale entry slips through we degrade gracefully instead of
+     * blanking the whole page.
+     *
      * @return array<int, array<string, mixed>>
      */
     #[Computed]
     public function rawSlate(): array
     {
-        return match ($this->sport) {
-            'MLB' => app(TodaySlateService::class)->slateFor(),
-            'NFL' => app(NflTodaySlateService::class)->slateFor(),
-            default => [],
-        };
+        try {
+            return match ($this->sport) {
+                'MLB' => app(TodaySlateService::class)->slateFor(),
+                'NFL' => app(NflTodaySlateService::class)->slateFor(),
+                default => [],
+            };
+        } catch (\Throwable $e) {
+            report($e); // Log the real cause; user sees an empty slate.
+
+            // Best-effort self-heal: purge poisoned cache entries for this
+            // sport so the next page load has a chance to rebuild cleanly.
+            // Silent — cache misses are handled by the callers anyway.
+            try {
+                \Illuminate\Support\Facades\Cache::forget(
+                    \App\Support\CacheSchema::key(
+                        $this->sport === 'NFL' ? 'nfl.slate' : 'today_slate.mlb',
+                        now(config('app.timezone'))->format('Ymd'),
+                    ),
+                );
+            } catch (\Throwable) {
+                // Nothing to do — we're already in the fail-soft path.
+            }
+
+            return [];
+        }
     }
 
     /**

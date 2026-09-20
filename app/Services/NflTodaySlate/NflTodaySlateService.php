@@ -339,9 +339,17 @@ class NflTodaySlateService
 
         $scriptHint = (string) ($game['game_script_hint'] ?? 'Neutral');
 
-        // Score every skill player on both teams; keep top-N combined.
+        // Depth-chart filter: only players who ACTUALLY played recently plus
+        // a per-position cap. Filters out 5th-string WRs, backup TEs, third-
+        // string RBs — everyone whose weekly snap count is effectively zero.
+        // NflRecentFormService caches per-player 1h, so this is cheap on
+        // repeat slate builds.
+        $homePool = $this->depthFilterFor($homeRoster);
+        $awayPool = $this->depthFilterFor($awayRoster);
+
+        // Score every surviving skill player on both teams; keep top-N combined.
         $scored = [];
-        foreach ($this->skillPlayers($homeRoster) as $p) {
+        foreach ($homePool as $p) {
             $row = $this->scorePlayer(
                 player: $p,
                 team: $homeCode,
@@ -353,7 +361,7 @@ class NflTodaySlateService
                 $scored[] = $row;
             }
         }
-        foreach ($this->skillPlayers($awayRoster) as $p) {
+        foreach ($awayPool as $p) {
             $row = $this->scorePlayer(
                 player: $p,
                 team: $awayCode,
@@ -658,6 +666,155 @@ class NflTodaySlateService
             }
         }
 
+        return $out;
+    }
+
+    /**
+     * Per-position cap after the depth filter — only these many players
+     * per position survive to the scoring pool. Tuned to the reality of
+     * NFL usage: one starting QB, two RBs (committees are common), three
+     * WRs (base personnel is 11), one TE (secondary TEs rarely score).
+     */
+    private const DEPTH_CAP_PER_POSITION = [
+        'QB' => 1,
+        'RB' => 2,
+        'WR' => 3,
+        'TE' => 1,
+    ];
+
+    /**
+     * Minimum games played in the last-3-game window to be considered an
+     * actual gameday contributor. A rookie WR5 or a healthy scratch has
+     * gamesCounted 0 → dropped from the pool. gamesCounted null means we
+     * couldn't fetch — keep them in the pool as a fail-safe.
+     */
+    private const DEPTH_MIN_GAMES_COUNTED = 1;
+
+    /**
+     * Filter a team's skill players to the actual gameday contributors:
+     *
+     *   1. Filter to skill positions.
+     *   2. For each player, fetch recent form (gamesCounted + tdCount).
+     *   3. Drop anyone whose gamesCounted is 0 in the last 3 games — they
+     *      aren't seeing snaps. Rookies who literally haven't played and
+     *      backups sitting on the bench go here.
+     *   4. Sort each position by (gamesCounted DESC, tdCount DESC, name).
+     *   5. Cap per position from DEPTH_CAP_PER_POSITION. This drops WR4+,
+     *      RB3+, TE2+, QB2+ from consideration.
+     *
+     * Fail-safe: if NflRecentFormService returns null for every player on
+     * a team (their whole endpoint is down), we skip the recency filter
+     * entirely and let scoring proceed — better a noisy slate than an
+     * empty one. Per-position cap still applies.
+     *
+     * @param  array<int, array<string, mixed>>  $roster
+     * @return array<int, array<string, mixed>>
+     */
+    private function depthFilterFor(array $roster): array
+    {
+        $skill = $this->skillPlayers($roster);
+        if ($skill === []) {
+            return [];
+        }
+
+        // Enrich each candidate with recent-form data. Cached per-player 1h
+        // so the second slate build within an hour costs nothing extra.
+        $enriched = [];
+        $anyRecentForm = false;
+        foreach ($skill as $p) {
+            $espnId = (int) ($p['espn_id'] ?? 0);
+            $recent = null;
+            if ($espnId > 0) {
+                try {
+                    $recent = $this->recentForm->getRecentTds($espnId);
+                } catch (Throwable $e) {
+                    $recent = null;
+                }
+            }
+            if ($recent !== null) {
+                $anyRecentForm = true;
+            }
+            $enriched[] = [
+                'player'        => $p,
+                'gamesCounted'  => $recent?->gamesCounted ?? null,
+                'tdCount'       => $recent?->tdCount ?? null,
+            ];
+        }
+
+        // Fail-safe: if the whole team's recent-form endpoint blanked, don't
+        // filter by recency — just cap by position on the roster order.
+        if (! $anyRecentForm) {
+            return $this->capByPosition($skill);
+        }
+
+        // Drop dead weight: anyone with a confirmed 0-games count over the
+        // last 3-week window isn't playing. Keep null-recent-form players
+        // (data gap) so we don't accidentally hide someone whose fetch
+        // silently failed.
+        $active = array_values(array_filter($enriched, static fn ($e) =>
+            $e['gamesCounted'] === null
+            || (int) $e['gamesCounted'] >= self::DEPTH_MIN_GAMES_COUNTED
+        ));
+
+        // Bucket by position, rank within each bucket, cap.
+        $byPos = [];
+        foreach ($active as $e) {
+            $pos = strtoupper((string) ($e['player']['position'] ?? ''));
+            $byPos[$pos][] = $e;
+        }
+
+        $out = [];
+        foreach ($byPos as $pos => $bucket) {
+            usort($bucket, static function ($a, $b) {
+                // Rank by gamesCounted DESC (real starters top), then TDs
+                // DESC (breakout rookies survive), then name for stability.
+                $ga = (int) ($a['gamesCounted'] ?? 0);
+                $gb = (int) ($b['gamesCounted'] ?? 0);
+                if ($ga !== $gb) {
+                    return $gb <=> $ga;
+                }
+                $ta = (int) ($a['tdCount'] ?? 0);
+                $tb = (int) ($b['tdCount'] ?? 0);
+                if ($ta !== $tb) {
+                    return $tb <=> $ta;
+                }
+                return strcasecmp(
+                    (string) ($a['player']['name'] ?? ''),
+                    (string) ($b['player']['name'] ?? '')
+                );
+            });
+            $cap = self::DEPTH_CAP_PER_POSITION[$pos] ?? 1;
+            foreach (array_slice($bucket, 0, $cap) as $e) {
+                $out[] = $e['player'];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Cap the roster by position without any recency filtering — used only
+     * as a fail-safe when NflRecentFormService can't return data for any
+     * player on the team. Order-preserving so ESPN's implicit roster order
+     * (usually starters first) is respected.
+     *
+     * @param  array<int, array<string, mixed>>  $skill
+     * @return array<int, array<string, mixed>>
+     */
+    private function capByPosition(array $skill): array
+    {
+        $counts = [];
+        $out = [];
+        foreach ($skill as $p) {
+            $pos = strtoupper((string) ($p['position'] ?? ''));
+            $cap = self::DEPTH_CAP_PER_POSITION[$pos] ?? 1;
+            $counts[$pos] ??= 0;
+            if ($counts[$pos] >= $cap) {
+                continue;
+            }
+            $counts[$pos]++;
+            $out[] = $p;
+        }
         return $out;
     }
 

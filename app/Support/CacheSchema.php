@@ -23,6 +23,8 @@ final class CacheSchema
      *   MlbMatchupContext, NbaMatchupContext, NflMatchupContext.
      *
      * History:
+     *   v6 — 2026-09-20 · NFL depth-chart filter (drops backups; only
+     *                     WR1-3 / RB1-2 / TE1 / QB1 per team survive).
      *   v5 — 2026-09-20 · defensive bump after recurring cache poisoning
      *                     (belt + suspenders — Today.php fail-soft catches
      *                     any that still slip through).
@@ -31,7 +33,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v5';
+    public const VERSION = 'v6';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

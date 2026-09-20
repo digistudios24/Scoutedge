@@ -61,6 +61,14 @@
     $oppDefRank   = $td['opponentDefRank'] ?? null;
     $defenseTag   = (string) ($td['defenseTag'] ?? 'NEUTRAL');
 
+    // NFL red-zone usage — see NflRedZoneProfile. Each field is nullable
+    // (rec-only skill player has no carry share; a rookie with <2 games
+    // returns the whole block as nulls). The section only renders when
+    // touches_per_game > 0, so a data-gap player looks the same as before.
+    $rzTouches  = is_array($item['redzone'] ?? null) ? ($item['redzone']['touches_per_game'] ?? null) : null;
+    $rzTargets  = is_array($item['redzone'] ?? null) ? ($item['redzone']['target_share']     ?? null) : null;
+    $rzCarries  = is_array($item['redzone'] ?? null) ? ($item['redzone']['carry_share']      ?? null) : null;
+
     // Fallback: derive a rough score from probability when Agent 1 hasn't
     // populated hrScore for this row yet.
     if ($score === null && isset($item['probability_score']) && is_numeric($item['probability_score'])) {
@@ -461,6 +469,34 @@
                             <div class="mt-0.5 text-mono-lg text-text">{{ (int) $recentTd }}</div>
                         </div>
                     </div>
+                </div>
+            </section>
+        @endif
+
+        {{-- Red-zone role — NFL only. Gate on touches_per_game > 0 so a
+             data-gap player (null profile) or a defender that snuck through
+             the skill filter renders no section. Targets / carries rows
+             each render only when the underlying share is populated. --}}
+        @if($isNfl && is_numeric($rzTouches) && (float) $rzTouches > 0)
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Red Zone Role</div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 divide-y divide-border">
+                    <div class="flex items-center justify-between px-3 py-2 text-meta">
+                        <span class="text-text-strong">Touches per game</span>
+                        <span class="font-mono text-text">{{ number_format((float) $rzTouches, 1) }}</span>
+                    </div>
+                    @if(is_numeric($rzTargets))
+                        <div class="flex items-center justify-between px-3 py-2 text-meta">
+                            <span class="text-text-strong">Red-zone targets</span>
+                            <span class="font-mono text-text-mid">{{ number_format((float) $rzTargets, 1) }}/g</span>
+                        </div>
+                    @endif
+                    @if(is_numeric($rzCarries))
+                        <div class="flex items-center justify-between px-3 py-2 text-meta">
+                            <span class="text-text-strong">Red-zone carries</span>
+                            <span class="font-mono text-text-mid">{{ number_format((float) $rzCarries, 1) }}/g</span>
+                        </div>
+                    @endif
                 </div>
             </section>
         @endif

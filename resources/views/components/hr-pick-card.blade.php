@@ -65,6 +65,19 @@
         $tier === 'avoid',  is_numeric($score) && $score < 40  => 'text-red',
         default => 'text-text',
     };
+
+    // Confirmed lineup badge state.
+    //   · lineup_spot is an int 1-9 → hitter is IN the confirmed lineup;
+    //     show the green LOCKED pill with the batting-order slot.
+    //   · lineup_confirmed on the enclosing game is true but lineup_spot
+    //     is null → the clubhouse posted a lineup and this hitter is NOT
+    //     in it (defense-in-depth — filterToLineup should already have
+    //     dropped them). Show the amber warning pill so a stale card
+    //     never lies about a benched hitter.
+    //   · lineup_confirmed is false → lineup not posted yet; no pill,
+    //     the card stays quiet.
+    $lineupSpotConfirmed = $item['lineup_spot'] ?? null;
+    $lineupPosted = (bool) ($game['lineup_confirmed'] ?? false);
 @endphp
 
 <article
@@ -107,8 +120,35 @@
                     <div class="text-card text-text font-semibold tracking-tight truncate">
                         {{ $name }}
                     </div>
-                    <div class="text-eyebrow uppercase text-text-mid mt-0.5 tracking-widest">
-                        {{ $team }}@if($position) · {{ $position }}@endif
+                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span class="text-eyebrow uppercase text-text-mid tracking-widest">
+                            {{ $team }}@if($position) · {{ $position }}@endif
+                        </span>
+
+                        {{-- Confirmed lineup badge — see phpblock above for state matrix. --}}
+                        @if(is_numeric($lineupSpotConfirmed))
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       bg-green/15 text-green border border-green/30"
+                                aria-label="Confirmed in batting lineup, spot {{ (int) $lineupSpotConfirmed }}"
+                                title="Confirmed in the starting lineup"
+                            >
+                                <span aria-hidden="true">&#128274;</span>
+                                <span>Batting {{ (int) $lineupSpotConfirmed }}</span>
+                            </span>
+                        @elseif($lineupPosted)
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       bg-amber/15 text-amber border border-amber/30"
+                                aria-label="Not in the confirmed lineup"
+                                title="Not in the confirmed lineup posted for this game"
+                            >
+                                <span aria-hidden="true">?</span>
+                                <span>Not in lineup</span>
+                            </span>
+                        @endif
                     </div>
                 </div>
 

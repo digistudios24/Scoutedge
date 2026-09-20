@@ -19,10 +19,17 @@ final class CacheSchema
      * Bump this whenever ANY of the following DTO shapes change:
      *   BatterProfile, HrScore, TdScore, PlayerStats, WeatherReading,
      *   BatterSplits, RecentForm, NflRecentForm, NflDefenseProfile,
-     *   PitcherArsenal, ProbabilityResult, BaselineResult,
-     *   MlbMatchupContext, NbaMatchupContext, NflMatchupContext.
+     *   NflRedZoneProfile, PitcherArsenal, ProbabilityResult,
+     *   BaselineResult, MlbMatchupContext, NbaMatchupContext,
+     *   NflMatchupContext.
      *
      * History:
+     *   v8 — 2026-09-20 · MLB confirmed lineup filter (slate payload adds
+     *                     `lineup_confirmed` at game level + `lineup_spot`
+     *                     per hitter; new MlbLineup DTO).
+     *   v7 — 2026-09-20 · NflRedZoneProfile lands; slate payload gains a
+     *                     `redzone` block per player and TdScore's
+     *                     breakdown now includes a red-zone-role row.
      *   v6 — 2026-09-20 · NFL depth-chart filter (drops backups; only
      *                     WR1-3 / RB1-2 / TE1 / QB1 per team survive).
      *   v5 — 2026-09-20 · defensive bump after recurring cache poisoning
@@ -33,7 +40,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v6';
+    public const VERSION = 'v8';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

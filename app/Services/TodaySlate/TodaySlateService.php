@@ -5,12 +5,14 @@ namespace App\Services\TodaySlate;
 use App\Data\MlbStadiums;
 use App\Dtos\BatterProfile;
 use App\Dtos\HrScore;
+use App\Dtos\MlbLineup;
 use App\Enums\Sport;
 use App\Models\Flag;
 use App\Services\BatterSplitsService;
 use App\Services\FlagService;
 use App\Services\Matchup\MlbMatchupService;
 use App\Services\MlbActiveRosterService;
+use App\Services\MlbLineupService;
 use App\Services\PitcherArsenalService;
 use App\Services\PlayerStatsService;
 use App\Services\Probability\ProbabilityEngine;
@@ -104,6 +106,7 @@ class TodaySlateService
         private readonly HrScoreService $hrScoreService,
         private readonly PitcherArsenalService $pitcherArsenal,
         private readonly MlbActiveRosterService $activeRoster,
+        private readonly MlbLineupService $lineupService,
     ) {
     }
 
@@ -121,6 +124,7 @@ class TodaySlateService
      *     starter_away_mlb_id: ?int,
      *     starter_away_hr9: ?float,
      *     starter_away_arsenal: ?array<string, mixed>,
+     *     lineup_confirmed: bool,
      *     players: array<int, array{
      *         name: string,
      *         mlb_id: ?int,
@@ -135,6 +139,7 @@ class TodaySlateService
      *             lineupSpot: ?int,
      *             handedness_edge: ?string,
      *         },
+     *         lineup_spot: ?int,
      *     }>,
      * }>
      */
@@ -177,13 +182,33 @@ class TodaySlateService
             $homeHitters = $this->hittersForTeam($roster, $homeAbbr);
             $awayHitters = $this->hittersForTeam($roster, $awayAbbr);
 
-            // Filter out injured / optioned players. mlb.json is the full
-            // 40-man; the 26-man ACTIVE roster is fetched live per team and
-            // cached 1h. Empty result from the service = "no filter available"
-            // (StatsAPI hiccup) — we prefer to show every hitter over blanking
-            // the game.
-            $homeHitters = $this->filterToActive($homeHitters, $homeAbbr);
-            $awayHitters = $this->filterToActive($awayHitters, $awayAbbr);
+            // Prefer CONFIRMED lineup when the clubhouse has posted it (60-
+            // 120 min before first pitch). This drops rest-day hitters and
+            // late scratches the 26-man filter cannot see. Applied per side
+            // so a game with one lineup posted still filters that side
+            // while the other falls back to the 26-man.
+            $lineup       = $this->fetchLineup($game['game_pk'] ?? null);
+            $homeSpots    = [];
+            $awaySpots    = [];
+            $lineupPosted = $lineup !== null && $lineup->hasConfirmedLineup();
+
+            if ($lineup !== null && $lineup->homePlayers !== []) {
+                $homeSpots   = $lineup->lineupSpotMap('home');
+                $homeHitters = $this->filterToLineup($homeHitters, $homeSpots);
+            } else {
+                // Fall back to 26-man active roster. mlb.json is the full
+                // 40-man; empty result from the service = "no filter" (a
+                // StatsAPI hiccup) — we prefer to show every hitter over
+                // blanking the game.
+                $homeHitters = $this->filterToActive($homeHitters, $homeAbbr);
+            }
+
+            if ($lineup !== null && $lineup->awayPlayers !== []) {
+                $awaySpots   = $lineup->lineupSpotMap('away');
+                $awayHitters = $this->filterToLineup($awayHitters, $awaySpots);
+            } else {
+                $awayHitters = $this->filterToActive($awayHitters, $awayAbbr);
+            }
 
             if ($homeHitters === [] && $awayHitters === []) {
                 continue;
@@ -191,6 +216,14 @@ class TodaySlateService
 
             $homeProfiles = $this->fetchBatterProfilesFor($homeHitters);
             $awayProfiles = $this->fetchBatterProfilesFor($awayHitters);
+
+            // Layer the confirmed lineup spot onto every profile so the
+            // formula's lineup-spot modifier (top-of-order +2pp, bottom
+            // -2pp) actually fires. Before this feature we never knew the
+            // spot; BatterProfile.lineupSpot was always null.
+            $homeProfiles = $this->enrichProfilesWithLineupSpot($homeProfiles, $homeSpots);
+            $awayProfiles = $this->enrichProfilesWithLineupSpot($awayProfiles, $awaySpots);
+
             $homePlayers  = $this->rankByStarPower($homeHitters, $homeProfiles, self::PLAYERS_PER_GAME);
             $awayPlayers  = $this->rankByStarPower($awayHitters, $awayProfiles, self::PLAYERS_PER_GAME);
 
@@ -221,6 +254,7 @@ class TodaySlateService
                 parkFavorable: $parkFavorable,
                 windOut:       $windOut,
                 tempFav:       $tempFav,
+                lineupSpots:   $homeSpots,
             );
             $awayScored = $this->scoreHittersVsPitcher(
                 players:       $awayPlayers,
@@ -230,6 +264,7 @@ class TodaySlateService
                 parkFavorable: $parkFavorable,
                 windOut:       $windOut,
                 tempFav:       $tempFav,
+                lineupSpots:   $awaySpots,
             );
 
             $scored = array_merge($homeScored, $awayScored);
@@ -271,6 +306,7 @@ class TodaySlateService
                 'starter_away_mlb_id'   => $game['starter_away_mlb_id'] ?? null,
                 'starter_away_hr9'      => $awayPitcherCtx?->season_hr9,
                 'starter_away_arsenal'  => $awayArsenalPayload,
+                'lineup_confirmed'      => $lineupPosted,
                 'players'               => $scored,
             ];
         }
@@ -412,10 +448,12 @@ class TodaySlateService
                 $handAway = data_get($game, 'teams.away.probablePitcher.pitchHand.code');
                 $idHome = data_get($game, 'teams.home.probablePitcher.id');
                 $idAway = data_get($game, 'teams.away.probablePitcher.id');
+                $gamePk = data_get($game, 'gamePk');
 
                 $out[] = [
                     'home_abbr'           => $homeAbbr,
                     'away_abbr'           => $awayAbbr,
+                    'game_pk'             => is_numeric($gamePk) ? (int) $gamePk : null,
                     'starter_home'        => is_string($starterHome) && $starterHome !== '' ? $starterHome : null,
                     'starter_home_hand'   => in_array($handHome, ['L', 'R'], true) ? $handHome : null,
                     'starter_home_mlb_id' => is_numeric($idHome) ? (int) $idHome : null,
@@ -581,6 +619,83 @@ class TodaySlateService
     }
 
     /**
+     * Fetch the confirmed lineup for a game, or null when the lineup is
+     * not posted yet or when the schedule row is missing a gamePk (fixture
+     * / test scenarios). Never throws — an upstream failure downgrades
+     * this game to the 26-man fallback path.
+     */
+    private function fetchLineup(?int $gamePk): ?MlbLineup
+    {
+        if ($gamePk === null || $gamePk <= 0) {
+            return null;
+        }
+        try {
+            return $this->lineupService->getLineupForGame($gamePk);
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Keep only the hitters whose mlb_id appears in the confirmed lineup
+     * spot map. When the map is empty we return the input unchanged so a
+     * partial-lineup fallback still works.
+     *
+     * @param  array<int, array<string, mixed>>  $hitters
+     * @param  array<int, int>                   $lineupSpots  mlbId → 1-9
+     * @return array<int, array<string, mixed>>
+     */
+    private function filterToLineup(array $hitters, array $lineupSpots): array
+    {
+        if ($lineupSpots === []) {
+            return $hitters;
+        }
+
+        return array_values(array_filter($hitters, static function ($h) use ($lineupSpots) {
+            $id = $h['mlb_id'] ?? null;
+            return is_numeric($id) && isset($lineupSpots[(int) $id]);
+        }));
+    }
+
+    /**
+     * Rebuild each BatterProfile so its `lineupSpot` reflects the confirmed
+     * lineup (when known). BatterProfile is readonly, so a mismatched spot
+     * requires cloning the DTO. Profiles whose id is not in the map are
+     * left as-is (lineupSpot stays null → formula skips the modifier).
+     *
+     * @param  array<int, ?BatterProfile>  $profiles
+     * @param  array<int, int>             $lineupSpots
+     * @return array<int, ?BatterProfile>
+     */
+    private function enrichProfilesWithLineupSpot(array $profiles, array $lineupSpots): array
+    {
+        if ($lineupSpots === []) {
+            return $profiles;
+        }
+
+        foreach ($profiles as $mlbId => $profile) {
+            if (! $profile instanceof BatterProfile) {
+                continue;
+            }
+            $spot = $lineupSpots[$mlbId] ?? null;
+            if ($spot === null || $spot === $profile->lineupSpot) {
+                continue;
+            }
+            $profiles[$mlbId] = new BatterProfile(
+                mlbId:      $profile->mlbId,
+                name:       $profile->name,
+                bats:       $profile->bats,
+                slg:        $profile->slg,
+                iso:        $profile->iso,
+                lineupSpot: $spot,
+                powerTier:  $profile->powerTier,
+            );
+        }
+
+        return $profiles;
+    }
+
+    /**
      * Intersect a roster-JSON hitter list with the team's live 26-man active
      * roster so injured / optioned players never surface on the slate. When
      * the active-roster service returns [] (transient StatsAPI failure or an
@@ -656,6 +771,9 @@ class TodaySlateService
      * @param  array<int, ?\App\Dtos\BatterProfile>  $profiles  keyed by mlb_id
      * @return array<int, array<string, mixed>>  scored slate items ready for merge
      */
+    /**
+     * @param  array<int, int>  $lineupSpots  mlbId → 1-9, empty when lineup unavailable
+     */
     private function scoreHittersVsPitcher(
         array $players,
         array $profiles,
@@ -664,6 +782,7 @@ class TodaySlateService
         bool $parkFavorable,
         bool $windOut,
         bool $tempFav,
+        array $lineupSpots = [],
     ): array {
         $pitcherHr9Fav = false;
         $pitcherFbFav  = false;
@@ -747,6 +866,9 @@ class TodaySlateService
                 'top_modifiers'     => $topMods,
                 'batter'            => $this->batterPayload($batterProfile, $pitcherHand),
                 'hrScore'           => $this->hrScorePayload($hrScore),
+                // 1-9 when the confirmed lineup is posted; null otherwise.
+                // The blade uses this to render the LOCKED badge on the card.
+                'lineup_spot'       => $lineupSpots[$mlbId] ?? null,
             ];
         }
 

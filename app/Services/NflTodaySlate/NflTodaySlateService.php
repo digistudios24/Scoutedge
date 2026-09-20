@@ -4,9 +4,11 @@ namespace App\Services\NflTodaySlate;
 
 use App\Dtos\NflDefenseProfile;
 use App\Dtos\NflRecentForm;
+use App\Dtos\NflRedZoneProfile;
 use App\Dtos\TdScore;
 use App\Services\NflDefenseService;
 use App\Services\NflRecentFormService;
+use App\Services\NflRedZoneService;
 use App\Services\Scoring\TdScoreService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Pool;
@@ -120,6 +122,7 @@ class NflTodaySlateService
         private readonly NflRecentFormService $recentForm,
         private readonly NflDefenseService $defense,
         private readonly TdScoreService $tdScore,
+        private readonly NflRedZoneService $redZone,
     ) {
     }
 
@@ -442,6 +445,18 @@ class NflTodaySlateService
             $opponentDef = null;
         }
 
+        // Season-long red-zone usage — cached per player 24h. Null when
+        // the sample is too small or ESPN's gamelog fetch failed; the
+        // score modifier silently no-ops on null so the row still renders.
+        $redZoneProfile = null;
+        if ($espnId > 0) {
+            try {
+                $redZoneProfile = $this->redZone->getProfileFor($espnId);
+            } catch (Throwable $e) {
+                $redZoneProfile = null;
+            }
+        }
+
         $gameScriptFits = $this->gameScriptFits($position, $isHome, $scriptHint);
 
         $tdScore = null;
@@ -452,6 +467,7 @@ class NflTodaySlateService
                 opponentDef: $opponentDef instanceof NflDefenseProfile ? $opponentDef : null,
                 isHome: $isHome,
                 gameScriptFits: $gameScriptFits,
+                redZone: $redZoneProfile instanceof NflRedZoneProfile ? $redZoneProfile : null,
             );
         } catch (Throwable $e) {
             $tdScore = null;
@@ -461,6 +477,15 @@ class NflTodaySlateService
             return null;
         }
 
+        // Red-zone payload — nullable per-field so the drawer can render
+        // partial data. When the whole profile is null (data gap, small
+        // sample) each field goes null and the drawer skips the section.
+        $redZonePayload = [
+            'touches_per_game' => $redZoneProfile?->totalRzTouches,
+            'target_share'     => $redZoneProfile?->rzTargetsPerGame,
+            'carry_share'      => $redZoneProfile?->rzCarriesPerGame,
+        ];
+
         return [
             'name'     => $name,
             'espn_id'  => $espnId > 0 ? $espnId : null,
@@ -469,6 +494,7 @@ class NflTodaySlateService
             'opponent' => $opponent,
             'is_home'  => $isHome,
             'tdScore'  => $this->tdScorePayload($tdScore),
+            'redzone'  => $redZonePayload,
         ];
     }
 

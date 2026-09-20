@@ -99,8 +99,31 @@
                     <div class="text-card text-text font-semibold tracking-tight truncate">
                         {{ $name }}
                     </div>
-                    <div class="text-eyebrow uppercase text-text-mid mt-0.5 tracking-widest">
-                        <span class="font-mono">{{ $team }}</span>@if($position) · {{ $position }}@endif
+                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span class="text-eyebrow uppercase text-text-mid tracking-widest">
+                            <span class="font-mono">{{ $team }}</span>@if($position) · {{ $position }}@endif
+                        </span>
+
+                        {{-- Injury designation pill — only Questionable renders here.
+                             Doubtful / Out / IR / PUP are dropped by the slate filter
+                             before reaching this component. Q gets an amber warning
+                             + 0.75x score haircut applied upstream in the service. --}}
+                        @php
+                            $injuryDesignation = $item['injury']['designation'] ?? null;
+                            $injuryImpact      = $item['injury']['impact'] ?? null;
+                        @endphp
+                        @if($injuryDesignation === 'Questionable')
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       bg-amber/15 text-amber border border-amber/40"
+                                aria-label="Injury designation: Questionable{{ $injuryImpact ? ' — '.$injuryImpact : '' }}"
+                                title="{{ $injuryImpact ?: 'Listed as Questionable this week' }}"
+                            >
+                                <span aria-hidden="true">Q</span>
+                                <span>Limited</span>
+                            </span>
+                        @endif
                     </div>
                 </div>
 

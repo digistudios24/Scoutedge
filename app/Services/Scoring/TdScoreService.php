@@ -4,6 +4,7 @@ namespace App\Services\Scoring;
 
 use App\Dtos\NflDefenseProfile;
 use App\Dtos\NflRecentForm;
+use App\Dtos\NflRedZoneProfile;
 use App\Dtos\TdScore;
 
 /**
@@ -83,6 +84,7 @@ class TdScoreService
      * @param  ?NflDefenseProfile $opponentDef      null if the defense fetch missed
      * @param  bool               $isHome           whether the player's team is home
      * @param  bool               $gameScriptFits   trailing team + WR/TE, or leading team + RB
+     * @param  ?NflRedZoneProfile $redZone          season red-zone usage (nullable — no signal → no modifier)
      */
     public function compute(
         string $position,
@@ -90,6 +92,7 @@ class TdScoreService
         ?NflDefenseProfile $opponentDef,
         bool $isHome,
         bool $gameScriptFits,
+        ?NflRedZoneProfile $redZone = null,
     ): TdScore {
         $pos = strtoupper(trim($position));
 
@@ -148,13 +151,34 @@ class TdScoreService
             $score += self::GAME_SCRIPT_DELTA;
         }
 
-        // 6. Clamp.
+        // 6. Red-zone usage — season-long touches per game (targets +
+        //    carries). Elite red-zone role (>=4/g) is the single biggest
+        //    anytime-TD lift we have; a player with no measurable RZ role
+        //    contributes nothing here. Null profile → no signal, no row.
+        if ($redZone !== null) {
+            $touches = $redZone->totalRzTouches;
+            $rzDelta = match (true) {
+                $touches >= 4.0 => 8, // elite red-zone role
+                $touches >= 2.5 => 5, // strong role
+                $touches >= 1.0 => 2, // regular usage
+                default          => 0,
+            };
+            if ($rzDelta !== 0) {
+                $breakdown[] = [
+                    'label' => 'Red-zone role ('.number_format($touches, 1).'/g)',
+                    'delta' => (float) $rzDelta,
+                ];
+                $score += $rzDelta;
+            }
+        }
+
+        // 7. Clamp.
         $score = max(0, min(100, $score));
 
-        // 7. Tier from final score.
+        // 8. Tier from final score.
         $tier = $this->tierFor($score);
 
-        // 8. defenseTag from rank.
+        // 9. defenseTag from rank.
         $defenseTag = $this->defenseTagFor($rank);
 
         return new TdScore(

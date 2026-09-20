@@ -135,7 +135,7 @@ class NflTodaySlateService
         $now ??= CarbonImmutable::now(config('app.timezone'));
         $target = $this->targetDateFor($now);
 
-        $cacheKey = 'nfl.slate.'.self::CACHE_SCHEMA_VERSION.'.'.$target->format('Ymd');
+        $cacheKey = \App\Support\CacheSchema::key('nfl.slate', $target->format('Ymd'));
 
         return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($target) {
             try {

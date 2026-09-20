@@ -90,7 +90,7 @@ class NflDefenseService
         }
 
         $week = $this->currentWeekKey();
-        $key  = "nfl.defense.{$code}.{$pos}.week{$week}";
+        $key  = \App\Support\CacheSchema::key('nfl.defense', $code, $pos, "week{$week}");
 
         return Cache::remember($key, self::CACHE_TTL_SECONDS, function () use ($code) {
             // Position is accepted on the public surface for forward-compat

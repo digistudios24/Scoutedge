@@ -93,7 +93,7 @@ class PitcherArsenalService
         }
 
         $season = (int) date('Y');
-        $cacheKey = "mlb.arsenal.{$pitcherMlbId}.{$season}";
+        $cacheKey = \App\Support\CacheSchema::key('mlb.arsenal', $pitcherMlbId, $season);
 
         // Cache::remember doesn't distinguish "not fetched" from "fetched
         // null" — that's fine here: a repeat hit within 6h on a pitcher

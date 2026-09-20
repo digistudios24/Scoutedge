@@ -54,7 +54,7 @@ class BatterSplitsService
         }
 
         $year = CarbonImmutable::now()->year;
-        $key  = "mlb.splits.{$mlbId}.{$year}";
+        $key  = \App\Support\CacheSchema::key('mlb.splits', $mlbId, $year);
 
         return Cache::remember($key, self::CACHE_TTL_SECONDS, function () use ($mlbId, $year) {
             return $this->fetchSplits($mlbId, $year);

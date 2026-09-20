@@ -68,7 +68,7 @@ class NflRecentFormService
         }
 
         $week = $this->currentWeekKey();
-        $key  = "nfl.recent_form.{$espnPlayerId}.week{$week}.n{$lastNGames}";
+        $key  = \App\Support\CacheSchema::key('nfl.recent_form', $espnPlayerId, "week{$week}", "n{$lastNGames}");
 
         return Cache::remember($key, self::CACHE_TTL_SECONDS, function () use ($espnPlayerId, $lastNGames) {
             return $this->fetchRecentTds($espnPlayerId, $lastNGames);

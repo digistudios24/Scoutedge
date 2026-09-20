@@ -143,7 +143,7 @@ class TodaySlateService
         $when = $date ?? CarbonImmutable::now(config('app.timezone'));
         $dateStr = $when->toDateString();
 
-        $cacheKey = 'today_slate:mlb:'.self::CACHE_SCHEMA_VERSION.":{$dateStr}";
+        $cacheKey = \App\Support\CacheSchema::key('today_slate.mlb', $dateStr);
 
         return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($dateStr) {
             return $this->buildSlate($dateStr);

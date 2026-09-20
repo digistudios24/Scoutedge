@@ -132,7 +132,7 @@ class PlayerStatsService
         }
 
         $year = CarbonImmutable::now()->year;
-        $key  = "mlb.batter.profile.{$mlbId}.{$year}";
+        $key  = \App\Support\CacheSchema::key('mlb.batter.profile', $mlbId, $year);
 
         // Cache the profile *without* lineup spot — the caller supplies
         // lineupSpot per invocation (it comes from the projected lineup,
@@ -614,7 +614,7 @@ class PlayerStatsService
                 continue;
             }
 
-            $key = "mlb.batter.profile.{$mlbId}.{$year}";
+            $key = \App\Support\CacheSchema::key('mlb.batter.profile', $mlbId, $year);
             if (Cache::has($key)) {
                 // A cached null is a legitimate "no season line" — keep it.
                 $result[$mlbId] = Cache::get($key);
@@ -671,7 +671,7 @@ class PlayerStatsService
             // (or null for a rookie/miss) lands in the same slot single-
             // batter callers would populate via getBatterProfile().
             Cache::put(
-                "mlb.batter.profile.{$mlbId}.{$year}",
+                \App\Support\CacheSchema::key('mlb.batter.profile', $mlbId, $year),
                 $profile,
                 self::BATTER_PROFILE_TTL_SECONDS,
             );

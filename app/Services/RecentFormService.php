@@ -51,7 +51,7 @@ class RecentFormService
         }
 
         $year = CarbonImmutable::now()->year;
-        $key  = "mlb.recent_form.{$mlbId}.{$year}.n{$lastNGames}";
+        $key  = \App\Support\CacheSchema::key('mlb.recent_form', $mlbId, $year, "n{$lastNGames}");
 
         return Cache::remember($key, self::CACHE_TTL_SECONDS, function () use ($mlbId, $year, $lastNGames) {
             return $this->fetchRecentForm($mlbId, $year, $lastNGames);

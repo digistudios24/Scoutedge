@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+/**
+ * Cache-key schema version for every service that stores DTO instances in
+ * Cache::remember. When any DTO shape changes (property added / renamed /
+ * removed), bump VERSION here — every DTO cache key auto-invalidates and
+ * we never hit the "incomplete class object" unserialize crash again.
+ *
+ * Callers use CacheSchema::key('mlb.batter.profile', $mlbId, $year) instead
+ * of interpolating raw strings. The version prefix is baked in.
+ */
+final class CacheSchema
+{
+    /**
+     * Bump this whenever ANY of the following DTO shapes change:
+     *   BatterProfile, HrScore, TdScore, PlayerStats, WeatherReading,
+     *   BatterSplits, RecentForm, NflRecentForm, NflDefenseProfile,
+     *   PitcherArsenal, ProbabilityResult, BaselineResult,
+     *   MlbMatchupContext, NbaMatchupContext, NflMatchupContext.
+     *
+     * History:
+     *   v3 — 2026-09-20 · unified schema versioning across all DTO caches.
+     *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
+     *   v1 — original.
+     */
+    public const VERSION = 'v3';
+
+    /**
+     * Build a versioned cache key. Parts are joined with a dot after the
+     * prefix. Nulls in parts are skipped.
+     *
+     * Example: `key('mlb.batter.profile', 592450, 2026)`
+     *       → "v3:mlb.batter.profile.592450.2026"
+     */
+    public static function key(string $prefix, int|string|null ...$parts): string
+    {
+        $parts = array_values(array_filter($parts, static fn ($p) => $p !== null));
+        return self::VERSION.':'.$prefix.($parts === [] ? '' : '.'.implode('.', $parts));
+    }
+}

@@ -396,7 +396,7 @@
                             [$rankGradient, $rankLabel, $accentBar, $labelHex] = match ($tierKey) {
                                 'gold'   => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Lock', 'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]', '#FACC15'],
                                 'silver' => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Elite',    'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]', '#CBD5E1'],
-                                'bronze' => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Elite',    'bg-gradient-to-b from-[#D97706] to-[#B45309]', '#D97706'],
+                                'bronze' => ['from-[#E5B77A] via-[#B87333] to-[#6B3410]', 'Elite',    'bg-gradient-to-b from-[#B87333] to-[#6B3410]', '#B87333'],
                                 'elite'  => ['from-[#6EE7B7] via-[#10B981] to-[#047857]', 'Elite',    'bg-gradient-to-b from-[#10B981] to-[#047857]', '#10B981'],
                                 'target' => ['from-[#FDE68A] via-[#F59E0B] to-[#B45309]', 'Target',   'bg-gradient-to-b from-[#F59E0B] to-[#B45309]', '#F59E0B'],
                                 'watch'  => ['from-[#94A3B8] via-[#64748B] to-[#334155]', 'Watch',    'bg-slate-mid',                                 '#94A3B8'],

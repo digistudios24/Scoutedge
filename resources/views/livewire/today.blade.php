@@ -154,11 +154,16 @@
                             // custom `slate` token collides with Tailwind's default
                             // `slate-*` scale (making from-slate-200 fall back to
                             // black-on-black). Hex is bulletproof.
-                            [$rankGradient, $rankLabel, $rankGlow, $accentBar] = match ($medalType) {
-                                'gold'   => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Pick', 'shadow-[0_0_24px_rgba(250,204,21,0.35)]', 'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]'],
-                                'silver' => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Silver',   'shadow-[0_0_20px_rgba(203,213,225,0.30)]', 'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]'],
-                                'bronze' => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Bronze',   'shadow-[0_0_18px_rgba(217,119,6,0.30)]',  'bg-gradient-to-b from-[#D97706] to-[#B45309]'],
-                                default  => ['from-green via-green to-green/70',           'On Watch', '',                                          'bg-green/60'],
+                            //
+                            // No box-shadow glow: with bg-clip-text the shadow lands
+                            // on the element's full rectangle, drawing a visible
+                            // "box" behind the number. The gradient text alone is
+                            // enough — the medal reads through the gradient itself.
+                            [$rankGradient, $rankLabel, $accentBar] = match ($medalType) {
+                                'gold'   => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Pick', 'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]'],
+                                'silver' => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Silver',   'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]'],
+                                'bronze' => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Bronze',   'bg-gradient-to-b from-[#D97706] to-[#B45309]'],
+                                default  => ['from-green via-green to-green/70',           'On Watch', 'bg-green/60'],
                             };
                         @endphp
 
@@ -175,7 +180,6 @@
                                 <div class="text-mono font-bold leading-none tracking-tighter
                                             text-[2.75rem] sm:text-[3.25rem]
                                             text-transparent bg-clip-text bg-gradient-to-b {{ $rankGradient }}
-                                            {{ $rankGlow }}
                                             transition-transform group-hover:scale-105"
                                      aria-hidden="true">
                                     {{ str_pad((string) $rank, 2, '0', STR_PAD_LEFT) }}

@@ -7,6 +7,8 @@ use App\Dtos\NflRecentForm;
 use App\Dtos\NflRedZoneProfile;
 use App\Dtos\TdScore;
 use App\Services\NflDefenseService;
+use App\Services\NflInactivesService;
+use App\Services\NflInjuryReportService;
 use App\Services\NflRecentFormService;
 use App\Services\NflRedZoneService;
 use App\Services\Scoring\TdScoreService;

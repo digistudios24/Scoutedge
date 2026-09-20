@@ -150,10 +150,14 @@
                             $isTopThree = in_array($medalType, ['gold', 'silver', 'bronze'], true);
 
                             // Per-tier visual language for the rank rail.
+                            // Use HEX arbitrary values for silver/bronze — the app's
+                            // custom `slate` token collides with Tailwind's default
+                            // `slate-*` scale (making from-slate-200 fall back to
+                            // black-on-black). Hex is bulletproof.
                             [$rankGradient, $rankLabel, $rankGlow, $accentBar] = match ($medalType) {
-                                'gold'   => ['from-yellow-300 via-yellow-400 to-amber-500', 'Top Pick', 'shadow-[0_0_24px_rgba(250,204,21,0.35)]', 'bg-gradient-to-b from-yellow-400 to-amber-500'],
-                                'silver' => ['from-slate-200 via-slate-300 to-slate-500', 'Silver',   'shadow-[0_0_20px_rgba(203,213,225,0.30)]', 'bg-gradient-to-b from-slate-300 to-slate-500'],
-                                'bronze' => ['from-amber-500 via-amber-600 to-amber-800', 'Bronze',   'shadow-[0_0_18px_rgba(217,119,6,0.30)]',  'bg-gradient-to-b from-amber-500 to-amber-700'],
+                                'gold'   => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Pick', 'shadow-[0_0_24px_rgba(250,204,21,0.35)]', 'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]'],
+                                'silver' => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Silver',   'shadow-[0_0_20px_rgba(203,213,225,0.30)]', 'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]'],
+                                'bronze' => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Bronze',   'shadow-[0_0_18px_rgba(217,119,6,0.30)]',  'bg-gradient-to-b from-[#D97706] to-[#B45309]'],
                                 default  => ['from-green via-green to-green/70',           'On Watch', '',                                          'bg-green/60'],
                             };
                         @endphp
@@ -180,9 +184,9 @@
                                 {{-- Tier label under the number --}}
                                 <div @class([
                                     'text-nano uppercase tracking-widest mt-1',
-                                    'text-yellow-400'         => $medalType === 'gold',
-                                    'text-slate-300'          => $medalType === 'silver',
-                                    'text-amber-500'          => $medalType === 'bronze',
+                                    'text-[#FACC15]'          => $medalType === 'gold',
+                                    'text-[#CBD5E1]'          => $medalType === 'silver',
+                                    'text-[#D97706]'          => $medalType === 'bronze',
                                     'text-text-dim'           => ! $isTopThree,
                                 ])>
                                     {{ $rankLabel }}

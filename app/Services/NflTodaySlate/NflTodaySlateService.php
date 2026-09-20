@@ -63,6 +63,13 @@ class NflTodaySlateService
     /** 24h per team's roster — call-ups / trades are already picked up by players:sync. */
     private const ROSTER_CACHE_TTL_SECONDS = 86400;
 
+    /**
+     * Cache-key schema version. BUMP when the slate payload shape changes
+     * OR when TdScore / NflDefenseProfile / NflRecentForm gain / rename /
+     * remove a property. See MLB TodaySlateService for the pattern.
+     */
+    private const CACHE_SCHEMA_VERSION = 'v3';
+
     /** Skill positions considered for anytime-TD scoring. */
     private const SKILL_POSITIONS = ['WR', 'RB', 'TE', 'QB'];
 
@@ -128,7 +135,7 @@ class NflTodaySlateService
         $now ??= CarbonImmutable::now(config('app.timezone'));
         $target = $this->targetDateFor($now);
 
-        $cacheKey = 'nfl.slate.'.$target->format('Ymd');
+        $cacheKey = 'nfl.slate.'.self::CACHE_SCHEMA_VERSION.'.'.$target->format('Ymd');
 
         return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($target) {
             try {

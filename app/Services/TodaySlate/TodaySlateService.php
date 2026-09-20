@@ -62,6 +62,20 @@ class TodaySlateService
     /** 30 minutes per date. */
     private const CACHE_TTL_SECONDS = 1800;
 
+    /**
+     * Cache-key schema version. BUMP THIS whenever the slate payload shape
+     * changes OR any DTO the slate carries (BatterProfile, HrScore, etc.)
+     * gains / renames / removes a property. Old caches auto-invalidate
+     * because their keys no longer match, so we never hit the "incomplete
+     * class object" unserialize crash again.
+     *
+     * History:
+     *   v3 — 2026-09-20 · rank-rail hex colors, both-teams slate, HrScore.
+     *   v2 — 2026-09-19 · added HrScore / TdScore DTOs.
+     *   v1 — original.
+     */
+    private const CACHE_SCHEMA_VERSION = 'v3';
+
     /** Non-hitter position codes filtered out of the roster. */
     private const NON_HITTER_POS = ['P', 'SP', 'RP'];
 
@@ -129,7 +143,7 @@ class TodaySlateService
         $when = $date ?? CarbonImmutable::now(config('app.timezone'));
         $dateStr = $when->toDateString();
 
-        $cacheKey = "today_slate:mlb:{$dateStr}";
+        $cacheKey = 'today_slate:mlb:'.self::CACHE_SCHEMA_VERSION.":{$dateStr}";
 
         return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($dateStr) {
             return $this->buildSlate($dateStr);

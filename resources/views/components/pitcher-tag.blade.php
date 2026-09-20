@@ -21,9 +21,14 @@
     $subFmt = ($subtitle !== null && trim((string) $subtitle) !== '') ? (string) $subtitle : null;
 @endphp
 
+@php
+    // ATTACK only — subtle green breathing glow every 3s to signal "hit this
+    // pitcher / defense". Class defined in today.blade.php's <style> block.
+    $breathe = $t === 'ATTACK' ? 'attack-breathe' : '';
+@endphp
 <span
     {{ $attributes->merge([
-        'class' => "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-r7 border text-nano uppercase tracking-widest font-semibold {$cfg['cls']}",
+        'class' => "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-r7 border text-nano uppercase tracking-widest font-semibold {$cfg['cls']} {$breathe}",
     ]) }}
 >
     <span>{{ $cfg['label'] }}</span>

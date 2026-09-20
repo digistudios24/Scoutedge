@@ -68,8 +68,11 @@
 @endphp
 
 <article
-    class="relative rounded-r14 bg-slate/60 border border-border-soft {{ $tierRing }}
-           p-4 transition-colors focus-within:border-green/40 hover:border-border/80"
+    class="hr-pick-card group relative rounded-r14 bg-slate/60 border border-border-soft {{ $tierRing }}
+           p-4 transition-all duration-300 ease-out
+           hover:-translate-y-0.5 hover:border-green/25 hover:bg-slate/80
+           hover:shadow-[0_8px_28px_-12px_rgba(0,255,135,0.25)]
+           focus-within:border-green/40"
     aria-label="{{ $name }} home-run pick"
 >
     {{-- Row 1: headshot | identity | medal ------------------------------- --}}
@@ -181,9 +184,13 @@
     @if($tiles !== [])
         <div class="mt-3 grid gap-2" style="grid-template-columns: repeat({{ count($tiles) }}, minmax(0, 1fr));">
             @foreach($tiles as $tile)
+                @php
+                    // Only the SCORE tile on an elite-tier card pulses.
+                    $tilePulse = ($tile['label'] === 'Score' && $tier === 'elite');
+                @endphp
                 <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
                     <div class="text-nano uppercase tracking-widest text-text-dim">{{ $tile['label'] }}</div>
-                    <div class="mt-1 font-mono text-mono-lg {{ $tile['tone'] }} leading-none">
+                    <div class="mt-1 font-mono text-mono-lg {{ $tile['tone'] }} leading-none {{ $tilePulse ? 'score-elite-pulse' : '' }}">
                         {{ $tile['value'] }}
                     </div>
                     @if(! empty($tile['sub']))

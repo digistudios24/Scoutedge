@@ -1,3 +1,69 @@
+@push('styles')
+<style>
+    /* ===== /today micro-animations — CSS only, no JS ===== */
+
+    /* Card entry: soft rise + fade. Stagger applied via inline delay per row. */
+    @keyframes today-card-in {
+        from { opacity: 0; transform: translate3d(0, 8px, 0); }
+        to   { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .today-fade-up {
+        animation: today-card-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    /* Gold #1: diagonal shine sweep across the digit every 4 seconds. */
+    @keyframes rank-shine {
+        0%   { background-position: -100% 0; }
+        45%  { background-position: 200% 0; }
+        100% { background-position: 200% 0; }
+    }
+    .rank-shine-gold {
+        background-image: linear-gradient(
+            110deg,
+            #FDE047 0%,
+            #FACC15 30%,
+            #FFF8CC 45%,
+            #FACC15 60%,
+            #F59E0B 100%
+        );
+        background-size: 200% 100%;
+        background-clip: text;
+        -webkit-background-clip: text;
+        color: transparent;
+        animation: rank-shine 4s ease-in-out infinite;
+    }
+
+    /* Elite score number: gentle heartbeat so top-tier plays feel alive. */
+    @keyframes score-pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50%      { opacity: 0.85; transform: scale(1.03); }
+    }
+    .score-elite-pulse {
+        animation: score-pulse 2.2s ease-in-out infinite;
+    }
+
+    /* ATTACK pill: subtle breathing glow so the "hit this pitcher" tag pulls
+       the eye without shouting. */
+    @keyframes attack-breathe {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(0, 255, 135, 0.0); }
+        50%      { box-shadow: 0 0 16px 0 rgba(0, 255, 135, 0.35); }
+    }
+    .attack-breathe {
+        animation: attack-breathe 3s ease-in-out infinite;
+    }
+
+    /* Respect users who ask their OS to reduce motion. */
+    @media (prefers-reduced-motion: reduce) {
+        .today-fade-up,
+        .rank-shine-gold,
+        .score-elite-pulse,
+        .attack-breathe {
+            animation: none !important;
+        }
+    }
+</style>
+@endpush
+
 @php
     $slate     = $this->slate;
     $dateLabel = $this->dateLabel;
@@ -171,16 +237,24 @@
                              The rail is a dedicated column with a giant gradient rank
                              number and a tier label. Top 3 get a real glow + gradient
                              ribbon; 4-10 get the green ScoutEdge accent so they still
-                             read as "ranked" without hijacking the podium colors. --}}
-                        <div wire:key="{{ $topKey }}" class="flex items-stretch gap-3 group">
+                             read as "ranked" without hijacking the podium colors.
+
+                             .today-fade-up + inline animation-delay = staggered entry. --}}
+                        <div wire:key="{{ $topKey }}"
+                             class="today-fade-up flex items-stretch gap-3 group"
+                             style="animation-delay: {{ min(($rank ?? 1) - 1, 9) * 60 }}ms">
 
                             {{-- RANK RAIL --}}
                             <div class="relative flex-shrink-0 w-16 sm:w-20 flex flex-col items-center justify-center py-3">
-                                {{-- Big gradient rank number --}}
+                                {{-- Big gradient rank number. Gold (#1) gets the
+                                     shine-sweep keyframe — silver/bronze stay static
+                                     so the podium reads as a hierarchy, not chaos. --}}
                                 <div class="text-mono font-bold leading-none tracking-tighter
                                             text-[2.75rem] sm:text-[3.25rem]
-                                            text-transparent bg-clip-text bg-gradient-to-b {{ $rankGradient }}
-                                            transition-transform group-hover:scale-105"
+                                            transition-transform group-hover:scale-105
+                                            @if($medalType === 'gold') rank-shine-gold
+                                            @else text-transparent bg-clip-text bg-gradient-to-b {{ $rankGradient }}
+                                            @endif"
                                      aria-hidden="true">
                                     {{ str_pad((string) $rank, 2, '0', STR_PAD_LEFT) }}
                                 </div>
@@ -244,7 +318,9 @@
                     $gameKey = 'game-'.$sport.'-'.($game['game_id'] ?? $loop->index);
                 @endphp
 
-                <section wire:key="{{ $gameKey }}" class="rounded-r14 border border-border-soft bg-slate/30 overflow-hidden">
+                <section wire:key="{{ $gameKey }}"
+                         class="today-fade-up rounded-r14 border border-border-soft bg-slate/30 overflow-hidden"
+                         style="animation-delay: {{ min($loop->index, 15) * 40 }}ms">
 
                     @if($isNfl)
                         <x-nfl-game-header-card :game="$game" />

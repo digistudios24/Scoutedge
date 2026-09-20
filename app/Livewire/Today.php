@@ -329,7 +329,10 @@ class Today extends Component
     #[Computed]
     public function topPicks(): array
     {
-        $limit = 10;
+        // Top 8 across the whole slate — the 3-medal podium (gold / silver /
+        // bronze) plus a further 5 "featured" ranks (diamond → rose). See
+        // today.blade.php for the per-rank rail styling.
+        $limit = 8;
         $flat  = 0;
         $all   = [];
 

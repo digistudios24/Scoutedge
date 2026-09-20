@@ -361,24 +361,41 @@
                             $medalType = $topPick['hrScore']['medal']
                                        ?? $topPick['tdScore']['medal']
                                        ?? null;
-                            $isTopThree = in_array($medalType, ['gold', 'silver', 'bronze'], true);
-
-                            // Per-tier visual language for the rank rail.
-                            // Use HEX arbitrary values for silver/bronze — the app's
-                            // custom `slate` token collides with Tailwind's default
-                            // `slate-*` scale (making from-slate-200 fall back to
-                            // black-on-black). Hex is bulletproof.
+                            // Per-tier visual language for the rank rail. Podium
+                            // 1-3 gets classic gold/silver/bronze; ranks 4-8 get
+                            // their own gemstone tier so every top-8 pick has a
+                            // distinctive rail instead of a repeating "On Watch"
+                            // green. Rank-based (not medal-based) so 4-8 don't
+                            // need medal data on the payload.
                             //
-                            // No box-shadow glow: with bg-clip-text the shadow lands
-                            // on the element's full rectangle, drawing a visible
-                            // "box" behind the number. The gradient text alone is
-                            // enough — the medal reads through the gradient itself.
-                            [$rankGradient, $rankLabel, $accentBar] = match ($medalType) {
-                                'gold'   => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Pick', 'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]'],
-                                'silver' => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Silver',   'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]'],
-                                'bronze' => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Bronze',   'bg-gradient-to-b from-[#D97706] to-[#B45309]'],
-                                default  => ['from-green via-green to-green/70',           'On Watch', 'bg-green/60'],
+                            // HEX arbitrary values everywhere so the app's
+                            // custom `slate` token can't collide with Tailwind's
+                            // default palette.
+                            $tierKey = match (true) {
+                                $medalType === 'gold'     => 'gold',
+                                $medalType === 'silver'   => 'silver',
+                                $medalType === 'bronze'   => 'bronze',
+                                (int) $rank === 4          => 'diamond',
+                                (int) $rank === 5          => 'emerald',
+                                (int) $rank === 6          => 'sapphire',
+                                (int) $rank === 7          => 'amethyst',
+                                (int) $rank === 8          => 'rose',
+                                default                    => 'watch',
                             };
+
+                            [$rankGradient, $rankLabel, $accentBar, $labelHex] = match ($tierKey) {
+                                'gold'     => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Pick',  'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]', '#FACC15'],
+                                'silver'   => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Silver',    'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]', '#CBD5E1'],
+                                'bronze'   => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Bronze',    'bg-gradient-to-b from-[#D97706] to-[#B45309]', '#D97706'],
+                                'diamond'  => ['from-[#A5F3FC] via-[#22D3EE] to-[#0891B2]', 'Diamond',   'bg-gradient-to-b from-[#22D3EE] to-[#0891B2]', '#22D3EE'],
+                                'emerald'  => ['from-[#6EE7B7] via-[#10B981] to-[#047857]', 'Emerald',   'bg-gradient-to-b from-[#10B981] to-[#047857]', '#10B981'],
+                                'sapphire' => ['from-[#93C5FD] via-[#3B82F6] to-[#1D4ED8]', 'Sapphire',  'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8]', '#3B82F6'],
+                                'amethyst' => ['from-[#C4B5FD] via-[#8B5CF6] to-[#5B21B6]', 'Amethyst',  'bg-gradient-to-b from-[#8B5CF6] to-[#5B21B6]', '#8B5CF6'],
+                                'rose'     => ['from-[#FDA4AF] via-[#F43F5E] to-[#9F1239]', 'Rose',      'bg-gradient-to-b from-[#F43F5E] to-[#9F1239]', '#F43F5E'],
+                                default    => ['from-green via-green to-green/70',          'On Watch',  'bg-green/60',                                  '#00FF87'],
+                            };
+
+                            $isTopEight = in_array($tierKey, ['gold','silver','bronze','diamond','emerald','sapphire','amethyst','rose'], true);
                         @endphp
 
                         {{-- Leaderboard row = rank RAIL (left) + hr-pick-card (right).
@@ -407,23 +424,19 @@
                                     {{ str_pad((string) $rank, 2, '0', STR_PAD_LEFT) }}
                                 </div>
 
-                                {{-- Tier label under the number --}}
-                                <div @class([
-                                    'text-nano uppercase tracking-widest mt-1',
-                                    'text-[#FACC15]'          => $medalType === 'gold',
-                                    'text-[#CBD5E1]'          => $medalType === 'silver',
-                                    'text-[#D97706]'          => $medalType === 'bronze',
-                                    'text-text-dim'           => ! $isTopThree,
-                                ])>
+                                {{-- Tier label under the number. Color mirrors the
+                                     gradient's mid-tone (see $labelHex up top). --}}
+                                <div class="text-nano uppercase tracking-widest mt-1"
+                                     style="color: {{ $labelHex }};">
                                     {{ $rankLabel }}
                                 </div>
 
                                 {{-- Vertical accent line on the right edge of the rail
-                                     — subtle for 4-10, gradient for the podium. --}}
+                                     — gradient matches the podium/gemstone tier. --}}
                                 <div class="absolute top-2 bottom-2 right-0 w-[3px] rounded-full {{ $accentBar }} opacity-70"></div>
 
                                 {{-- Screen-reader-only rank announcement --}}
-                                <span class="sr-only">Rank {{ $rank }}{{ $isTopThree ? ', '.$rankLabel : '' }}</span>
+                                <span class="sr-only">Rank {{ $rank }}{{ $isTopEight ? ', '.$rankLabel : '' }}</span>
                             </div>
 
                             {{-- PICK CARD — route to the sport-matched variant.

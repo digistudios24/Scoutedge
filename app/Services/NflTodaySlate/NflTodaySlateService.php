@@ -502,7 +502,7 @@ class NflTodaySlateService
 
         foreach ($teamCodes as $code) {
             $code = strtoupper((string) $code);
-            $cacheKey = 'nfl.roster.'.$code;
+            $cacheKey = \App\Support\CacheSchema::key('nfl.roster', $code);
             $cached = Cache::get($cacheKey);
             if (is_array($cached)) {
                 $result[$code] = $cached;
@@ -548,7 +548,7 @@ class NflTodaySlateService
                 $players = $this->parseRoster($resp->json(), $code);
             }
             $result[$code] = $players;
-            Cache::put('nfl.roster.'.$code, $players, self::ROSTER_CACHE_TTL_SECONDS);
+            Cache::put(\App\Support\CacheSchema::key('nfl.roster', $code), $players, self::ROSTER_CACHE_TTL_SECONDS);
         }
 
         return $result;
@@ -600,6 +600,29 @@ class NflTodaySlateService
                 continue;
             }
             if (! in_array($pos, self::SKILL_POSITIONS, true)) {
+                continue;
+            }
+
+            // ---- Active-status filter -----------------------------------
+            // ESPN's roster payload includes practice-squad, IR, PUP, and
+            // suspended players alongside the active 53. We only want the
+            // gameday roster. ESPN exposes the state via either an
+            // `active` boolean OR a `status.type` string ("Active" |
+            // "Injured Reserve" | "Practice Squad" | "Suspended" | ...).
+            // Different endpoints ship different shapes — handle both,
+            // and default to KEEP the player when neither field exists so
+            // a shape change doesn't accidentally blank the slate.
+            $activeFlag = data_get($a, 'active');
+            if ($activeFlag === false) {
+                continue;
+            }
+            $statusType = strtolower((string) (data_get($a, 'status.type')
+                ?? data_get($a, 'status.name')
+                ?? data_get($a, 'status')
+                ?? ''));
+            if ($statusType !== '' && ! in_array($statusType, ['active', 'a'], true)) {
+                // Explicitly non-active (IR / practice squad / suspended /
+                // PUP / NFI / etc.) → drop.
                 continue;
             }
 

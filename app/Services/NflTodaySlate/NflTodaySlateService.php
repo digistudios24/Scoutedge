@@ -123,6 +123,8 @@ class NflTodaySlateService
         private readonly NflDefenseService $defense,
         private readonly TdScoreService $tdScore,
         private readonly NflRedZoneService $redZone,
+        private readonly NflInjuryReportService $injuries,
+        private readonly NflInactivesService $inactives,
     ) {
     }
 
@@ -345,32 +347,34 @@ class NflTodaySlateService
         // Depth-chart filter: only players who ACTUALLY played recently plus
         // a per-position cap. Filters out 5th-string WRs, backup TEs, third-
         // string RBs — everyone whose weekly snap count is effectively zero.
-        // NflRecentFormService caches per-player 1h, so this is cheap on
-        // repeat slate builds.
         $homePool = $this->depthFilterFor($homeRoster);
         $awayPool = $this->depthFilterFor($awayRoster);
+
+        // Pre-fetch this game's per-team status data so we can filter + tag
+        // in one pass instead of hitting each service N-times inline.
+        $homeInjuries  = $this->safeInjuriesFor($homeCode);
+        $awayInjuries  = $this->safeInjuriesFor($awayCode);
+        $eventId       = (int) ($game['game_id'] ?? 0);
+        $inactivesMap  = $eventId > 0 ? $this->inactives->getInactivesForEvent($eventId) : [];
+        $homeInactives = array_flip($inactivesMap[$homeCode] ?? []);
+        $awayInactives = array_flip($inactivesMap[$awayCode] ?? []);
+        $inactivesConfirmed = $inactivesMap !== [];
 
         // Score every surviving skill player on both teams; keep top-N combined.
         $scored = [];
         foreach ($homePool as $p) {
-            $row = $this->scorePlayer(
-                player: $p,
-                team: $homeCode,
-                opponent: $awayCode,
-                isHome: true,
-                scriptHint: $scriptHint,
+            $row = $this->scorePlayerFull(
+                $p, $homeCode, $awayCode, true, $scriptHint,
+                $homeInjuries, $homeInactives, $inactivesConfirmed,
             );
             if ($row !== null) {
                 $scored[] = $row;
             }
         }
         foreach ($awayPool as $p) {
-            $row = $this->scorePlayer(
-                player: $p,
-                team: $awayCode,
-                opponent: $homeCode,
-                isHome: false,
-                scriptHint: $scriptHint,
+            $row = $this->scorePlayerFull(
+                $p, $awayCode, $homeCode, false, $scriptHint,
+                $awayInjuries, $awayInactives, $inactivesConfirmed,
             );
             if ($row !== null) {
                 $scored[] = $row;
@@ -400,6 +404,78 @@ class NflTodaySlateService
             'game_script_hint'   => $scriptHint,
             'players'            => $players,
         ];
+    }
+
+    /**
+     * scorePlayerFull wraps scorePlayer with injury + inactives handling —
+     * drops inactives / OUT / DOUBTFUL / IR / PUP / Suspended, applies the
+     * Questionable 0.75x score haircut, and stamps `injury.designation`
+     * plus `active_confirmed` onto the payload.
+     *
+     * @param  array<string, mixed>  $player
+     * @param  array<int, \App\Dtos\NflInjuryStatus>  $teamInjuries  keyed by espnId
+     * @param  array<int, int>  $inactiveEspnIds  array_flip'd for O(1) lookup
+     * @return array<string, mixed>|null
+     */
+    private function scorePlayerFull(
+        array $player,
+        string $team,
+        string $opponent,
+        bool $isHome,
+        string $scriptHint,
+        array $teamInjuries,
+        array $inactiveEspnIds,
+        bool $inactivesConfirmed,
+    ): ?array {
+        $espnId = (int) ($player['espn_id'] ?? 0);
+
+        // Sunday inactives — hard drop.
+        if ($espnId > 0 && isset($inactiveEspnIds[$espnId])) {
+            return null;
+        }
+
+        // Injury designation. Empty status object when unknown so downstream
+        // logic doesn't have to null-check.
+        $status = $teamInjuries[$espnId] ?? null;
+        $designation = $status?->designation;
+        if (in_array($designation, ['Out', 'Doubtful', 'IR', 'PUP', 'Suspended'], true)) {
+            return null;
+        }
+
+        $row = $this->scorePlayer($player, $team, $opponent, $isHome, $scriptHint);
+        if ($row === null) {
+            return null;
+        }
+
+        // Q — apply 0.75x haircut. Play probability ~75% per sportsbook pricing.
+        if ($designation === 'Questionable' && isset($row['tdScore']['score'])) {
+            $row['tdScore']['score'] = (int) round(((int) $row['tdScore']['score']) * 0.75);
+        }
+
+        // Payload extensions
+        $row['injury'] = [
+            'designation' => $designation,
+            'impact'      => $status?->impact,
+        ];
+        $row['active_confirmed'] = $inactivesConfirmed && ! isset($inactiveEspnIds[$espnId]);
+
+        return $row;
+    }
+
+    /**
+     * Fetch a team's injury map with fail-soft: any HTTP or parse error
+     * returns an empty array (every player treated as UNKNOWN → no filter,
+     * no haircut). Better a noisy slate than a blank one.
+     *
+     * @return array<int, \App\Dtos\NflInjuryStatus>  keyed by espnId
+     */
+    private function safeInjuriesFor(string $teamCode): array
+    {
+        try {
+            return $this->injuries->getStatusesForTeam($teamCode);
+        } catch (Throwable $e) {
+            return [];
+        }
     }
 
     /**

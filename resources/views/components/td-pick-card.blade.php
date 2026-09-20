@@ -123,6 +123,21 @@
                                 <span aria-hidden="true">Q</span>
                                 <span>Limited</span>
                             </span>
+                        @elseif(! empty($item['active_confirmed']))
+                            {{-- Sunday inactives posted (~90 min before kickoff)
+                                 AND this player isn't on the list — confirmed to
+                                 play. Same lock-badge language as MLB confirmed
+                                 lineup. --}}
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       bg-green/15 text-green border border-green/30"
+                                aria-label="Confirmed active for this game"
+                                title="Confirmed active — not on this week's inactives list"
+                            >
+                                <span aria-hidden="true">&#128274;</span>
+                                <span>Active</span>
+                            </span>
                         @endif
                     </div>
                 </div>

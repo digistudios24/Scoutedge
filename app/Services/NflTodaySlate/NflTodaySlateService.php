@@ -351,11 +351,23 @@ class NflTodaySlateService
         $awayPool = $this->depthFilterFor($awayRoster);
 
         // Pre-fetch this game's per-team status data so we can filter + tag
-        // in one pass instead of hitting each service N-times inline.
+        // in one pass instead of hitting each service N-times inline. Every
+        // call is wrap-safe — a single service failure can't blank the slate.
         $homeInjuries  = $this->safeInjuriesFor($homeCode);
         $awayInjuries  = $this->safeInjuriesFor($awayCode);
         $eventId       = (int) ($game['game_id'] ?? 0);
-        $inactivesMap  = $eventId > 0 ? $this->inactives->getInactivesForEvent($eventId) : [];
+        $inactivesMap  = [];
+        if ($eventId > 0) {
+            try {
+                $inactivesMap = $this->inactives->getInactivesForEvent($eventId);
+            } catch (Throwable $e) {
+                Log::info('NflTodaySlate: inactives fetch failed, treating all players as active', [
+                    'event' => $eventId,
+                    'error' => $e->getMessage(),
+                ]);
+                $inactivesMap = [];
+            }
+        }
         $homeInactives = array_flip($inactivesMap[$homeCode] ?? []);
         $awayInactives = array_flip($inactivesMap[$awayCode] ?? []);
         $inactivesConfirmed = $inactivesMap !== [];

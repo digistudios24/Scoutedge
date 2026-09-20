@@ -97,16 +97,31 @@ class Today extends Component
                 default => [],
             };
         } catch (\Throwable $e) {
-            report($e); // Log the real cause; user sees an empty slate.
+            // Loud log so we can grep for this exact prefix and see WHY the
+            // slate blanked. Includes exception class, file, line, and the
+            // full message — no more "no games" mystery.
+            \Illuminate\Support\Facades\Log::error(
+                'Today::rawSlate FAIL-SOFT — slate build threw, returning empty',
+                [
+                    'sport'   => $this->sport,
+                    'ex'      => $e::class,
+                    'message' => $e->getMessage(),
+                    'file'    => $e->getFile().':'.$e->getLine(),
+                    'trace'   => collect($e->getTrace())->take(5)->map(fn ($t) =>
+                        ($t['file'] ?? '?').':'.($t['line'] ?? '?').' '.($t['function'] ?? '?')
+                    )->all(),
+                ]
+            );
 
             // Best-effort self-heal: purge poisoned cache entries for this
-            // sport so the next page load has a chance to rebuild cleanly.
-            // Silent — cache misses are handled by the callers anyway.
+            // sport AND the day's per-team caches (roster, active, lineup)
+            // so the next page load has a real chance to rebuild cleanly.
             try {
+                $day = now(config('app.timezone'))->format('Ymd');
                 \Illuminate\Support\Facades\Cache::forget(
                     \App\Support\CacheSchema::key(
                         $this->sport === 'NFL' ? 'nfl.slate' : 'today_slate.mlb',
-                        now(config('app.timezone'))->format('Ymd'),
+                        $day,
                     ),
                 );
             } catch (\Throwable) {

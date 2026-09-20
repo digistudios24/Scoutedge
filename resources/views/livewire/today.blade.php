@@ -52,12 +52,136 @@
         animation: attack-breathe 3s ease-in-out infinite;
     }
 
+    /* ================================================================
+       AMBIENT MOTION — Propalytics-style life inside the leaderboard.
+       ================================================================ */
+
+    /* The section that wraps the top-picks list becomes a positioned
+       stage for the motes + orbs, both rendered behind the cards via
+       z-index. */
+    .top-picks-stage {
+        position: relative;
+        isolation: isolate; /* new stacking context so nothing bleeds */
+    }
+    .top-picks-stage > .top-picks-content {
+        position: relative;
+        z-index: 1;
+    }
+
+    /* Colored ambient orbs — 3 blurred blobs drift very slowly. */
+    .orb-layer {
+        position: absolute;
+        inset: -80px 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 0;
+    }
+    .orb {
+        position: absolute;
+        width: 320px;
+        height: 320px;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.35;
+        will-change: transform;
+    }
+    .orb.a { background: rgba(0, 255, 135, 0.55); left:  -60px; top:   40px; animation: orb-drift-a 22s ease-in-out infinite alternate; }
+    .orb.b { background: rgba(255, 181, 71, 0.45); right: -80px; top:  260px; animation: orb-drift-b 28s ease-in-out infinite alternate; }
+    .orb.c { background: rgba(167, 139, 250, 0.40); left:   40%; bottom: 80px; animation: orb-drift-c 32s ease-in-out infinite alternate; }
+    @keyframes orb-drift-a {
+        0%   { transform: translate3d(0, 0, 0)      scale(1); }
+        50%  { transform: translate3d(40px, 60px, 0) scale(1.1); }
+        100% { transform: translate3d(-20px, 20px, 0) scale(0.95); }
+    }
+    @keyframes orb-drift-b {
+        0%   { transform: translate3d(0, 0, 0)       scale(1); }
+        50%  { transform: translate3d(-60px, 30px, 0) scale(1.15); }
+        100% { transform: translate3d(30px, -40px, 0) scale(1); }
+    }
+    @keyframes orb-drift-c {
+        0%   { transform: translate3d(0, 0, 0)       scale(1); }
+        50%  { transform: translate3d(50px, -50px, 0) scale(0.9); }
+        100% { transform: translate3d(-30px, 40px, 0) scale(1.05); }
+    }
+
+    /* Floating motes — small dust specks slowly rising through the stage.
+       Positions + delays are staggered so no two motes clump. */
+    .mote-field {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 0;
+    }
+    .mote {
+        position: absolute;
+        width: 2px;
+        height: 2px;
+        background: rgba(255, 255, 255, 0.55);
+        border-radius: 50%;
+        bottom: -10px;
+        animation: mote-drift 20s linear infinite;
+    }
+    @keyframes mote-drift {
+        0%   { transform: translate3d(0, 0, 0);       opacity: 0; }
+        10%  {                                        opacity: 0.7; }
+        90%  {                                        opacity: 0.7; }
+        100% { transform: translate3d(30px, -640px, 0); opacity: 0; }
+    }
+
+    /* Gold-tinted motes drift near the #1 pick for extra energy. */
+    .mote.gold { background: rgba(250, 204, 21, 0.75); }
+
+    /* ================================================================
+       ROTATING CONIC BORDER — only the #1 gold pick gets it.
+       The card sits inside a padded wrapper whose ::before draws a
+       spinning conic gradient. mask/clip keeps it as an outline, not
+       a full fill.
+       ================================================================ */
+    @keyframes ring-rotate {
+        to { transform: rotate(360deg); }
+    }
+    .top-pick-ring {
+        position: relative;
+        border-radius: 16px;
+        padding: 1.5px;
+        overflow: hidden;
+    }
+    .top-pick-ring::before {
+        content: "";
+        position: absolute;
+        inset: -60%;
+        z-index: 0;
+        background: conic-gradient(
+            from 0deg,
+            transparent 0deg,
+            rgba(250, 204, 21, 0.9) 40deg,
+            rgba(253, 224, 71, 1) 55deg,
+            rgba(250, 204, 21, 0.9) 70deg,
+            transparent 130deg,
+            transparent 220deg,
+            rgba(250, 204, 21, 0.7) 260deg,
+            transparent 320deg
+        );
+        animation: ring-rotate 5s linear infinite;
+    }
+    .top-pick-ring > .top-pick-ring-inner {
+        position: relative;
+        z-index: 1;
+        border-radius: 14.5px;
+        background: rgb(10, 14, 26); /* --navy solid so the ring reads as a border */
+        overflow: hidden;
+    }
+
     /* Respect users who ask their OS to reduce motion. */
     @media (prefers-reduced-motion: reduce) {
         .today-fade-up,
         .rank-shine-gold,
         .score-elite-pulse,
-        .attack-breathe {
+        .attack-breathe,
+        .orb,
+        .mote,
+        .top-pick-ring::before {
             animation: none !important;
         }
     }
@@ -192,7 +316,31 @@
              ================================================================= --}}
         @php $topPicks = $this->topPicks; @endphp
         @if (! empty($topPicks))
-            <section class="px-6 space-y-3">
+            <section class="top-picks-stage px-6 space-y-3">
+
+                {{-- Ambient colored orbs drift behind the leaderboard. --}}
+                <div class="orb-layer" aria-hidden="true">
+                    <span class="orb a"></span>
+                    <span class="orb b"></span>
+                    <span class="orb c"></span>
+                </div>
+
+                {{-- Floating dust motes rise through the leaderboard area.
+                     Positions + delays are staggered so they scatter naturally.
+                     Gold motes cluster near the top where #1 lives. --}}
+                <div class="mote-field" aria-hidden="true">
+                    <span class="mote gold" style="left:  8%;  animation-delay:  0s;   animation-duration: 18s;"></span>
+                    <span class="mote"      style="left: 22%;  animation-delay:  3s;   animation-duration: 22s;"></span>
+                    <span class="mote gold" style="left: 34%;  animation-delay:  6s;   animation-duration: 19s;"></span>
+                    <span class="mote"      style="left: 48%;  animation-delay:  1s;   animation-duration: 24s;"></span>
+                    <span class="mote"      style="left: 61%;  animation-delay:  9s;   animation-duration: 21s;"></span>
+                    <span class="mote gold" style="left: 73%;  animation-delay: 12s;  animation-duration: 20s;"></span>
+                    <span class="mote"      style="left: 82%;  animation-delay:  4s;   animation-duration: 26s;"></span>
+                    <span class="mote"      style="left: 92%;  animation-delay: 14s;  animation-duration: 23s;"></span>
+                </div>
+
+                <div class="top-picks-content space-y-3">
+
                 <div class="flex items-baseline justify-between">
                     <div>
                         <x-eyebrow color="green">Tonight's Top Flags</x-eyebrow>
@@ -278,20 +426,44 @@
                                 <span class="sr-only">Rank {{ $rank }}{{ $isTopThree ? ', '.$rankLabel : '' }}</span>
                             </div>
 
-                            {{-- PICK CARD — route to the sport-matched variant. --}}
+                            {{-- PICK CARD — route to the sport-matched variant.
+                                 The #1 gold pick gets wrapped in a rotating conic
+                                 gradient border so the podium leader visually pulls
+                                 the eye. Silver / bronze / green ranks render the
+                                 card directly without the ring wrapper. --}}
                             <div class="flex-1 min-w-0">
-                                @if($isNfl)
-                                    <x-td-pick-card
-                                        :item="$topPick"
-                                        :game="$topGame"
-                                        :item-index="$flatIdx"
-                                    />
+                                @if($medalType === 'gold')
+                                    <div class="top-pick-ring">
+                                        <div class="top-pick-ring-inner">
+                                            @if($isNfl)
+                                                <x-td-pick-card
+                                                    :item="$topPick"
+                                                    :game="$topGame"
+                                                    :item-index="$flatIdx"
+                                                />
+                                            @else
+                                                <x-hr-pick-card
+                                                    :item="$topPick"
+                                                    :game="$topGame"
+                                                    :item-index="$flatIdx"
+                                                />
+                                            @endif
+                                        </div>
+                                    </div>
                                 @else
-                                    <x-hr-pick-card
-                                        :item="$topPick"
-                                        :game="$topGame"
-                                        :item-index="$flatIdx"
-                                    />
+                                    @if($isNfl)
+                                        <x-td-pick-card
+                                            :item="$topPick"
+                                            :game="$topGame"
+                                            :item-index="$flatIdx"
+                                        />
+                                    @else
+                                        <x-hr-pick-card
+                                            :item="$topPick"
+                                            :game="$topGame"
+                                            :item-index="$flatIdx"
+                                        />
+                                    @endif
                                 @endif
                             </div>
                         </div>
@@ -303,6 +475,8 @@
                         Full slate below · grouped by game
                     </div>
                 </div>
+
+                </div> {{-- /top-picks-content --}}
             </section>
         @endif
 

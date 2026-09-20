@@ -371,41 +371,40 @@
                                 3 => 'bronze',
                                 default => null,
                             };
-                            // Per-tier visual language for the rank rail. Podium
-                            // 1-3 gets classic gold/silver/bronze; ranks 4-8 get
-                            // their own gemstone tier so every top-8 pick has a
-                            // distinctive rail instead of a repeating "On Watch"
-                            // green. Rank-based (not medal-based) so 4-8 don't
-                            // need medal data on the payload.
+                            // Rank rail styling — podium + confidence-tier hybrid.
+                            //   1-3: classic gold / silver / bronze medals.
+                            //   4-8: inherit the pick's own score tier
+                            //        (elite / target / watch / avoid) so the
+                            //        rail's color matches what the card
+                            //        already communicates via its ring. No
+                            //        arbitrary gemstone metaphor.
                             //
                             // HEX arbitrary values everywhere so the app's
-                            // custom `slate` token can't collide with Tailwind's
-                            // default palette.
+                            // custom `slate` token can't collide with
+                            // Tailwind's default palette.
+                            $pickTier = $topPick['hrScore']['tier']
+                                      ?? $topPick['tdScore']['tier']
+                                      ?? 'watch';
+
                             $tierKey = match (true) {
-                                $medalType === 'gold'     => 'gold',
-                                $medalType === 'silver'   => 'silver',
-                                $medalType === 'bronze'   => 'bronze',
-                                (int) $rank === 4          => 'diamond',
-                                (int) $rank === 5          => 'emerald',
-                                (int) $rank === 6          => 'sapphire',
-                                (int) $rank === 7          => 'amethyst',
-                                (int) $rank === 8          => 'rose',
-                                default                    => 'watch',
+                                (int) $rank === 1 => 'gold',
+                                (int) $rank === 2 => 'silver',
+                                (int) $rank === 3 => 'bronze',
+                                default           => $pickTier, // elite | target | watch | avoid
                             };
 
                             [$rankGradient, $rankLabel, $accentBar, $labelHex] = match ($tierKey) {
-                                'gold'     => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Pick',  'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]', '#FACC15'],
-                                'silver'   => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Silver',    'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]', '#CBD5E1'],
-                                'bronze'   => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Bronze',    'bg-gradient-to-b from-[#D97706] to-[#B45309]', '#D97706'],
-                                'diamond'  => ['from-[#A5F3FC] via-[#22D3EE] to-[#0891B2]', 'Diamond',   'bg-gradient-to-b from-[#22D3EE] to-[#0891B2]', '#22D3EE'],
-                                'emerald'  => ['from-[#6EE7B7] via-[#10B981] to-[#047857]', 'Emerald',   'bg-gradient-to-b from-[#10B981] to-[#047857]', '#10B981'],
-                                'sapphire' => ['from-[#93C5FD] via-[#3B82F6] to-[#1D4ED8]', 'Sapphire',  'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8]', '#3B82F6'],
-                                'amethyst' => ['from-[#C4B5FD] via-[#8B5CF6] to-[#5B21B6]', 'Amethyst',  'bg-gradient-to-b from-[#8B5CF6] to-[#5B21B6]', '#8B5CF6'],
-                                'rose'     => ['from-[#FDA4AF] via-[#F43F5E] to-[#9F1239]', 'Rose',      'bg-gradient-to-b from-[#F43F5E] to-[#9F1239]', '#F43F5E'],
-                                default    => ['from-green via-green to-green/70',          'On Watch',  'bg-green/60',                                  '#00FF87'],
+                                'gold'   => ['from-[#FDE047] via-[#FACC15] to-[#F59E0B]', 'Top Lock', 'bg-gradient-to-b from-[#FACC15] to-[#F59E0B]', '#FACC15'],
+                                'silver' => ['from-[#E5E7EB] via-[#CBD5E1] to-[#94A3B8]', 'Elite',    'bg-gradient-to-b from-[#CBD5E1] to-[#94A3B8]', '#CBD5E1'],
+                                'bronze' => ['from-[#F59E0B] via-[#D97706] to-[#92400E]', 'Elite',    'bg-gradient-to-b from-[#D97706] to-[#B45309]', '#D97706'],
+                                'elite'  => ['from-[#6EE7B7] via-[#10B981] to-[#047857]', 'Elite',    'bg-gradient-to-b from-[#10B981] to-[#047857]', '#10B981'],
+                                'target' => ['from-[#FDE68A] via-[#F59E0B] to-[#B45309]', 'Target',   'bg-gradient-to-b from-[#F59E0B] to-[#B45309]', '#F59E0B'],
+                                'watch'  => ['from-[#94A3B8] via-[#64748B] to-[#334155]', 'Watch',    'bg-slate-mid',                                 '#94A3B8'],
+                                'avoid'  => ['from-[#FCA5A5] via-[#EF4444] to-[#7F1D1D]', 'Avoid',    'bg-gradient-to-b from-[#EF4444] to-[#7F1D1D]', '#F87171'],
+                                default  => ['from-[#94A3B8] via-[#64748B] to-[#334155]', 'Watch',    'bg-slate-mid',                                 '#94A3B8'],
                             };
 
-                            $isTopEight = in_array($tierKey, ['gold','silver','bronze','diamond','emerald','sapphire','amethyst','rose'], true);
+                            $isTopEight = true; // every row is one of the top 8 — SR always announces
                         @endphp
 
                         {{-- Leaderboard row = rank RAIL (left) + hr-pick-card (right).

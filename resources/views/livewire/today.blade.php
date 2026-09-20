@@ -14,28 +14,58 @@
     // Flat index for the ANALYSIS drawer hook — a stable, session-scoped id
     // per pick (game × player position) that survives the sport toggle.
     $flatIndex = 0;
+
+    // -----------------------------------------------------------------
+    // KPI-strip inputs — computed by walking the slate once so we don't
+    // hit any service twice. All null-safe (empty slate → "—" tiles).
+    // -----------------------------------------------------------------
+    $topScore      = null;
+    $eliteCount    = 0;
+    $attackCount   = 0;
+    foreach ($slate as $game) {
+        $players = is_array($game['players'] ?? null) ? $game['players'] : [];
+        foreach ($players as $p) {
+            if (! is_array($p)) continue;
+            $hr = is_array($p['hrScore'] ?? null) ? $p['hrScore'] : (is_array($p['tdScore'] ?? null) ? $p['tdScore'] : []);
+            $s  = $hr['score'] ?? null;
+            if (is_numeric($s) && ($topScore === null || $s > $topScore)) { $topScore = (int) $s; }
+            if (($hr['tier'] ?? null) === 'elite')            { $eliteCount++; }
+            if (($hr['pitcherTag'] ?? null) === 'ATTACK')     { $attackCount++; }
+        }
+    }
+
+    $kpiTiles = [
+        ['label' => 'Games',           'value' => $gameCount > 0 ? str_pad((string) $gameCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => 'neutral', 'delta' => $isNfl ? 'NFL slate' : 'MLB slate'],
+        ['label' => 'Top Pick Score',  'value' => $topScore,                    'tone' => 'green',   'delta' => $topScore !== null ? 'Highest on the board' : 'No picks scored yet'],
+        ['label' => 'Elite Picks',     'value' => $eliteCount > 0 ? str_pad((string) $eliteCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $eliteCount > 0 ? 'green' : 'neutral', 'delta' => 'Tier: elite'],
+        ['label' => 'Attack Matchups', 'value' => $attackCount > 0 ? str_pad((string) $attackCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $attackCount > 0 ? 'amber' : 'neutral', 'delta' => 'Pitcher: ATTACK'],
+    ];
+
+    $mobileTitle = $gameCount === 0
+        ? 'Slate empty'
+        : $gameCount.' '.\Illuminate\Support\Str::plural('game', $gameCount).' · '.$dateLabel;
+    $desktopSub  = strtoupper($dateLabel).' · '.$gameCount.' '.\Illuminate\Support\Str::plural('game', $gameCount);
 @endphp
 
-<x-slot name="header">
-    <div class="flex justify-between items-start gap-4">
-        <div>
-            <x-eyebrow color="green" class="mb-2">Today's slate</x-eyebrow>
-            <h1 class="text-title text-text">
-                @if ($gameCount === 0)
-                    Slate empty
-                @else
-                    {{ $gameCount }} {{ Str::plural('game', $gameCount) }} · {{ $dateLabel }}
-                @endif
-            </h1>
-        </div>
+<div>
+<x-desktop-header
+    eyebrow="Today's slate"
+    :title="$mobileTitle"
+    :desktop-title="'Tonight\'s'"
+    accent="slate."
+    :sub="$desktopSub"
+>
+    <x-slot:mobile-meta>
         <div class="text-right shrink-0">
             <x-mono-number size="xl" color="text" class="leading-none">
                 {{ str_pad((string) $gameCount, 2, '0', STR_PAD_LEFT) }}
             </x-mono-number>
             <div class="text-nano uppercase text-text-dim mt-1 tracking-widest">Games</div>
         </div>
-    </div>
-</x-slot>
+    </x-slot:mobile-meta>
+</x-desktop-header>
+
+<x-kpi-strip :tiles="$kpiTiles" />
 
 <div class="pt-4 pb-6 space-y-5">
 
@@ -261,4 +291,5 @@
     @if ($this->analyzingItem)
         <x-pick-analysis-drawer :item="$this->analyzingItem" />
     @endif
+</div>
 </div>

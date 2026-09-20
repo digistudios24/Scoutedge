@@ -19,7 +19,7 @@ use Livewire\Component;
  * Route `/stats` is behind `['auth','owner']` already. mount() adds
  * defense-in-depth 403 if someone rewires the route later.
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.owner-desktop')]
 #[Title('The record · ScoutEdge')]
 class PersonalStats extends Component
 {

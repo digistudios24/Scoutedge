@@ -41,7 +41,7 @@ use Livewire\Component;
  * Route (`/flags`) is already gated by `auth` + `owner`; the mount()
  * assertion is defense-in-depth per the FlagLog precedent.
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.owner-desktop')]
 #[Title('Active flags · ScoutEdge')]
 class ActiveFlags extends Component
 {

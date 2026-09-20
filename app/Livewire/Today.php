@@ -28,7 +28,7 @@ use Livewire\Component;
  * TodaySlateService cache lookup, so the 30-min cache is preserved across
  * different filter states — flipping the slider does not invalidate it.
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.owner-desktop')]
 #[Title("Today's slate · ScoutEdge")]
 class Today extends Component
 {

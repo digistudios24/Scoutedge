@@ -1,20 +1,58 @@
-<x-slot name="header">
-    {{-- Header row per design/design_handoff_scoutedge README §"Screen 2 — Header":
-         left = eyebrow + title; right = urgent counter + "VERDICT DUE" label. --}}
-    <div class="flex justify-between items-start gap-4">
-        <div>
-            <x-eyebrow color="green" class="mb-2">Active Board</x-eyebrow>
-            <h1 class="text-title text-text">{{ $this->openCount }} flags open.</h1>
-        </div>
+@php
+    // -----------------------------------------------------------------
+    // KPI-strip inputs — cheap indexed reads on the owner's flags.
+    // Each null-safe (returns null → tile renders "—") so a fresh
+    // account with no history never crashes the header.
+    // -----------------------------------------------------------------
+    $uid    = (int) auth()->id();
+    $open   = (int) $this->openCount;
+    $due    = (int) $this->verdictDueCount;
 
+    $since = \Carbon\CarbonImmutable::now(config('app.timezone'))->subDays(30)->startOfDay();
+    $now   = \Carbon\CarbonImmutable::now(config('app.timezone'))->endOfDay();
+    $decided30 = \App\Models\Flag::query()->forUser($uid)->decidedBetween($since, $now)->count();
+    $hits30    = \App\Models\Flag::query()->forUser($uid)->hits()->decidedBetween($since, $now)->count();
+    $hitRate30 = $decided30 > 0 ? (int) round($hits30 / $decided30 * 100) : null;
+
+    // Current hit streak — walk decided flags newest-first until a non-hit.
+    $streakRows = \App\Models\Flag::query()->forUser($uid)->decided()
+        ->orderByDesc('verdict_date')->orderByDesc('id')
+        ->limit(50)->pluck('verdict');
+    $streak = 0;
+    foreach ($streakRows as $v) {
+        $val = is_object($v) ? $v->value : (string) $v;
+        if ($val === 'hit') { $streak++; } else { break; }
+    }
+
+    $desktopSub = 'Sep 19 · '.$open.' open · '.$due.' verdict due';
+
+    $kpiTiles = [
+        ['label' => 'Open',           'value' => str_pad((string) $open, 2, '0', STR_PAD_LEFT), 'tone' => 'green'],
+        ['label' => 'Verdict Due',    'value' => str_pad((string) $due,  2, '0', STR_PAD_LEFT), 'tone' => $due > 0 ? 'amber' : 'neutral', 'delta' => $due > 0 ? 'Closes today' : 'Nothing due'],
+        ['label' => 'Hit Rate · 30d', 'value' => $hitRate30 === null ? null : $hitRate30.'%', 'tone' => 'neutral', 'delta' => $decided30 > 0 ? $hits30.' / '.$decided30.' decided' : 'No verdicts yet'],
+        ['label' => 'Streak',         'value' => $streak > 0 ? $streak.'W' : '—', 'tone' => $streak > 0 ? 'green' : 'neutral', 'delta' => $streak > 0 ? 'Hits in a row' : 'Log a verdict to start'],
+    ];
+@endphp
+
+<div>
+<x-desktop-header
+    eyebrow="Active Board"
+    :title="$open.' flags open.'"
+    desktop-title="The"
+    accent="board."
+    :sub="$desktopSub"
+>
+    <x-slot:mobile-meta>
         <div class="text-right shrink-0">
             <x-mono-number size="xl" color="amber" class="leading-none">
-                {{ str_pad((string) $this->verdictDueCount, 2, '0', STR_PAD_LEFT) }}
+                {{ str_pad((string) $due, 2, '0', STR_PAD_LEFT) }}
             </x-mono-number>
             <div class="text-nano uppercase text-amber mt-1 tracking-widest">Verdict Due</div>
         </div>
-    </div>
-</x-slot>
+    </x-slot:mobile-meta>
+</x-desktop-header>
+
+<x-kpi-strip :tiles="$kpiTiles" />
 
 @php
     // Cached once per render — the probability lookup by flag id.
@@ -289,4 +327,5 @@
             <x-flag-empty-state />
         </div>
     @endif
+</div>
 </div>

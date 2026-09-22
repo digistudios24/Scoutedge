@@ -378,7 +378,26 @@ class Today extends Component
             return strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
         });
 
-        $all = array_slice($all, 0, $limit);
+        // Dedupe by player id BEFORE slicing. A doubleheader (MLB) or a
+        // reschedule the schedule feed still lists twice would otherwise
+        // put the same batter on the podium twice — e.g. Ben Rice in both
+        // halves of a NYY twin bill. `mlb_id` handles MLB; `espn_id`
+        // handles NFL. We keep the first (highest-scored) occurrence
+        // because usort() above already sorted by score DESC, so the
+        // first hit is the game with the tougher matchup edge.
+        $seen  = [];
+        $dedup = [];
+        foreach ($all as $p) {
+            $id = (int) ($p['mlb_id'] ?? $p['espn_id'] ?? 0);
+            if ($id > 0) {
+                if (isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
+            }
+            $dedup[] = $p;
+        }
+        $all = array_slice($dedup, 0, $limit);
 
         foreach ($all as $i => &$p) {
             $p['_rank'] = $i + 1;

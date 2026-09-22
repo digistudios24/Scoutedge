@@ -34,16 +34,16 @@
     class="hidden md:flex md:flex-col sticky top-0 h-screen z-[5] px-5 py-6
            border-r border-border backdrop-blur-nav bg-[rgba(5,7,14,0.7)]"
 >
-    {{-- Brand mark --}}
+    {{-- Brand mark — actual ScoutEdge logo mark. --}}
     <a href="{{ route('flags.index') }}" wire:navigate
-       class="flex items-center gap-3 mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r7 -mx-1 px-1 py-0.5">
-        <span class="w-[30px] h-[30px] block" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" class="w-full h-full overflow-visible">
-                <path d="M5 21 L5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-                <path d="M5 4 L18 4 L14 7.5 L18 11 L5 11" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-                <circle cx="18" cy="6" r="2.2" fill="#00FF87" class="animate-pulse-dot" style="filter: drop-shadow(0 0 6px rgba(0,255,135,0.85));"/>
-            </svg>
-        </span>
+       class="flex items-center gap-3 mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r7 -mx-1 px-1 py-0.5 group">
+        <img
+            src="{{ asset('images/scoutedge-logo.webp') }}"
+            alt=""
+            width="34" height="34"
+            class="w-[34px] h-[34px] shrink-0 rounded-full transition-transform group-hover:scale-105"
+            aria-hidden="true"
+        >
         <span>
             <span class="block text-[15px] font-semibold tracking-[-0.01em] text-text">ScoutEdge</span>
             <span class="block font-mono text-[10px] text-text-dim tracking-[0.1em] uppercase mt-0.5">The Scouting Log</span>

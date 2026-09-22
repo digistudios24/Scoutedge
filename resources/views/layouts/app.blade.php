@@ -8,6 +8,9 @@
 
         <title>{{ config('app.name', 'ScoutEdge') }}</title>
 
+        <link rel="icon" type="image/webp" href="{{ asset('images/scoutedge-logo.webp') }}">
+        <link rel="apple-touch-icon" href="{{ asset('images/scoutedge-logo.webp') }}">
+
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">

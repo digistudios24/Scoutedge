@@ -8,6 +8,11 @@
 
         <title>{{ config('app.name', 'ScoutEdge') }}</title>
 
+        {{-- Brand icon set. Same webp for both since one file serves all
+             modern browsers + iOS home-screen shortcuts. --}}
+        <link rel="icon" type="image/webp" href="{{ asset('images/scoutedge-logo.webp') }}">
+        <link rel="apple-touch-icon" href="{{ asset('images/scoutedge-logo.webp') }}">
+
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -19,6 +24,12 @@
             <div class="w-full max-w-md">
                 <a href="{{ url('/') }}" class="block text-center mb-8 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 py-2"
                    aria-label="Back to the ScoutEdge home page">
+                    <img
+                        src="{{ asset('images/scoutedge-logo.webp') }}"
+                        alt="ScoutEdge"
+                        width="96" height="96"
+                        class="mx-auto mb-4 w-24 h-24 rounded-full shadow-[0_0_24px_rgba(0,255,135,0.15)] transition-transform group-hover:scale-105"
+                    >
                     <div class="text-eyebrow text-green uppercase mb-2 group-hover:text-white transition-colors">ScoutEdge</div>
                     <h1 class="text-title text-text group-hover:text-green transition-colors">The Scouting Log</h1>
                 </a>

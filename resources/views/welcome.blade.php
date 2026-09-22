@@ -6,6 +6,8 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="color-scheme" content="dark">
 <title>{{ config('app.name', 'ScoutEdge') }} — The Scouting Log</title>
+<link rel="icon" type="image/webp" href="{{ asset('images/scoutedge-logo.webp') }}">
+<link rel="apple-touch-icon" href="{{ asset('images/scoutedge-logo.webp') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -610,12 +612,12 @@ footer {
 <nav>
   <div class="nav-inner">
     <a href="{{ url('/') }}" class="wm">
-      <div class="mark">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M5 21 L5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-          <path d="M5 4 L18 4 L14 7.5 L18 11 L5 11" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-          <circle class="pulse" cx="18" cy="6" r="2.2"/>
-        </svg>
+      <div class="mark" style="border-radius: 50%; overflow: hidden;">
+        <img
+          src="{{ asset('images/scoutedge-logo.webp') }}"
+          alt="ScoutEdge"
+          style="width: 100%; height: 100%; display: block; object-fit: cover;"
+        >
       </div>
       <div class="name">ScoutEdge<span class="sub">The Scouting Log</span></div>
     </a>

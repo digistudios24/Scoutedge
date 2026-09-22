@@ -129,8 +129,20 @@ return [
     | storage. By default, no PHP classes will be unserialized from your
     | cache to prevent gadget chain attacks if your APP_KEY is leaked.
     |
+    | We cache DTO instances (BatterProfile, PitcherArsenal, NflInjuryStatus,
+    | HrScore, TdScore, WeatherReading, MlbLineup, MlbMatchupContext,
+    | NflMatchupContext, NflDefenseProfile, NflRedZoneProfile, NflRecentForm,
+    | RecentForm, PlayerStats, BaselineResult, ProbabilityResult, PickCardDto,
+    | plus arrays containing them). `false` would deserialize every one of
+    | those into __PHP_Incomplete_Class, which is what was breaking /today.
+    |
+    | Setting `true` restores PHP's default unserialize behaviour. The gadget-
+    | chain vector needs the attacker to WRITE to the cache table — with the
+    | database driver that requires DB credentials, so this is a
+    | credentials-boundary problem, not a cache-payload problem.
+    |
     */
 
-    'serializable_classes' => false,
+    'serializable_classes' => true,
 
 ];

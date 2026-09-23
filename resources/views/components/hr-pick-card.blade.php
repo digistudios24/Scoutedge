@@ -78,6 +78,17 @@
     //     the card stays quiet.
     $lineupSpotConfirmed = $item['lineup_spot'] ?? null;
     $lineupPosted = (bool) ($game['lineup_confirmed'] ?? false);
+
+    // Vegas team-implied run total + heat tier. Null when the book hasn't
+    // posted a line yet. hot ≥ 5.5, warm 4.5-5.5, cool < 4.5.
+    $teamImplied = $item['team_implied'] ?? null;
+    $impliedTier = $item['team_implied_tier'] ?? 'unknown';
+    $impliedChip = match($impliedTier) {
+        'hot'  => 'bg-green/15 text-green border-green/30',
+        'warm' => 'bg-amber/15 text-amber border-amber/30',
+        'cool' => 'bg-slate-mid/50 text-text-dim border-border-soft',
+        default => null,
+    };
 @endphp
 
 <article
@@ -147,6 +158,25 @@
                             >
                                 <span aria-hidden="true">?</span>
                                 <span>Not in lineup</span>
+                            </span>
+                        @endif
+
+                        {{-- Vegas implied-run-total chip. Only shows when the
+                             book has posted a line for this game. Hot (≥5.5)
+                             green; warm (4.5-5.5) amber; cool (<4.5) dim
+                             slate. Anchors the whole pick — a good hitter on
+                             a 3.5-implied team is worse EV than an average
+                             hitter on a 6.5-implied team. --}}
+                        @if(is_numeric($teamImplied) && $impliedChip !== null)
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       border {{ $impliedChip }}"
+                                aria-label="Team implied run total {{ number_format((float) $teamImplied, 1) }}"
+                                title="Vegas implied runs — {{ strtoupper($impliedTier) }} spot"
+                            >
+                                <span aria-hidden="true">&#x25B2;</span>
+                                <span>{{ number_format((float) $teamImplied, 1) }} imp</span>
                             </span>
                         @endif
                     </div>

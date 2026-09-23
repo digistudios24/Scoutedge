@@ -6,6 +6,8 @@ use App\Dtos\NflDefenseProfile;
 use App\Dtos\NflRecentForm;
 use App\Dtos\NflRedZoneProfile;
 use App\Dtos\TdScore;
+use App\Dtos\VegasImplied;
+use App\Services\Betting\VegasImpliedService;
 use App\Services\NflDefenseService;
 use App\Services\NflInactivesService;
 use App\Services\NflInjuryReportService;
@@ -127,6 +129,7 @@ class NflTodaySlateService
         private readonly NflRedZoneService $redZone,
         private readonly NflInjuryReportService $injuries,
         private readonly NflInactivesService $inactives,
+        private readonly VegasImpliedService $vegas,
     ) {
     }
 
@@ -193,10 +196,21 @@ class NflTodaySlateService
             return [];
         }
 
+        // One-shot Vegas map for the whole day. Fail-soft to empty.
+        $vegasMap = [];
+        try {
+            $vegasMap = $this->vegas->forNflDate($target);
+        } catch (Throwable $e) {
+            Log::warning('NflTodaySlateService: vegas fetch failed', [
+                'date'  => $target->toDateString(),
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         $assembled = [];
 
         foreach ($games as $game) {
-            $built = $this->buildGame($game);
+            $built = $this->buildGame($game, $vegasMap);
             if ($built !== null) {
                 $assembled[] = $built;
             }
@@ -322,10 +336,17 @@ class NflTodaySlateService
      * @param  array<string, mixed>  $game
      * @return array<string, mixed>|null
      */
-    private function buildGame(array $game): ?array
+    /**
+     * @param  array<string, VegasImplied>  $vegasMap
+     */
+    private function buildGame(array $game, array $vegasMap = []): ?array
     {
         $homeCode = (string) $game['home_team'];
         $awayCode = (string) $game['away_team'];
+        $vegasKey = strtoupper($awayCode).'@'.strtoupper($homeCode);
+        $vegas    = $vegasMap[$vegasKey] ?? null;
+        $homeImplied = $vegas?->impliedFor($homeCode, $homeCode, $awayCode);
+        $awayImplied = $vegas?->impliedFor($awayCode, $homeCode, $awayCode);
 
         // Both rosters in one round-trip so a 32-team Sunday still assembles
         // in one HTTP burst per game instead of two.
@@ -405,6 +426,16 @@ class NflTodaySlateService
 
         $players = array_slice($scored, 0, self::PLAYERS_PER_GAME);
 
+        // Stamp per-player team_implied from vegas map (same mechanic as MLB).
+        foreach ($players as &$p) {
+            $team = strtoupper((string) ($p['team'] ?? ''));
+            $implied = $team === strtoupper($homeCode) ? $homeImplied
+                      : ($team === strtoupper($awayCode) ? $awayImplied : null);
+            $p['team_implied'] = $implied;
+            $p['team_implied_tier'] = VegasImplied::heatTier($implied, 'nfl');
+        }
+        unset($p);
+
         return [
             'game_id'            => (int) $game['game_id'],
             'game_time'          => (string) $game['game_time'],
@@ -416,6 +447,10 @@ class NflTodaySlateService
             'is_indoor'          => $isIndoor,
             'weather_summary'    => $weatherSummary,
             'game_script_hint'   => $scriptHint,
+            'vegas_total'        => $vegas?->total,
+            'vegas_spread_home'  => $vegas?->spread_home,
+            'vegas_home_implied' => $homeImplied,
+            'vegas_away_implied' => $awayImplied,
             'players'            => $players,
         ];
     }

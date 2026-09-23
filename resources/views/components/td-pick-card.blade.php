@@ -60,6 +60,17 @@
     } elseif ($position) {
         $tagSubtitle = "vs {$position}";
     }
+
+    // Vegas team-implied POINT total + heat tier. Tier thresholds scale to
+    // NFL: hot ≥ 27.5, warm 22-27.5, cool < 22. Null → chip is hidden.
+    $teamImplied = $item['team_implied'] ?? null;
+    $impliedTier = $item['team_implied_tier'] ?? 'unknown';
+    $impliedChip = match($impliedTier) {
+        'hot'  => 'bg-green/15 text-green border-green/30',
+        'warm' => 'bg-amber/15 text-amber border-amber/30',
+        'cool' => 'bg-slate-mid/50 text-text-dim border-border-soft',
+        default => null,
+    };
 @endphp
 
 <article
@@ -137,6 +148,24 @@
                             >
                                 <span aria-hidden="true">&#128274;</span>
                                 <span>Active</span>
+                            </span>
+                        @endif
+
+                        {{-- Vegas implied point total chip. Same EV mechanic
+                             as MLB — an anytime-TD prop on a team implied for
+                             30+ points is very different from one on a team
+                             implied for 17. Hidden when the book hasn't
+                             posted a line for this game. --}}
+                        @if(is_numeric($teamImplied) && $impliedChip !== null)
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       border {{ $impliedChip }}"
+                                aria-label="Team implied point total {{ number_format((float) $teamImplied, 1) }}"
+                                title="Vegas implied points — {{ strtoupper($impliedTier) }} spot"
+                            >
+                                <span aria-hidden="true">&#x25B2;</span>
+                                <span>{{ number_format((float) $teamImplied, 1) }} imp</span>
                             </span>
                         @endif
                     </div>

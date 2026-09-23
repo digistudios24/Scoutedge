@@ -24,6 +24,12 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v10 — 2026-09-23 · Vegas implied run/point totals (slate payload
+     *                      gains vegas_total / spread / home_implied /
+     *                      away_implied at game level and team_implied +
+     *                      team_implied_tier per player).
+     *   v9  — 2026-09-22 · schema-safety bump after DatabaseStore
+     *                      serializable_classes fix.
      *   v8 — 2026-09-20 · MLB confirmed lineup filter (slate payload adds
      *                     `lineup_confirmed` at game level + `lineup_spot`
      *                     per hitter; new MlbLineup DTO).
@@ -40,7 +46,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v9';
+    public const VERSION = 'v10';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

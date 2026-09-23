@@ -6,9 +6,11 @@ use App\Data\MlbStadiums;
 use App\Dtos\BatterProfile;
 use App\Dtos\HrScore;
 use App\Dtos\MlbLineup;
+use App\Dtos\VegasImplied;
 use App\Enums\Sport;
 use App\Models\Flag;
 use App\Services\BatterSplitsService;
+use App\Services\Betting\VegasImpliedService;
 use App\Services\FlagService;
 use App\Services\Matchup\MlbMatchupService;
 use App\Services\MlbActiveRosterService;
@@ -107,6 +109,7 @@ class TodaySlateService
         private readonly PitcherArsenalService $pitcherArsenal,
         private readonly MlbActiveRosterService $activeRoster,
         private readonly MlbLineupService $lineupService,
+        private readonly VegasImpliedService $vegas,
     ) {
     }
 
@@ -170,11 +173,28 @@ class TodaySlateService
             return [];
         }
 
+        // ONE ESPN scoreboard call for the whole date — populates a
+        // map keyed 'AWAY@HOME' so each game payload can read its own
+        // total + implied runs without another network hop. Fail-soft
+        // to an empty map, in which case implied chips just don't
+        // render and everything else keeps working.
+        $vegasMap = [];
+        try {
+            $vegasMap = $this->vegas->forMlbDate(CarbonImmutable::parse($dateStr));
+        } catch (Throwable $e) {
+            Log::warning('TodaySlateService: vegas fetch failed', [
+                'date'  => $dateStr,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         $slate = [];
 
         foreach ($games as $game) {
             $homeAbbr = $game['home_abbr'];
             $awayAbbr = $game['away_abbr'];
+            $vegasKey = strtoupper($awayAbbr).'@'.strtoupper($homeAbbr);
+            $vegas    = $vegasMap[$vegasKey] ?? null;
 
             // Star-power sort per team: fetch every hitter's BatterProfile in
             // one Http::pool round-trip and rank by ISO desc so real HR threats
@@ -267,6 +287,23 @@ class TodaySlateService
                 lineupSpots:   $awaySpots,
             );
 
+            // Stamp per-player team_implied so the pick card can render
+            // the Vegas heat chip without a second lookup. Home-side
+            // players get the home implied; away-side get the away
+            // implied. Null when the book hasn't posted a line yet.
+            $homeImplied = $vegas?->impliedFor($homeAbbr, $homeAbbr, $awayAbbr);
+            $awayImplied = $vegas?->impliedFor($awayAbbr, $homeAbbr, $awayAbbr);
+            foreach ($homeScored as &$hs) {
+                $hs['team_implied'] = $homeImplied;
+                $hs['team_implied_tier'] = VegasImplied::heatTier($homeImplied, 'mlb');
+            }
+            unset($hs);
+            foreach ($awayScored as &$as) {
+                $as['team_implied'] = $awayImplied;
+                $as['team_implied_tier'] = VegasImplied::heatTier($awayImplied, 'mlb');
+            }
+            unset($as);
+
             $scored = array_merge($homeScored, $awayScored);
 
             // Sort combined desc by score (null last).
@@ -307,6 +344,10 @@ class TodaySlateService
                 'starter_away_hr9'      => $awayPitcherCtx?->season_hr9,
                 'starter_away_arsenal'  => $awayArsenalPayload,
                 'lineup_confirmed'      => $lineupPosted,
+                'vegas_total'           => $vegas?->total,
+                'vegas_spread_home'     => $vegas?->spread_home,
+                'vegas_home_implied'    => $vegas?->home_implied,
+                'vegas_away_implied'    => $vegas?->away_implied,
                 'players'               => $scored,
             ];
         }

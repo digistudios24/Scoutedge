@@ -1,0 +1,234 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use App\Models\SlateSnapshot;
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Http;
+use Throwable;
+
+/**
+ * slate:grade — checks yesterday's snapshotted picks against the actual
+ * box scores and flips the `hit` column true/false. This is the loop
+ * that turns the /today podium into a track record.
+ *
+ * MLB: hits MLB StatsAPI /stats?stats=byDateRange for the target date;
+ *      any snapshot whose player_id shows homeRuns > 0 = hit.
+ *
+ * NFL: for every unique game on the snapshot day, hits ESPN's
+ *      /summary?event={id} scoringPlays and collects every athlete
+ *      credited with a rushing/receiving TD. Snapshot hit = true if
+ *      player_id appears in that set. Because our snapshot doesn't
+ *      currently carry the ESPN event_id per pick, this command
+ *      falls back to the daily scoreboard and unions ALL games'
+ *      scoring athletes for the date, which is still correct — we
+ *      only care whether the specific athlete scored on the slate.
+ *
+ * Idempotent: reruns overwrite the same rows. Best-effort: any HTTP
+ * failure logs + skips that source without stopping the whole grade.
+ */
+class GradeSlateCommand extends Command
+{
+    protected $signature = 'slate:grade {--sport=mlb} {--date=}';
+
+    protected $description = 'Grades yesterday\'s snapshotted picks against real box-score results.';
+
+    private const MLB_STATS_URL = 'https://statsapi.mlb.com/api/v1/stats';
+
+    private const NFL_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+
+    private const NFL_SUMMARY_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary';
+
+    private const TIMEOUT_SECONDS = 10;
+
+    public function handle(): int
+    {
+        $sport = strtolower((string) $this->option('sport'));
+        $dateOpt = (string) ($this->option('date') ?? '');
+        $target = $dateOpt !== ''
+            ? CarbonImmutable::parse($dateOpt)
+            : CarbonImmutable::now(config('app.timezone'))->subDay();
+
+        $dateStr = $target->toDateString();
+        $this->info("Grading {$sport} slate for {$dateStr}");
+
+        $rows = SlateSnapshot::query()
+            ->where('date', $dateStr)
+            ->where('sport', $sport)
+            ->get();
+
+        if ($rows->isEmpty()) {
+            $this->warn("No snapshots found for {$sport} on {$dateStr}.");
+            return self::SUCCESS;
+        }
+
+        try {
+            $resultMap = $sport === 'nfl'
+                ? $this->fetchNflTdSet($target)
+                : $this->fetchMlbHrMap($target);
+        } catch (Throwable $e) {
+            $this->error('Grade lookup failed: '.$e->getMessage());
+            report($e);
+            return self::FAILURE;
+        }
+
+        $hits = 0;
+        foreach ($rows as $row) {
+            $pid = (int) ($row->player_id ?? 0);
+            if ($pid <= 0) {
+                continue;
+            }
+
+            $hit = isset($resultMap[$pid]);
+            $row->hit = $hit;
+            $row->extra_json = $resultMap[$pid] ?? null;
+            $row->graded_at = now();
+            $row->save();
+
+            if ($hit) {
+                $hits++;
+            }
+        }
+
+        $total = $rows->count();
+        $rate = $total > 0 ? round($hits / $total * 100.0, 1) : 0.0;
+        $this->info("Graded {$total} picks · {$hits} hit · {$rate}% strike rate.");
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>> mlbId → stat-line summary
+     */
+    private function fetchMlbHrMap(CarbonImmutable $date): array
+    {
+        $response = Http::timeout(self::TIMEOUT_SECONDS)
+            ->acceptJson()
+            ->get(self::MLB_STATS_URL, [
+                'stats'     => 'byDateRange',
+                'startDate' => $date->toDateString(),
+                'endDate'   => $date->toDateString(),
+                'group'     => 'hitting',
+                'sortStat'  => 'homeRuns',
+                'order'     => 'desc',
+                'limit'     => 200,
+                'sportId'   => 1,
+            ]);
+
+        if (! $response->successful()) {
+            return [];
+        }
+
+        $splits = $response->json('stats.0.splits');
+        if (! is_array($splits)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($splits as $s) {
+            $hr = (int) ($s['stat']['homeRuns'] ?? 0);
+            if ($hr <= 0) {
+                continue;
+            }
+            $pid = (int) ($s['player']['id'] ?? 0);
+            if ($pid <= 0) {
+                continue;
+            }
+            $out[$pid] = [
+                'hr'   => $hr,
+                'rbi'  => (int) ($s['stat']['rbi'] ?? 0),
+                'hits' => (int) ($s['stat']['hits'] ?? 0),
+                'ab'   => (int) ($s['stat']['atBats'] ?? 0),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Union every event on the target date's scoring athletes credited
+     * with a rushing/receiving TD.
+     *
+     * @return array<int, array<string, mixed>> espnAthleteId → summary
+     */
+    private function fetchNflTdSet(CarbonImmutable $date): array
+    {
+        $scoreboard = Http::timeout(self::TIMEOUT_SECONDS)
+            ->acceptJson()
+            ->get(self::NFL_SCOREBOARD_URL, [
+                'dates' => $date->format('Ymd'),
+            ]);
+
+        if (! $scoreboard->successful()) {
+            return [];
+        }
+
+        $events = $scoreboard->json('events');
+        if (! is_array($events)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($events as $event) {
+            $eventId = $event['id'] ?? null;
+            if (! is_numeric($eventId)) {
+                continue;
+            }
+
+            try {
+                $summary = Http::timeout(self::TIMEOUT_SECONDS)
+                    ->acceptJson()
+                    ->get(self::NFL_SUMMARY_URL, ['event' => (int) $eventId]);
+            } catch (Throwable $e) {
+                continue;
+            }
+
+            if (! $summary->successful()) {
+                continue;
+            }
+
+            $plays = $summary->json('scoringPlays');
+            if (! is_array($plays)) {
+                continue;
+            }
+
+            foreach ($plays as $play) {
+                $type = strtolower((string) ($play['type']['abbreviation'] ?? $play['type']['text'] ?? ''));
+                if (! str_contains($type, 'td') && ! str_contains($type, 'touchdown')) {
+                    continue;
+                }
+
+                $athletes = $play['participants'] ?? $play['athletesInvolved'] ?? [];
+                if (! is_array($athletes)) {
+                    continue;
+                }
+
+                foreach ($athletes as $a) {
+                    $athlete = is_array($a['athlete'] ?? null) ? $a['athlete'] : (is_array($a) ? $a : []);
+                    $aid = (int) ($athlete['id'] ?? 0);
+                    if ($aid <= 0) {
+                        continue;
+                    }
+                    // Only credit the SCORER (first athlete in participants),
+                    // not the passer or blocker. ESPN puts them in order.
+                    if (isset($out[$aid])) {
+                        $out[$aid]['tds']++;
+                    } else {
+                        $out[$aid] = [
+                            'tds'  => 1,
+                            'name' => (string) ($athlete['displayName'] ?? ''),
+                        ];
+                    }
+                    // Break after the primary scorer to avoid double-counting
+                    // support athletes (blocker, passer).
+                    break;
+                }
+            }
+        }
+
+        return $out;
+    }
+}

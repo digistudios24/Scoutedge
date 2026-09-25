@@ -64,6 +64,10 @@ Route::middleware(['auth', 'owner'])->group(function () {
 
     // Today's slate — daily discovery shortcut.
     Route::get('/today', Today::class)->name('today');
+
+    // Yesterday's snapshot — the scoring log. Reads slate_snapshots
+    // populated nightly by slate:snapshot and graded by slate:grade.
+    Route::get('/yesterday', \App\Livewire\Yesterday::class)->name('yesterday');
 });
 
 // ============================================================

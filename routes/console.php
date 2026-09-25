@@ -57,3 +57,47 @@ foreach (['thursdays', 'fridays', 'saturdays', 'sundays', 'mondays'] as $dayMeth
         ->withoutOverlapping()
         ->runInBackground();
 }
+
+// Nightly MLB snapshot at 23:30 ET — after every regular-season game has
+// long finished (latest first pitch ~22:10 ET + 3h). Freezes the top-8
+// podium into slate_snapshots so the /yesterday page and the calibration
+// curve on /stats have durable memory of what the app recommended.
+Schedule::command('slate:snapshot --sport=mlb')
+    ->dailyAt('23:30')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
+// Morning-after MLB grading at 06:00 ET. Reads yesterday's snapshots,
+// hits MLB StatsAPI's byDateRange endpoint once, flips hit true/false.
+// Runs early enough that when the owner opens /yesterday over coffee
+// the results are already there.
+Schedule::command('slate:grade --sport=mlb')
+    ->dailyAt('06:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
+// NFL snapshot windows — after each game window closes. TNF finishes
+// ~23:30 ET Thu; Sunday+MNF close by 01:00 ET Tue. Snapshot once per
+// window so no game slips through un-frozen.
+foreach ([['thursdays', '23:45'], ['sundays', '23:45'], ['tuesdays', '01:00']] as [$day, $time]) {
+    Schedule::command('slate:snapshot --sport=nfl')
+        ->{$day}()
+        ->at($time)
+        ->timezone(config('scoutedge.timezone'))
+        ->onOneServer()
+        ->withoutOverlapping();
+}
+
+// NFL grading runs mornings after each game window. Only needs to hit
+// ESPN once per event on the target date; commands are idempotent so
+// firing multiple times per week is safe.
+foreach (['fridays', 'mondays', 'tuesdays'] as $day) {
+    Schedule::command('slate:grade --sport=nfl')
+        ->{$day}()
+        ->at('07:00')
+        ->timezone(config('scoutedge.timezone'))
+        ->onOneServer()
+        ->withoutOverlapping();
+}

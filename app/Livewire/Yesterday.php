@@ -7,7 +7,9 @@ namespace App\Livewire;
 use App\Models\SlateSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -20,9 +22,20 @@ use Livewire\Component;
  * "pending" and the strike-rate line reads "grading in progress".
  */
 #[Layout('layouts.owner-desktop')]
+#[Lazy]
 class Yesterday extends Component
 {
     public string $sport = 'mlb';
+
+    /**
+     * Themed skeleton while the component hydrates. Same shape as the
+     * real page (three stat tiles + list of pick rows) so nothing shifts
+     * when real data lands.
+     */
+    public function placeholder(): View
+    {
+        return view('livewire.yesterday-placeholder');
+    }
 
     public function setSport(string $sport): void
     {

@@ -1,3 +1,20 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Livewire's default navigation progress bar renders as a bright blue
+ * strip at the top of the page during wire:navigate transitions. That
+ * blue reads as "generic framework loading" — off-brand against the
+ * dark-slate + green palette. Recolor it to ScoutEdge green so page
+ * transitions feel intentional, not incidental.
+ */
+#nprogress .bar,
+#nprogress .peg {
+    background: #00FF87 !important;
+    box-shadow: 0 0 12px #00FF87, 0 0 4px #00FF87 !important;
+}
+#nprogress .spinner-icon {
+    border-top-color: #00FF87 !important;
+    border-left-color: #00FF87 !important;
+}

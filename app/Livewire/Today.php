@@ -5,7 +5,9 @@ namespace App\Livewire;
 use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
 use Carbon\CarbonImmutable;
+use Illuminate\View\View;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Lazy;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -30,8 +32,28 @@ use Livewire\Component;
  */
 #[Layout('layouts.owner-desktop')]
 #[Title("Today's slate · ScoutEdge")]
+#[Lazy]
 class Today extends Component
 {
+    /**
+     * Livewire renders this synchronously on the initial page hit, then
+     * fires a second request to hydrate the real render(). The user sees
+     * a themed skeleton immediately instead of waiting for the whole
+     * BatterProfile / vegas / lineup fetch chain to finish behind a bare
+     * blue progress bar.
+     *
+     * Tell Livewire NOT to reuse this placeholder when a `wire:navigate`
+     * lands on Today again — otherwise switching sports would flash the
+     * MLB skeleton in place of the NFL one. This still hydrates in one
+     * extra round-trip; the point is what the user SEES during that trip.
+     */
+    public function placeholder(): View
+    {
+        return view('livewire.today-placeholder', [
+            'sport' => request()->query('sport', 'MLB'),
+        ]);
+    }
+
     /**
      * Sport toggle. 'MLB' hits TodaySlateService (HR picks); 'NFL' hits
      * NflTodaySlateService (Anytime-TD picks). Any other value collapses

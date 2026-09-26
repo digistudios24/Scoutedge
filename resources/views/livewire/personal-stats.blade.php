@@ -272,15 +272,18 @@
                 :type="$streakType"
                 :sport="$streakSport"
             />
+        </div>
 
-            {{-- ===================================================================
-                 ENGINE CALIBRATION — a separate proof surface. The blocks above
-                 measure how the OWNER is doing (Flags they logged). This block
-                 measures how the /today ENGINE is doing (top-8 podium picks +
-                 automatic HR/TD grading via slate_snapshots). Both are needed —
-                 a hot bettor doesn't validate a broken formula, and a broken
-                 formula doesn't invalidate a hot bettor.
-                 =================================================================== --}}
+        {{-- ===================================================================
+             ENGINE CALIBRATION — a separate proof surface, SIBLING to the CLV +
+             Streak row above (not a child of that grid, which caused a squashed
+             half-width render at md+). The blocks above measure how the OWNER
+             is doing (Flags they logged). This block measures how the /today
+             ENGINE is doing (top-8 podium picks + automatic HR/TD grading via
+             slate_snapshots). Both are needed — a hot bettor doesn't validate
+             a broken formula, and a broken formula doesn't invalidate a hot
+             bettor.
+             =================================================================== --}}
             @php
                 $eng = $this->engineOverall;
                 $tiers = $this->engineByTier;
@@ -457,6 +460,5 @@
                     </div>
                 @endif
             </section>
-        </div>
     </div>
 </div>

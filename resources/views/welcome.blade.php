@@ -94,7 +94,12 @@ nav {
 @media (max-width: 780px) {
   .nav-links .hide-sm { display: none; }
   nav { padding: 14px 16px; }
-  .nav-inner { padding: 6px 10px 6px 14px; }
+  .nav-inner { padding: 6px 10px 6px 14px; gap: 8px; min-width: 0; }
+  /* Drop the subtitle at narrow widths so the brand + Log-in fit inside
+     the pill without clipping. min-width:0 on the pill lets flex shrink. */
+  .wm { min-width: 0; flex-shrink: 1; overflow: hidden; }
+  .wm .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wm .name .sub { display: none; }
 }
 
 /* ─────────── HERO ─────────── */
@@ -640,7 +645,7 @@ footer {
     <span class="live-dot"></span>
     <span>Live now</span>
     <span class="sep hide-xs">·</span>
-    <span class="mono hide-xs">MLB · 27.4% hit rate · 60d</span>
+    <span class="mono hide-xs">Sample view · MLB</span>
   </div>
   <h1>The scouting log for bettors<br>who <span class="accent">watch the games.</span></h1>
   <p class="lede">
@@ -665,8 +670,8 @@ footer {
     <div class="preview">
       <div class="preview-topbar">
         <div class="preview-tabs"><span class="t"></span><span class="t"></span><span class="t"></span></div>
-        <div class="path">scoutedge / board</div>
-        <div class="status"><span class="d"></span>Live</div>
+        <div class="path">scoutedge / sample</div>
+        <div class="status"><span class="d"></span>Preview</div>
       </div>
       <div class="preview-body">
         <div class="stat-card">
@@ -776,16 +781,22 @@ footer {
         <h3>A pick card, <span class="accent">the way it should look.</span></h3>
         <p>Every card ships with the flag it came from — the observation, the tier, the window, and the record of the same setup at the same tier.</p>
         <p>If the last five High-confidence HR flags went <em>1-of-5</em>, you'll see it. Because the ones that went 5-of-5 need it for context.</p>
+        @if(! config('scoutedge.invite_required'))
         <div class="price-row">
           <span class="p">$29</span>
           <span class="u">/ month · cancel anytime</span>
         </div>
+        @else
+        <div class="price-row" style="opacity: 0.6;">
+          <span class="u" style="font-size: 13px;">Invite-only preview · pricing shown once subscriber access opens</span>
+        </div>
+        @endif
       </div>
 
       <div class="pick-card">
         <div class="pick-card-head">
           <div class="tag"><span class="d"></span>High confidence</div>
-          <div class="id">Flag &#8470; 0247<br>Sep 13 · 11:14</div>
+          <div class="id">Example pick<br>Sample view</div>
         </div>
         <div class="name">Aaron Judge</div>
         <div class="team">NYY · RF · MLB</div>

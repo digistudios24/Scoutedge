@@ -164,10 +164,23 @@ class ActiveFlags extends Component
     }
 
     /**
-     * QUERY-PATTERNS.md §1 (strict-equals variant per task spec) — the
-     * owner's active flags whose window closes today. Ordered by
-     * confidence (high first) then created_at DESC so the most-confident,
-     * most-recent read leads.
+     * The owner's active flags whose window closes TODAY or has ALREADY
+     * CLOSED (overdue-but-not-yet-swept). Ordered by confidence (high
+     * first) then created_at DESC so the most-confident, most-recent
+     * read leads.
+     *
+     * WHY overdue is included: the nightly `flags:expire` command sweeps
+     * overdue flags at 00:05 ET and flips them to `expired`. Between
+     * "window closed" and "sweep runs" (up to ~24h if scheduler misses
+     * a night) the flag stays `active` with a past window_closes_at.
+     * Previously this band was `whereDate = today` (strict equality)
+     * and inWindowFlags was `> today`, so overdue flags landed nowhere
+     * — the filter chip counted them but the list never rendered them.
+     * The user then saw "1 flag" in the chip but "Nothing open" as the
+     * empty state.
+     *
+     * Aligns this band with the header VERDICT DUE count which already
+     * used `<= today` semantics.
      *
      * @return Collection<int, Flag>
      */
@@ -175,7 +188,7 @@ class ActiveFlags extends Component
     public function todayFlags(): Collection
     {
         return $this->baseActive()
-            ->whereDate('window_closes_at', $this->today())
+            ->whereDate('window_closes_at', '<=', $this->today())
             ->orderByRaw("CASE confidence_tier WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'watch' THEN 3 ELSE 4 END")
             ->orderByDesc('created_at')
             ->get();

@@ -157,10 +157,6 @@
         </a>
     </nav>
 
-    {{-- COMMUNICATION (placeholder — future) --}}
-    <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase px-3 mt-5 mb-2">Communication</div>
-    <div class="px-3 py-2 font-mono text-[10px] text-text-dim italic tracking-wide">Coming soon</div>
-
     {{-- Footer: user + logout --}}
     <div class="mt-auto pt-5 border-t border-border">
         @auth

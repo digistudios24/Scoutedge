@@ -55,7 +55,7 @@ class ActiveFlags extends Component
     public string $filter = 'all';
 
     /** Allowed filter values. Guarded in setFilter() and at read time. */
-    private const FILTERS = ['all', 'MLB', 'NBA', 'high'];
+    private const FILTERS = ['all', 'MLB', 'NFL', 'high'];
 
     public function mount(): void
     {
@@ -210,7 +210,7 @@ class ActiveFlags extends Component
 
         match ($this->filter) {
             'MLB' => $q->bySport(Sport::MLB->value),
-            'NBA' => $q->bySport(Sport::NBA->value),
+            'NFL' => $q->bySport(Sport::NFL->value),
             'high' => $q->byConfidence(ConfidenceTier::High->value),
             default => null,
         };
@@ -249,7 +249,7 @@ class ActiveFlags extends Component
      * aggregate per chip; still fast at Phase-1 volumes and cheaper than
      * loading all rows into PHP to bucket.
      *
-     * @return array{all:int, MLB:int, NBA:int, high:int}
+     * @return array{all:int, MLB:int, NFL:int, high:int}
      */
     #[Computed]
     public function filterCounts(): array
@@ -257,7 +257,7 @@ class ActiveFlags extends Component
         return [
             'all' => $this->baseActive()->count(),
             'MLB' => $this->baseActive()->bySport(Sport::MLB->value)->count(),
-            'NBA' => $this->baseActive()->bySport(Sport::NBA->value)->count(),
+            'NFL' => $this->baseActive()->bySport(Sport::NFL->value)->count(),
             'high' => $this->baseActive()->byConfidence(ConfidenceTier::High->value)->count(),
         ];
     }
@@ -285,6 +285,10 @@ class ActiveFlags extends Component
                 try {
                     $out[$flag->id] = $engine->computeFor($flag);
                 } catch (\Throwable $e) {
+                    \Log::warning('ActiveFlags: ProbabilityEngine failed for flag', [
+                        'flag_id' => $flag->id,
+                        'error'   => $e->getMessage(),
+                    ]);
                     $out[$flag->id] = null;
                 }
             }

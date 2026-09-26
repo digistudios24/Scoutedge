@@ -25,13 +25,6 @@
                 aria-pressed="{{ $sport === 'MLB' ? 'true' : 'false' }}"
             >MLB{{ $sport === 'MLB' ? ' · ' . $gameCount : '' }}</button>
 
-            <span
-                class="px-3 py-1.5 rounded-r7 text-micro uppercase tracking-widest
-                    bg-transparent text-text-dim border border-border-soft cursor-not-allowed"
-                aria-disabled="true"
-                title="NBA opens Oct 22"
-            >NBA · 0</span>
-
             <button
                 type="button"
                 wire:click="setSport('NFL')"

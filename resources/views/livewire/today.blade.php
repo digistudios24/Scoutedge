@@ -341,12 +341,12 @@
 
                 <div class="top-picks-content space-y-3">
 
-                <div class="flex items-baseline justify-between">
-                    <div>
-                        <x-eyebrow color="green">Tonight's Top Flags</x-eyebrow>
-                        <div class="text-card text-text mt-1">{{ $topPicksSubtitle }}</div>
+                <div class="flex items-baseline justify-between gap-3">
+                    <div class="min-w-0">
+                        <x-eyebrow color="green">Top Picks</x-eyebrow>
+                        <div class="text-card text-text mt-1 truncate">{{ $topPicksSubtitle }}</div>
                     </div>
-                    <div class="text-nano uppercase text-text-dim tracking-widest">
+                    <div class="min-w-0 text-nano uppercase text-text-dim tracking-widest whitespace-nowrap shrink-0">
                         {{ $topPicksRankedBy }}
                     </div>
                 </div>

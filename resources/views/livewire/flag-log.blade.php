@@ -42,7 +42,7 @@
     $factors = $this->factorKeys();
 @endphp
 
-<div class="min-h-screen bg-navy pb-40">
+<div class="min-h-screen pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24">
     {{-- Header ----------------------------------------------------- --}}
     <div class="px-6 pt-6 pb-5">
         <div class="flex justify-between items-start mb-5">
@@ -83,7 +83,7 @@
                 role="radiogroup"
                 aria-label="Sport"
             >
-                @foreach (\App\Enums\Sport::cases() as $s)
+                @foreach (array_filter(\App\Enums\Sport::cases(), fn($s) => $s->value !== 'NBA') as $s)
                     @php $active = $sportValue === $s->value; @endphp
                     <button
                         type="button"

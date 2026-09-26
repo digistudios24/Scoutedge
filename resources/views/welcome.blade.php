@@ -151,7 +151,7 @@ nav {
 .eyebrow-pill .mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: rgba(0,255,135,0.8); }
 
 .hero h1 {
-  font-size: clamp(44px, 7vw, 88px);
+  font-size: clamp(36px, 7vw, 88px);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.02;

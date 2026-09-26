@@ -6,6 +6,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -98,6 +99,10 @@ class MlbActiveRosterService
 
             return $ids;
         } catch (Throwable $e) {
+            Log::warning('MlbActiveRosterService: roster fetch failed', [
+                'team_id' => $teamId,
+                'error'   => $e->getMessage(),
+            ]);
             return [];
         }
     }

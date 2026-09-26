@@ -345,7 +345,8 @@ class FlagService
     }
 
     /**
-     * @return array<int, float|null> — keys 1, 2, 3.
+     * @return array<int, float|null> — keys 1, 2 (BR-004 restricted to
+     *                                  1 and 2-day windows on 2026-09-11).
      */
     public function hitRateByWindow(User $user, int $days = 60): array
     {
@@ -353,14 +354,13 @@ class FlagService
             $user,
             $days,
             'conversion_window_days',
-            ['1', '2', '3'],
+            ['1', '2'],
         );
 
         // Rekey to integer keys for consumer clarity.
         return [
             1 => $out['1'] ?? null,
             2 => $out['2'] ?? null,
-            3 => $out['3'] ?? null,
         ];
     }
 

@@ -24,7 +24,8 @@
         if ($val === 'hit') { $streak++; } else { break; }
     }
 
-    $desktopSub = 'Sep 19 · '.$open.' open · '.$due.' verdict due';
+    $desktopSub = \Carbon\CarbonImmutable::now(config('app.timezone'))->isoFormat('MMM D')
+        .' · '.$open.' open · '.$due.' verdict due';
 
     $kpiTiles = [
         ['label' => 'Open',           'value' => str_pad((string) $open, 2, '0', STR_PAD_LEFT), 'tone' => 'green'],
@@ -90,8 +91,8 @@
             <x-filter-chip :active="$filter === 'MLB'" wire:click="setFilter('MLB')">
                 MLB &middot; {{ $this->filterCounts['MLB'] }}
             </x-filter-chip>
-            <x-filter-chip :active="$filter === 'NBA'" wire:click="setFilter('NBA')">
-                NBA &middot; {{ $this->filterCounts['NBA'] }}
+            <x-filter-chip :active="$filter === 'NFL'" wire:click="setFilter('NFL')">
+                NFL &middot; {{ $this->filterCounts['NFL'] }}
             </x-filter-chip>
             <x-filter-chip :active="$filter === 'high'" wire:click="setFilter('high')">
                 High &middot; {{ $this->filterCounts['high'] }}
@@ -191,7 +192,7 @@
                             $edgeSign = ($edgePct !== null && $edgePct > 0) ? '+' : '';
                         @endphp
                         <div
-                            class="mt-1.5 flex items-center gap-2 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
+                            class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
                             data-testid="model-strip"
                             data-flag-id="{{ $flag->id }}"
                             aria-label="Model versus market"
@@ -296,7 +297,7 @@
                             $edgeSign = ($edgePct !== null && $edgePct > 0) ? '+' : '';
                         @endphp
                         <div
-                            class="mt-1.5 flex items-center gap-2 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
+                            class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
                             data-testid="model-strip"
                             data-flag-id="{{ $flag->id }}"
                             aria-label="Model versus market"

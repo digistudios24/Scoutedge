@@ -40,6 +40,7 @@ class Yesterday extends Component
     public function setSport(string $sport): void
     {
         $this->sport = in_array($sport, ['mlb', 'nfl'], true) ? $sport : 'mlb';
+        unset($this->picks, $this->stats, $this->rolling7dRate);
     }
 
     #[Computed]
@@ -101,8 +102,11 @@ class Yesterday extends Component
     #[Computed]
     public function rolling7dRate(): ?float
     {
+        // subDays(6) → today plus previous 6 = 7 distinct dates in the
+        // inclusive whereBetween. subDays(7) was off-by-one and covered
+        // 8 dates while the UI called the number "7-day".
         $tz = config('app.timezone');
-        $from = CarbonImmutable::now($tz)->subDays(7)->toDateString();
+        $from = CarbonImmutable::now($tz)->subDays(6)->toDateString();
         $to   = CarbonImmutable::now($tz)->toDateString();
 
         $rows = SlateSnapshot::query()

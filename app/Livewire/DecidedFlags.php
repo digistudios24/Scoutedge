@@ -229,6 +229,10 @@ class DecidedFlags extends Component
         try {
             return $cache[$flagId] = app(ProbabilityEngine::class)->computeFor($flag);
         } catch (\Throwable $e) {
+            \Log::warning('DecidedFlags: ProbabilityEngine failed for flag', [
+                'flag_id' => $flag->id,
+                'error'   => $e->getMessage(),
+            ]);
             return $cache[$flagId] = null;
         }
     }

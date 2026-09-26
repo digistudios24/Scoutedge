@@ -1,4 +1,4 @@
-<div class="max-w-3xl mx-auto pt-8 pb-24 px-4 md:px-0">
+<div class="pt-2 md:pt-0 pb-24 px-4 md:px-0">
 
     {{-- Eyebrow + date --}}
     <div class="mb-1 font-mono text-[10px] text-text-dim tracking-[0.16em] uppercase">
@@ -31,7 +31,7 @@
         $stats = $this->stats;
         $seven = $this->rolling7dRate;
     @endphp
-    <section class="mt-6 grid grid-cols-3 gap-3">
+    <section class="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
         <div class="rounded-r10 border border-border-soft bg-slate/50 px-4 py-3">
             <div class="text-nano uppercase tracking-widest text-text-dim">Hit</div>
             <div class="mt-1 font-mono text-mono-lg text-green">{{ $stats['hits'] }}</div>

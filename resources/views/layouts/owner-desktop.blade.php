@@ -37,8 +37,11 @@
         <x-ambient-stars />
     </div>
 
-    {{-- Mobile sign-out pill (identical to layouts.app). Hidden at md+. --}}
+    {{-- Mobile sign-out pill (identical to layouts.app). Hidden at md+.
+         Also hidden on the flag-log form routes where it collided
+         with the form's own × Cancel button at top-right. --}}
     @auth
+    @if(! request()->routeIs('flags.new', 'flags.edit'))
         <form method="POST" action="{{ route('logout') }}"
               class="md:hidden fixed top-3 right-4 z-40">
             @csrf
@@ -58,6 +61,7 @@
                 Sign out
             </button>
         </form>
+    @endif
     @endauth
 
     {{-- App shell. On mobile it's a plain stack (grid disabled), on desktop
@@ -72,9 +76,12 @@
                 {{ $slot }}
             </main>
 
-            {{-- Owner bottom nav — mobile only (component carries md:hidden). --}}
+            {{-- Owner bottom nav — mobile only. Suppressed on the flag-log
+                 routes because that page ships its own sticky "File Flag"
+                 CTA at the same z + bottom position and two stacked bars
+                 covered the nav so the user had no way out.  --}}
             @auth
-                @if (auth()->user()->role === 'owner')
+                @if (auth()->user()->role === 'owner' && ! request()->routeIs('flags.new', 'flags.edit'))
                     <x-owner-bottom-nav />
                 @endif
             @endauth

@@ -87,11 +87,4 @@ Route::middleware('auth')->group(function () {
     Route::get('/onboarding', Onboarding::class)->name('onboarding');
 });
 
-// ============================================================
-// Profile (Breeze default, kept)
-// ============================================================
-Route::view('profile', 'profile')
-    ->middleware(['auth'])
-    ->name('profile');
-
 require __DIR__.'/auth.php';

@@ -99,6 +99,9 @@ class MlbLineupService
         try {
             $body = $response->json();
         } catch (Throwable $e) {
+            Log::warning('MlbLineupService: JSON decode failed', [
+                'error' => $e->getMessage(),
+            ]);
             return null;
         }
 

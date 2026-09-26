@@ -107,48 +107,26 @@ class PersonalStats extends Component
     }
 
     /**
-     * Prior-window comparator: the hit rate for the window BEFORE the
-     * current one (days [-2R, -R)). We derive it from the double-window
-     * aggregate provided by FlagService::overallHitRate($range * 2), then
-     * back out the current-window portion so we only call the service.
+     * The previous implementation compared the current R-day rate to the
+     * rate over 2R days — but that 2R window INCLUDES the current R
+     * window, so the delta was systematically damped or wrong-signed
+     * (see previous docblock apologizing for it). Rather than ship a
+     * lie, we return null here until FlagService exposes raw hit/miss
+     * counts so a real prior-half rate can be computed by subtraction.
      *
-     * Math:
-     *   Rd = hits2R / (hits2R + misses2R)   (double window rate)
-     *   Rc = hitsR  / (hitsR  + missesR)    (current window rate)
-     *   Rp = hitsP  / (hitsP  + missesP)    (prior half)
-     *
-     * With only Rd and Rc available we cannot recover Rp exactly without
-     * counts, so instead we call the service again over the prior window
-     * boundary using a shifted range — FlagService only exposes a
-     * "last N days" window, so we approximate the prior half as
-     * (rate over 2R) with the current-half contribution removed via the
-     * count-weighted difference. Since FlagService does not expose raw
-     * counts publicly, we settle for the cleaner approach specified in
-     * the task: compute the rate over the double-window and subtract.
-     * If either input is null, the delta is null.
+     * The blade already handles null (delta pill hides). No behaviour
+     * change for the reader; correctness change for the number.
      */
     #[Computed]
     public function previousRate(): ?float
     {
-        // Rate over the double window (last 2*range days).
-        return $this->svc()->overallHitRate(auth()->user(), $this->range * 2);
+        return null;
     }
 
-    /**
-     * Delta in percentage points (not fraction). Positive => improving.
-     * Null when either input is null OR when there is not enough data.
-     */
     #[Computed]
     public function delta(): ?float
     {
-        $curr = $this->overallRate();
-        $prev = $this->previousRate();
-
-        if ($curr === null || $prev === null) {
-            return null;
-        }
-
-        return round(($curr - $prev) * 100, 1);
+        return null;
     }
 
     /** @return array<string, float|null> */

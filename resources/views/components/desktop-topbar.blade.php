@@ -24,30 +24,10 @@
         <span class="text-text">{{ $section }}</span>
     </div>
 
-    <div class="flex items-center gap-4">
-        <div class="flex items-center gap-2 font-mono text-[11px] text-green tracking-[0.12em] uppercase">
-            <span class="w-1.5 h-1.5 rounded-full bg-green animate-pulse-dot" aria-hidden="true"></span>
-            <span>Live</span>
-        </div>
-
-        <button type="button"
-                aria-label="Search"
-                class="w-8 h-8 grid place-items-center rounded-r8 text-text-mid hover:text-text hover:bg-slate transition-colors
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/>
-                <path d="M16.5 16.5L21 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-        </button>
-
-        <button type="button"
-                aria-label="Notifications"
-                class="w-8 h-8 grid place-items-center rounded-r8 text-text-mid hover:text-text hover:bg-slate transition-colors
-                       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"
-                      stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-        </button>
+    {{-- Today's date, real. Replaces the old hardcoded "Live" pill (which
+         claimed live-ness with no ping) + dead Search / Notification
+         stubs — chrome is now honest and read-only. --}}
+    <div class="font-mono text-[11px] text-text-dim tracking-[0.08em] uppercase">
+        {{ \Carbon\CarbonImmutable::now(config('app.timezone'))->isoFormat('ddd, MMM D') }}
     </div>
 </div>

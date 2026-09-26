@@ -50,16 +50,7 @@
         </span>
     </a>
 
-    {{-- Search stub (visual only for now — Ctrl+K wiring TODO) --}}
-    <div class="flex items-center gap-2.5 px-3 py-2 mb-6 rounded-r8 bg-slate border border-border
-                font-mono text-[12px] text-text-mid whitespace-nowrap overflow-hidden">
-        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" class="shrink-0" aria-hidden="true">
-            <circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M11 11l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-        <span class="flex-1 overflow-hidden text-ellipsis">Search flags, players…</span>
-        <span class="ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-edge text-text-dim">Ctrl K</span>
-    </div>
+    <div class="mb-6"></div>
 
     {{-- PRIMARY --}}
     <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase px-3 mb-2">Primary</div>

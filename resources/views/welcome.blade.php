@@ -662,7 +662,7 @@ footer {
     @endauth
   </div>
   <div class="hero-hint">
-    <span class="kbd">⌘</span><span class="kbd">K</span> &nbsp;from anywhere · log a flag in under 30 seconds
+    From the couch, mid-game · log a flag in under 30 seconds
   </div>
 
   <!-- App preview card -->

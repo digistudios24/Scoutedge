@@ -240,6 +240,25 @@
         </div>
     @endif
 
+    {{-- Fair-odds strip. Same mechanic as the MLB card — model probability
+         + fair odds so the anytime-TD score reads as a concrete
+         "shop for anything better than -140" instruction. --}}
+    @if(is_numeric($score))
+        @php
+            $modelProb = \App\Support\MoneylineMath::nflTdProbability((int) $score);
+            $fairOdds  = \App\Support\MoneylineMath::probabilityToAmericanOdds($modelProb);
+            $modelPct  = number_format($modelProb * 100, 1);
+        @endphp
+        <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
+             aria-label="Model probability and fair odds">
+            <span>Model <span class="text-text">{{ $modelPct }}%</span></span>
+            <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+            <span>Fair <span class="text-text">{{ $fairOdds }}</span></span>
+            <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+            <span class="text-text-dim">Beat this at your book</span>
+        </div>
+    @endif
+
     {{-- Row 3: action buttons ------------------------------------------- --}}
     <div class="mt-4 flex items-center justify-between gap-2">
         <button

@@ -273,6 +273,27 @@
         </div>
     @endif
 
+    {{-- Fair-odds strip. Turns "78 elite" into a concrete "this is what
+         you need to beat" number: model probability from the score, then
+         the fair American odds a book would set at that probability. Not
+         a live book pull (we don't have a paid feed) — an internally
+         calibrated line the bettor uses to shop books. --}}
+    @if(is_numeric($score))
+        @php
+            $modelProb = \App\Support\MoneylineMath::mlbHrProbability((int) $score);
+            $fairOdds  = \App\Support\MoneylineMath::probabilityToAmericanOdds($modelProb);
+            $modelPct  = number_format($modelProb * 100, 1);
+        @endphp
+        <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
+             aria-label="Model probability and fair odds">
+            <span>Model <span class="text-text">{{ $modelPct }}%</span></span>
+            <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+            <span>Fair <span class="text-text">{{ $fairOdds }}</span></span>
+            <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+            <span class="text-text-dim">Beat this at your book</span>
+        </div>
+    @endif
+
     {{-- Row 3: legacy top-modifiers (optional) --------------------------- --}}
     @if(! empty($item['top_modifiers']))
         <div class="mt-3 flex flex-wrap items-center gap-1.5">

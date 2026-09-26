@@ -45,7 +45,7 @@ use Livewire\Component;
  * locked. Route middleware `owner` gates the role; the mount() abort_unless
  * covers ownership + verdict.
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.owner-desktop')]
 #[Title('New flag · ScoutEdge')]
 class FlagLog extends Component
 {

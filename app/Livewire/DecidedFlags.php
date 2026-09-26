@@ -33,7 +33,7 @@ use Livewire\Component;
  * asserts the role again as defense-in-depth (matches the FlagLog /
  * ActiveFlags / PersonalStats precedent).
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.owner-desktop')]
 #[Title('Past reads · ScoutEdge')]
 class DecidedFlags extends Component
 {

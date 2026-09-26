@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Services\FlagService;
+use App\Services\Stats\EngineCalibrationService;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -25,6 +26,15 @@ class PersonalStats extends Component
 {
     /** Time window in days. Closed set {30, 60, 90}. Default 60. */
     public int $range = 60;
+
+    /** Which sport's engine calibration table to display. 'mlb' | 'nfl'. */
+    public string $calibrationSport = 'mlb';
+
+    public function setCalibrationSport(string $sport): void
+    {
+        $this->calibrationSport = in_array($sport, ['mlb', 'nfl'], true) ? $sport : 'mlb';
+        unset($this->engineOverall, $this->engineByTier, $this->engineByVegasHeat, $this->engineByRank);
+    }
 
     public function mount(): void
     {
@@ -66,6 +76,10 @@ class PersonalStats extends Component
             $this->streak,
             $this->hasEnoughData,
             $this->delta,
+            $this->engineOverall,
+            $this->engineByTier,
+            $this->engineByVegasHeat,
+            $this->engineByRank,
         );
     }
 
@@ -218,6 +232,64 @@ class PersonalStats extends Component
     public function hasEnoughData(): bool
     {
         return $this->totals()['decided'] >= 10;
+    }
+
+    // -----------------------------------------------------------------
+    // Engine calibration — measures the /today ENGINE, not the user's
+    // own logged Flags. Reads slate_snapshots directly. Only computed
+    // when the section is rendered (Livewire defers #[Computed]).
+    // -----------------------------------------------------------------
+
+    private function calibration(): EngineCalibrationService
+    {
+        return app(EngineCalibrationService::class);
+    }
+
+    /**
+     * Overall engine strike rate for the selected sport in the current window.
+     *
+     * @return array{rate: ?float, sample: int, hits: int}
+     */
+    #[Computed]
+    public function engineOverall(): array
+    {
+        return $this->calibration()->overall($this->calibrationSport, $this->range);
+    }
+
+    /**
+     * Hit rate per tier — the calibration table the whole scoring
+     * engine hinges on. If "elite" is only 15% and "target" is 35%
+     * something is inverted; if they line up ascending, the tier
+     * system is working.
+     *
+     * @return array<string, array{rate: ?float, sample: int, hits: int}>
+     */
+    #[Computed]
+    public function engineByTier(): array
+    {
+        return $this->calibration()->byTier($this->calibrationSport, $this->range);
+    }
+
+    /**
+     * Hit rate by Vegas heat bucket.
+     *
+     * @return array<string, array{rate: ?float, sample: int, hits: int}>
+     */
+    #[Computed]
+    public function engineByVegasHeat(): array
+    {
+        return $this->calibration()->byVegasHeat($this->calibrationSport, $this->range);
+    }
+
+    /**
+     * Hit rate by podium rank bucket.
+     *
+     * @return array<string, array{rate: ?float, sample: int, hits: int}>
+     */
+    #[Computed]
+    public function engineByRank(): array
+    {
+        return $this->calibration()->byRank($this->calibrationSport, $this->range);
     }
 
     public function render()

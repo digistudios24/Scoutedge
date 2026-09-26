@@ -272,6 +272,191 @@
                 :type="$streakType"
                 :sport="$streakSport"
             />
+
+            {{-- ===================================================================
+                 ENGINE CALIBRATION — a separate proof surface. The blocks above
+                 measure how the OWNER is doing (Flags they logged). This block
+                 measures how the /today ENGINE is doing (top-8 podium picks +
+                 automatic HR/TD grading via slate_snapshots). Both are needed —
+                 a hot bettor doesn't validate a broken formula, and a broken
+                 formula doesn't invalidate a hot bettor.
+                 =================================================================== --}}
+            @php
+                $eng = $this->engineOverall;
+                $tiers = $this->engineByTier;
+                $heat  = $this->engineByVegasHeat;
+                $ranks = $this->engineByRank;
+                $engRatePct = $eng['rate'] !== null ? number_format($eng['rate'] * 100, 1) : null;
+                $minSample = \App\Services\Stats\EngineCalibrationService::MIN_SAMPLE;
+
+                $tierOrder = ['elite', 'target', 'watch', 'avoid'];
+                $tierColor = [
+                    'elite'  => '#00FF87',
+                    'target' => '#FFB000',
+                    'watch'  => '#8899BB',
+                    'avoid'  => '#FF5C5C',
+                ];
+                $heatOrder = ['hot', 'warm', 'cool', 'unknown'];
+                $heatColor = [
+                    'hot'     => '#00FF87',
+                    'warm'    => '#FFB000',
+                    'cool'    => '#8899BB',
+                    'unknown' => '#4A5568',
+                ];
+                $rankOrder = ['1', '2-3', '4-8'];
+            @endphp
+
+            <section class="mt-6 rounded-r14 border border-border-soft bg-slate/50 p-5">
+                {{-- Header --}}
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="font-mono text-[10px] text-text-dim tracking-[0.16em] uppercase">
+                            The Scouting Log · Engine
+                        </div>
+                        <h2 class="mt-1 text-[19px] md:text-[22px] font-semibold tracking-tight text-text">
+                            Engine Calibration
+                        </h2>
+                        <p class="mt-1 text-meta text-text-mid max-w-md">
+                            How often the /today podium's own picks actually score. Reads graded
+                            snapshots — independent of your logged flags. Last {{ $range }} days.
+                        </p>
+                    </div>
+
+                    {{-- Sport toggle --}}
+                    <div class="inline-flex items-center gap-1 rounded-r10 bg-slate-mid/60 border border-border-soft p-1 shrink-0">
+                        @foreach(['mlb' => 'MLB', 'nfl' => 'NFL'] as $key => $label)
+                            <button
+                                type="button"
+                                wire:click="setCalibrationSport('{{ $key }}')"
+                                @class([
+                                    'px-2.5 py-1 rounded-r7 text-[11px] font-semibold tracking-widest uppercase transition-colors',
+                                    'bg-green/15 text-green' => $calibrationSport === $key,
+                                    'text-text-mid hover:text-text' => $calibrationSport !== $key,
+                                ])
+                            >{{ $label }}</button>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Overall --}}
+                <div class="mt-4 flex items-baseline gap-4 border-t border-border-soft pt-4">
+                    <div>
+                        <div class="text-nano uppercase tracking-widest text-text-dim">Overall Strike Rate</div>
+                        <div class="mt-1 font-mono text-[26px] font-semibold {{ ($eng['rate'] ?? 0) >= 0.30 ? 'text-green' : 'text-text' }}" style="letter-spacing:-0.02em;">
+                            {{ $engRatePct !== null ? $engRatePct.'%' : '—' }}
+                        </div>
+                    </div>
+                    <div class="text-meta text-text-dim">
+                        {{ $eng['hits'] }} of {{ $eng['sample'] }} graded picks
+                        @if($eng['sample'] < $minSample && $eng['sample'] > 0)
+                            <span class="ml-1 text-amber">· small sample</span>
+                        @endif
+                    </div>
+                </div>
+
+                {{-- Row of three calibration tables --}}
+                <div class="mt-5 grid md:grid-cols-3 gap-4">
+
+                    {{-- By tier --}}
+                    <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                        <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase mb-2">
+                            By Tier
+                        </div>
+                        <div class="space-y-1.5">
+                            @foreach($tierOrder as $key)
+                                @php $b = $tiers[$key] ?? ['rate' => null, 'sample' => 0]; @endphp
+                                <div class="flex items-center gap-2">
+                                    <span class="text-eyebrow uppercase tracking-widest w-14 font-semibold" style="color: {{ $tierColor[$key] }}">
+                                        {{ strtoupper($key) }}
+                                    </span>
+                                    <div class="flex-1 h-1.5 rounded-full bg-slate-mid overflow-hidden">
+                                        @if($b['rate'] !== null)
+                                            <div class="h-full rounded-full" style="width: {{ max(2, min(100, $b['rate'] * 100)) }}%; background: {{ $tierColor[$key] }}"></div>
+                                        @endif
+                                    </div>
+                                    <span class="font-mono text-mono-sm text-text w-16 text-right">
+                                        @if($b['rate'] !== null)
+                                            {{ number_format($b['rate'] * 100, 0) }}%
+                                        @else
+                                            —
+                                        @endif
+                                    </span>
+                                    <span class="font-mono text-nano text-text-dim w-8 text-right">{{ $b['sample'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    {{-- By Vegas heat --}}
+                    <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                        <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase mb-2">
+                            By Vegas Heat
+                        </div>
+                        <div class="space-y-1.5">
+                            @foreach($heatOrder as $key)
+                                @php
+                                    $b = $heat[$key] ?? ['rate' => null, 'sample' => 0];
+                                    if ($key === 'unknown' && $b['sample'] === 0) continue;
+                                @endphp
+                                <div class="flex items-center gap-2">
+                                    <span class="text-eyebrow uppercase tracking-widest w-14 font-semibold" style="color: {{ $heatColor[$key] }}">
+                                        {{ strtoupper($key) }}
+                                    </span>
+                                    <div class="flex-1 h-1.5 rounded-full bg-slate-mid overflow-hidden">
+                                        @if($b['rate'] !== null)
+                                            <div class="h-full rounded-full" style="width: {{ max(2, min(100, $b['rate'] * 100)) }}%; background: {{ $heatColor[$key] }}"></div>
+                                        @endif
+                                    </div>
+                                    <span class="font-mono text-mono-sm text-text w-16 text-right">
+                                        @if($b['rate'] !== null)
+                                            {{ number_format($b['rate'] * 100, 0) }}%
+                                        @else
+                                            —
+                                        @endif
+                                    </span>
+                                    <span class="font-mono text-nano text-text-dim w-8 text-right">{{ $b['sample'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    {{-- By rank --}}
+                    <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                        <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase mb-2">
+                            By Podium Rank
+                        </div>
+                        <div class="space-y-1.5">
+                            @foreach($rankOrder as $key)
+                                @php $b = $ranks[$key] ?? ['rate' => null, 'sample' => 0]; @endphp
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono text-mono-sm text-text w-14">#{{ $key }}</span>
+                                    <div class="flex-1 h-1.5 rounded-full bg-slate-mid overflow-hidden">
+                                        @if($b['rate'] !== null)
+                                            <div class="h-full rounded-full bg-green" style="width: {{ max(2, min(100, $b['rate'] * 100)) }}%;"></div>
+                                        @endif
+                                    </div>
+                                    <span class="font-mono text-mono-sm text-text w-16 text-right">
+                                        @if($b['rate'] !== null)
+                                            {{ number_format($b['rate'] * 100, 0) }}%
+                                        @else
+                                            —
+                                        @endif
+                                    </span>
+                                    <span class="font-mono text-nano text-text-dim w-8 text-right">{{ $b['sample'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Sample-size note --}}
+                @if($eng['sample'] < $minSample)
+                    <div class="mt-4 text-nano uppercase tracking-widest text-text-dim">
+                        Buckets show — until at least {{ $minSample }} graded picks land. Snapshots start
+                        after 23:30 ET nightly.
+                    </div>
+                @endif
+            </section>
         </div>
     </div>
 </div>

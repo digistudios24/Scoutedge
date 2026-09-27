@@ -65,7 +65,14 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // ScoutEdge is a US sports app — every game window, verdict cutoff,
+    // and slate "date" is Eastern Time. Previously hardcoded 'UTC', which
+    // meant every config('app.timezone') read (topbar date, ActiveFlags
+    // today(), Yesterday::targetDate, snapshot/grade commands, cache keys
+    // built from these) silently ran on UTC — so at ET evening the app
+    // already thought it was tomorrow. Reads the same env var as the
+    // scoutedge config so a single line in .env moves both.
+    'timezone' => env('APP_TIMEZONE', 'America/New_York'),
 
     /*
     |--------------------------------------------------------------------------

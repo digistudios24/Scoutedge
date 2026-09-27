@@ -473,30 +473,87 @@
             </section>
         @endif
 
-        {{-- Red-zone role — NFL only. Gate on touches_per_game > 0 so a
-             data-gap player (null profile) or a defender that snuck through
-             the skill filter renders no section. Targets / carries rows
-             each render only when the underlying share is populated. --}}
-        @if($isNfl && is_numeric($rzTouches) && (float) $rzTouches > 0)
+        {{-- Baseline Profile — NFL. Five progress bars turn the numbers we
+             already fetch into a Venom-style at-a-glance snapshot. Each
+             bar scales to a "reasonable" elite ceiling so filled = strong
+             signal. Rows drop out when their underlying metric is null,
+             so a data-gap player renders a sparser but still coherent
+             panel. --}}
+        @php
+            $tdScoreVal   = $td['score'] ?? null;
+            $teamImplied  = $item['team_implied'] ?? null;
+
+            // Barks the row config. `label`, `value` (formatted), `fill`
+            // (0..1 clamp for the width), `hint` (optional). Rows with
+            // fill === null are dropped from the render.
+            $baselineRows = [];
+
+            if (is_numeric($tdScoreVal)) {
+                $baselineRows[] = [
+                    'label' => 'TD Score',
+                    'value' => (int) $tdScoreVal.' / 100',
+                    'fill'  => max(0.02, min(1.0, (int) $tdScoreVal / 100)),
+                    'hint'  => 'Composite grade — position, matchup, role, form',
+                ];
+            }
+            if (is_numeric($rzTouches)) {
+                $baselineRows[] = [
+                    'label' => 'Red-Zone Role',
+                    'value' => number_format((float) $rzTouches, 1).' tch/g',
+                    'fill'  => max(0.02, min(1.0, (float) $rzTouches / 5.0)),
+                    'hint'  => 'Total red-zone touches per game',
+                ];
+            }
+            if (is_numeric($rzTargets)) {
+                $baselineRows[] = [
+                    'label' => 'RZ Target Share',
+                    'value' => number_format((float) $rzTargets, 1).' tgt/g',
+                    'fill'  => max(0.02, min(1.0, (float) $rzTargets / 3.0)),
+                    'hint'  => 'Targets inside the 20 — passing-game red-zone role',
+                ];
+            }
+            if (is_numeric($rzCarries)) {
+                $baselineRows[] = [
+                    'label' => 'Goal Line',
+                    'value' => number_format((float) $rzCarries, 1).' car/g',
+                    'fill'  => max(0.02, min(1.0, (float) $rzCarries / 3.0)),
+                    'hint'  => 'Carries inside the 20 — TD equity via the ground',
+                ];
+            }
+            if (is_numeric($teamImplied)) {
+                $baselineRows[] = [
+                    'label' => 'Vegas Implied',
+                    'value' => number_format((float) $teamImplied, 1).' pts',
+                    'fill'  => max(0.02, min(1.0, (float) $teamImplied / 35.0)),
+                    'hint'  => 'Team-implied points from over/under + spread',
+                ];
+            }
+        @endphp
+        @if($isNfl && $baselineRows !== [])
             <section class="mb-4">
-                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Red Zone Role</div>
-                <div class="rounded-r10 border border-border-soft bg-slate/40 divide-y divide-border">
-                    <div class="flex items-center justify-between px-3 py-2 text-meta">
-                        <span class="text-text-strong">Touches per game</span>
-                        <span class="font-mono text-text">{{ number_format((float) $rzTouches, 1) }}</span>
-                    </div>
-                    @if(is_numeric($rzTargets))
-                        <div class="flex items-center justify-between px-3 py-2 text-meta">
-                            <span class="text-text-strong">Red-zone targets</span>
-                            <span class="font-mono text-text-mid">{{ number_format((float) $rzTargets, 1) }}/g</span>
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Baseline Profile</div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 space-y-3">
+                    @foreach($baselineRows as $row)
+                        @php
+                            // Green fill above 60% of the elite ceiling,
+                            // amber 30-60%, dim slate below.
+                            $tone = $row['fill'] >= 0.60 ? 'bg-green'
+                                  : ($row['fill'] >= 0.30 ? 'bg-amber' : 'bg-slate-mid');
+                        @endphp
+                        <div>
+                            <div class="flex items-baseline justify-between gap-2">
+                                <span class="text-meta text-text-strong">{{ $row['label'] }}</span>
+                                <span class="font-mono text-mono-sm text-text">{{ $row['value'] }}</span>
+                            </div>
+                            <div class="mt-1.5 h-1.5 rounded-full bg-slate-mid/60 overflow-hidden" aria-hidden="true">
+                                <div class="h-full rounded-full {{ $tone }} transition-[width] duration-500"
+                                     style="width: {{ number_format($row['fill'] * 100, 0) }}%"></div>
+                            </div>
+                            @if(! empty($row['hint']))
+                                <div class="mt-1 text-nano text-text-dim">{{ $row['hint'] }}</div>
+                            @endif
                         </div>
-                    @endif
-                    @if(is_numeric($rzCarries))
-                        <div class="flex items-center justify-between px-3 py-2 text-meta">
-                            <span class="text-text-strong">Red-zone carries</span>
-                            <span class="font-mono text-text-mid">{{ number_format((float) $rzCarries, 1) }}/g</span>
-                        </div>
-                    @endif
+                    @endforeach
                 </div>
             </section>
         @endif

@@ -67,13 +67,11 @@
         <div class="flex items-center gap-2 text-micro text-text-dim">
             <span class="inline-block w-1.5 h-1.5 rounded-full bg-green" aria-hidden="true"></span>
             <span class="uppercase font-medium">{{ $this->nowLabel }}</span>
-            <span class="text-slate-edge" aria-hidden="true">·</span>
-            <x-mono-number size="xs" color="text-mid">auto</x-mono-number>
         </div>
     </div>
 
     {{-- Form -------------------------------------------------------- --}}
-    <form wire:submit.prevent="save" class="px-6 space-y-5.5">
+    <form wire:submit.prevent="save" class="px-6 space-y-6">
 
         {{-- 1. Sport segmented control --------------------------- --}}
         <div>
@@ -674,7 +672,7 @@
                 aria-label="Observation"
                 class="w-full px-4 py-4 bg-slate border border-border-soft rounded-r12
                     text-[15px] leading-[1.5] text-text placeholder:text-text-dim
-                    outline-none resize-none h-22.5 focus:border-green/60 transition-colors"
+                    outline-none resize-none h-24 focus:border-green/60 transition-colors"
             ></textarea>
             @error('observation_note')
                 <p class="mt-2 text-meta text-red">{{ $message }}</p>
@@ -845,7 +843,7 @@
                 wire:loading.attr="disabled"
                 wire:loading.class="opacity-70"
                 @disabled(! $this->canSubmit)
-                class="w-full py-4.5 rounded-r14 bg-green text-canvas
+                class="w-full py-4 rounded-r14 bg-green text-canvas
                     text-[15px] font-bold tracking-[0.06em] uppercase
                     flex items-center justify-center gap-2.5 shadow-cta
                     transition-opacity

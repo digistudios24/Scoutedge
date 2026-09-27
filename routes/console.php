@@ -101,3 +101,14 @@ foreach (['fridays', 'mondays', 'tuesdays'] as $day) {
         ->onOneServer()
         ->withoutOverlapping();
 }
+
+// Sunday-morning weekly digest — every owner gets a 7-day summary of
+// their logged flags + engine calibration. Fires at 08:00 ET so the
+// Sunday NFL slate warm (also 08:00 ET Sundays) doesn't collide (each
+// runs under withoutOverlapping and different signatures anyway).
+Schedule::command('flags:weekly-digest')
+    ->sundays()
+    ->at('08:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();

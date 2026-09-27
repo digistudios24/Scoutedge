@@ -114,6 +114,43 @@ class Today extends Component
     }
 
     /**
+     * Market-adjusted composite score used for the podium sort. Baseline
+     * = the sport's default score (hrScore.score for MLB, tdScore.score
+     * for NFL). NFL Rush-Yards / Rec-Yards tabs re-weight so the podium
+     * surfaces players whose PROFILE fits that market, not just anyone
+     * with a good anytime-TD grade:
+     *
+     *   RUSH_YDS = 0.4*tdScore + 15*rz_carries/g + 1.5*team_implied
+     *   REC_YDS  = 0.4*tdScore + 15*rz_targets/g + 1.5*team_implied
+     *
+     * A goal-line back with 3 RZ carries/g on a 27-pt implied team
+     * therefore beats a lightly-used slot receiver in a 21-pt game
+     * on the Rush-Yards board, even if the anytime-TD scores are close.
+     * MLB path returns hrScore.score untouched.
+     */
+    private function marketAdjustedScore(array $player): ?float
+    {
+        $base = $this->scoreKeyFor($player, 'score');
+        if ($this->sport !== 'NFL' || $this->nflMarket === 'ANY_TD') {
+            return $base === null ? null : (float) $base;
+        }
+
+        $base = (float) ($base ?? 0.0);
+        $implied = (float) ($player['team_implied'] ?? 0.0);
+        $rz = is_array($player['redzone'] ?? null) ? $player['redzone'] : [];
+
+        if ($this->nflMarket === 'RUSH_YDS') {
+            $rzCarries = (float) ($rz['carry_share'] ?? 0.0);
+            return round(0.4 * $base + 15.0 * $rzCarries + 1.5 * $implied, 2);
+        }
+        if ($this->nflMarket === 'REC_YDS') {
+            $rzTargets = (float) ($rz['target_share'] ?? 0.0);
+            return round(0.4 * $base + 15.0 * $rzTargets + 1.5 * $implied, 2);
+        }
+        return $base;
+    }
+
+    /**
      * Minimum HrScore.score a pick must have to render (0-100).
      * `0` = show everything (default). Bound to slate-filter-bar slider.
      */
@@ -443,12 +480,13 @@ class Today extends Component
             }
         }
 
-        // Cross-game sort by composite score DESC. Reads hrScore.score for
-        // MLB and tdScore.score for NFL via the sport-agnostic helper. Picks
-        // without a score sink to the bottom.
+        // Cross-game sort by composite score DESC. NFL prop-market tabs
+        // switch the sort key: ANY_TD uses tdScore, RUSH_YDS re-weights
+        // toward goal-line carries + team implied points, REC_YDS toward
+        // red-zone targets + implied points. MLB always uses hrScore.
         usort($all, function ($a, $b) {
-            $as = $this->scoreKeyFor(is_array($a) ? $a : [], 'score') ?? -1.0;
-            $bs = $this->scoreKeyFor(is_array($b) ? $b : [], 'score') ?? -1.0;
+            $as = $this->marketAdjustedScore(is_array($a) ? $a : []) ?? -1.0;
+            $bs = $this->marketAdjustedScore(is_array($b) ? $b : []) ?? -1.0;
             $cmp = $bs <=> $as;
             if ($cmp !== 0) {
                 return $cmp;

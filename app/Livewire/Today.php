@@ -65,6 +65,55 @@ class Today extends Component
     private const SUPPORTED_SPORTS = ['MLB', 'NFL'];
 
     /**
+     * NFL prop-market tab. ANY_TD is the default and uses TdScore as-is.
+     * RUSH_YDS filters to RB/QB and re-sorts so red-zone carry role
+     * matters more than pure TD probability — the market signal for a
+     * rushing-yards prop is volume. REC_YDS does the same for WR/TE and
+     * red-zone target share. Ignored when sport = MLB.
+     */
+    public string $nflMarket = 'ANY_TD';
+
+    private const NFL_MARKETS = ['ANY_TD', 'RUSH_YDS', 'REC_YDS'];
+
+    public function setNflMarket(string $market): void
+    {
+        $this->nflMarket = in_array($market, self::NFL_MARKETS, true) ? $market : 'ANY_TD';
+        unset($this->topPicks);
+    }
+
+    /**
+     * Whether the given NFL player row belongs on the currently-selected
+     * prop-market tab. Position-based filter — anytime-TD spans every
+     * skill position, rushing yards means RB/QB, receptions means WR/TE.
+     * Called from both topPicks() and the game-grouped render helper.
+     */
+    private function matchesNflMarket(array $player): bool
+    {
+        $pos = strtoupper((string) ($player['position'] ?? ''));
+        return match ($this->nflMarket) {
+            'RUSH_YDS' => in_array($pos, ['RB', 'QB', 'FB'], true),
+            'REC_YDS'  => in_array($pos, ['WR', 'TE', 'RB'], true),
+            default    => true,
+        };
+    }
+
+    /**
+     * Filter a game's player list to those on the current NFL prop-market
+     * tab. Kept as a public helper so the Blade view can call it without
+     * duplicating logic. MLB path passes through unchanged.
+     *
+     * @param  array<int, array<string, mixed>>  $players
+     * @return array<int, array<string, mixed>>
+     */
+    public function playersForCurrentMarket(array $players): array
+    {
+        if ($this->sport !== 'NFL' || $this->nflMarket === 'ANY_TD') {
+            return $players;
+        }
+        return array_values(array_filter($players, fn($p) => is_array($p) && $this->matchesNflMarket($p)));
+    }
+
+    /**
      * Minimum HrScore.score a pick must have to render (0-100).
      * `0` = show everything (default). Bound to slate-filter-bar slider.
      */
@@ -377,6 +426,13 @@ class Today extends Component
             $players = is_array($game['players'] ?? null) ? $game['players'] : [];
             foreach ($players as $player) {
                 if (! is_array($player)) {
+                    $flat++;
+                    continue;
+                }
+                // Prop-market filter (NFL only) — for RUSH_YDS keep only
+                // rushers, for REC_YDS keep only pass-catchers. ANY_TD
+                // keeps everyone. MLB path is untouched.
+                if ($this->sport === 'NFL' && ! $this->matchesNflMarket($player)) {
                     $flat++;
                     continue;
                 }

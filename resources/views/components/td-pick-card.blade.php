@@ -71,6 +71,42 @@
         'cool' => 'bg-slate-mid/50 text-text-dim border-border-soft',
         default => null,
     };
+
+    // Rank chip (podium context) — set by Today::topPicks; null when the
+    // card is rendered inside a game group (that stack doesn't rank
+    // across games).
+    $rank = $item['_rank'] ?? null;
+
+    // --- Situational badges — the "DUE" and "CHEAT CODE" system ---
+    //
+    // DUE = solid red-zone opportunity that hasn't converted into elite-
+    // tier scoring. The market has probably priced this player near
+    // baseline; if usage is real the TD equity is still there. Proxy:
+    //   red-zone touches per game >= 2.5 AND score is target/watch
+    //   (40-69). Elite already reflects the opportunity in the score;
+    //   avoid indicates something else is off. Middle band = due.
+    $rzTouches = is_array($item['redzone'] ?? null)
+        ? ($item['redzone']['touches_per_game'] ?? null)
+        : null;
+    $isDue = is_numeric($rzTouches)
+        && (float) $rzTouches >= 2.5
+        && is_numeric($score)
+        && $score >= 40
+        && $score < 70;
+
+    // CHEAT CODE = stacked signal. +1 when the pick is elite AND on a
+    // Vegas-hot team (both signals fire together). +2 layers red-zone
+    // volume on top so a goal-line back in a shootout gets the marquee
+    // "you're missing free money" indicator. Below elite we don't stamp
+    // a cheat code — the whole point is that all three of tier / vegas
+    // / role align.
+    $cheatCode = null;
+    if ($tier === 'elite' && $impliedTier === 'hot') {
+        $cheatCode = 1;
+        if (is_numeric($rzTouches) && (float) $rzTouches >= 3.0) {
+            $cheatCode = 2;
+        }
+    }
 @endphp
 
 <article
@@ -78,8 +114,19 @@
            p-4 transition-colors focus-within:border-green/40 hover:border-border/80"
     aria-label="{{ $name }} anytime touchdown pick"
 >
-    {{-- Row 1: headshot | identity | medal ------------------------------- --}}
+    {{-- Row 1: rank | headshot | identity | medal ------------------------- --}}
     <div class="flex items-start gap-3">
+
+        {{-- Big rank digit (podium context only). Anchors the row and reads
+             at a glance like a leaderboard rather than a table. Skipped in
+             game-grouped rendering where cards aren't cross-game ranked. --}}
+        @if(is_numeric($rank))
+            <div class="shrink-0 w-10 text-center pt-1" aria-hidden="true">
+                <div class="font-mono text-[26px] leading-none font-semibold
+                            {{ $rank <= 3 ? 'text-green' : 'text-text-mid' }}
+                            tabular-nums">{{ (int) $rank }}</div>
+            </div>
+        @endif
 
         {{-- Player headshot (or initials fallback). Lazy-loaded so a full
              NFL Sunday slate doesn't fire hundreds of CDN requests up-front. --}}
@@ -166,6 +213,38 @@
                             >
                                 <span aria-hidden="true">&#x25B2;</span>
                                 <span>{{ number_format((float) $teamImplied, 1) }} imp</span>
+                            </span>
+                        @endif
+
+                        {{-- DUE badge — high red-zone usage that hasn't yet
+                             cashed the score into the elite tier. Reads as
+                             "market may be undervaluing." --}}
+                        @if($isDue)
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       bg-amber/15 text-amber border border-amber/40"
+                                aria-label="High red-zone opportunity, score not yet elite"
+                                title="Red-zone touches ≥ 2.5/g with a target/watch score — opportunity ahead of production"
+                            >
+                                DUE
+                            </span>
+                        @endif
+
+                        {{-- CHEAT CODE — stacked elite signal. +1 = elite +
+                             hot Vegas; +2 layers red-zone volume too. Only
+                             fires when everything is aligned. --}}
+                        @if($cheatCode !== null)
+                            <span
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-r7
+                                       text-nano font-bold uppercase tracking-widest
+                                       bg-green/20 text-green border border-green/50
+                                       shadow-[0_0_12px_-6px_rgba(0,255,135,0.6)]"
+                                aria-label="Cheat code stack, level {{ $cheatCode }}"
+                                title="Elite tier + hot Vegas total{{ $cheatCode >= 2 ? ' + red-zone volume' : '' }}"
+                            >
+                                <span aria-hidden="true">&#x25C6;</span>
+                                <span>Cheat Code +{{ $cheatCode }}</span>
                             </span>
                         @endif
                     </div>

@@ -295,6 +295,52 @@
             />
         </div>
 
+        {{-- NFL prop-market tabs — ANY TD is the default surface; RUSH YDS
+             and REC YDS filter the slate to volume-driven positions for
+             those markets. Hidden on MLB (single-market: HR). --}}
+        @if ($sport === 'NFL' && $gameCount > 0)
+            <div class="px-6">
+                <div class="overflow-x-auto -mx-6 px-6">
+                    <div role="tablist" aria-label="NFL prop market"
+                         class="flex items-center gap-1 min-w-max">
+                        @php
+                            $markets = [
+                                'ANY_TD'   => 'Any TD',
+                                'RUSH_YDS' => 'Rush Yds',
+                                'REC_YDS'  => 'Receptions',
+                            ];
+                        @endphp
+                        @foreach($markets as $key => $label)
+                            @php $active = $nflMarket === $key; @endphp
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected="{{ $active ? 'true' : 'false' }}"
+                                wire:click="setNflMarket('{{ $key }}')"
+                                @class([
+                                    'px-3 py-1.5 text-micro uppercase tracking-widest font-semibold transition-colors relative',
+                                    'text-green' => $active,
+                                    'text-text-dim hover:text-text' => ! $active,
+                                ])
+                            >
+                                {{ $label }}
+                                @if($active)
+                                    <span class="absolute left-3 right-3 -bottom-px h-0.5 bg-green rounded-full"></span>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+                <p class="mt-2 text-nano uppercase tracking-widest text-text-dim">
+                    @switch($nflMarket)
+                        @case('RUSH_YDS') Rushers ranked by TD score — usage-heavy backs surface first. @break
+                        @case('REC_YDS')  Pass-catchers ranked by TD score — target volume wins the tab. @break
+                        @default          Any position — any scoring play cashes.
+                    @endswitch
+                </p>
+            </div>
+        @endif
+
         {{-- =================================================================
              Empty state — no games at all (schedule empty or all-cut).
              ================================================================= --}}
@@ -511,6 +557,11 @@
             @foreach ($slate as $game)
                 @php
                     $players = $game['players'] ?? [];
+                    // Apply the NFL prop-market filter — hides pass-catchers
+                    // on the RUSH YDS tab and vice versa.
+                    if ($sport === 'NFL') {
+                        $players = $this->playersForCurrentMarket($players);
+                    }
                     $gameKey = 'game-'.$sport.'-'.($game['game_id'] ?? $loop->index);
                 @endphp
 

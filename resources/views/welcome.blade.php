@@ -6,6 +6,29 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="color-scheme" content="dark">
 <title>{{ config('app.name', 'ScoutEdge') }} — The Scouting Log</title>
+
+{{-- SEO + share-preview metadata. Description drives Google's SERP
+     snippet + inline preview cards in Slack, Discord, iMessage, Twitter.
+     og:image uses the same round ScoutEdge logo asset we already ship
+     so link unfurls carry brand instantly. --}}
+<meta name="description" content="ScoutEdge is a personal scouting log for sports bettors — file reads, watch the window close, and prove the edge with a hit rate that has to survive every miss.">
+<link rel="canonical" href="{{ url('/') }}">
+
+<meta property="og:type"        content="website">
+<meta property="og:title"       content="ScoutEdge — The Scouting Log">
+<meta property="og:description" content="File a read. Watch it close. Prove the edge — with a hit rate that has to survive every miss.">
+<meta property="og:url"         content="{{ url('/') }}">
+<meta property="og:image"       content="{{ asset('images/scoutedge-logo.webp') }}">
+<meta property="og:site_name"   content="ScoutEdge">
+
+<meta name="twitter:card"        content="summary_large_image">
+<meta name="twitter:title"       content="ScoutEdge — The Scouting Log">
+<meta name="twitter:description" content="File a read. Watch it close. Prove the edge — with a hit rate that has to survive every miss.">
+<meta name="twitter:image"       content="{{ asset('images/scoutedge-logo.webp') }}">
+
+<meta name="theme-color" content="#0A0E1A">
+<meta name="robots" content="index, follow">
+
 <link rel="icon" type="image/webp" href="{{ asset('images/scoutedge-logo.webp') }}">
 <link rel="apple-touch-icon" href="{{ asset('images/scoutedge-logo.webp') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">

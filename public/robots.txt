@@ -1,2 +1,19 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /dashboard
+Disallow: /flags
+Disallow: /flags/
+Disallow: /today
+Disallow: /yesterday
+Disallow: /stats
+Disallow: /pick
+Disallow: /onboarding
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /confirm-password
+Disallow: /verify-email
+Disallow: /livewire/
+Disallow: /health
+
+Sitemap: https://scoutedge.site/sitemap.xml

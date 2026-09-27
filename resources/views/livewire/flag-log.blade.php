@@ -595,6 +595,34 @@
                 <p class="mt-1 text-meta text-red">{{ $message }}</p>
             @enderror
 
+            {{-- Bankroll — units staked on this flag. Defaults to 1u so the
+                 "just log it" flow works with zero extra typing. Blank means
+                 no bankroll tracking for this flag (it still counts toward
+                 hit rate). --}}
+            <div class="mt-4">
+                <label for="units_staked_input"
+                       class="block text-nano uppercase text-text-dim tracking-widest mb-2">
+                    Units staked
+                </label>
+                <input
+                    id="units_staked_input"
+                    type="number"
+                    step="0.25"
+                    min="0"
+                    max="100"
+                    wire:model.blur="units_staked"
+                    placeholder="1.0"
+                    inputmode="decimal"
+                    class="w-full max-w-[8rem] rounded-r10 border border-border-soft bg-slate-mid/40 px-3 py-2 font-mono text-mono-md text-text focus:outline-none focus:border-green"
+                >
+                <p class="mt-1 text-nano uppercase text-text-dim tracking-widest">
+                    Default 1.0 · blank = untracked
+                </p>
+                @error('units_staked')
+                    <p class="mt-1 text-meta text-red">{{ $message }}</p>
+                @enderror
+            </div>
+
             {{-- Line-shopping quick links.  Only appears when we have both a
                  sport (always true — enum default MLB) AND a player name.
                  Opens each book in a new tab so the user never loses the

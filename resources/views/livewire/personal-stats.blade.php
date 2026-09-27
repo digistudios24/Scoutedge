@@ -225,6 +225,38 @@
             @endforeach
         </section>
 
+        {{-- Bankroll tile — running units P&L over the range. Reads null-
+             safe: flags without a staked amount are excluded from the
+             denominator so historical un-staked flags don't skew the
+             number. --}}
+        @php
+            $bank = $this->bankroll;
+            $bankTone = $bank['units'] > 0 ? 'text-green' : ($bank['units'] < 0 ? 'text-red' : 'text-text');
+            $bankSign = $bank['units'] > 0 ? '+' : '';
+        @endphp
+        @if($bank['decided'] > 0)
+            <section class="rounded-xl px-5 py-4 flex items-center justify-between gap-4"
+                     style="background: rgba(0,255,135,0.04); border: 1px solid rgba(0,255,135,0.15);"
+                     aria-label="Bankroll units result">
+                <div>
+                    <div class="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#00FF87]">
+                        Bankroll · {{ $range }}d
+                    </div>
+                    <div class="text-meta text-text-mid mt-1">
+                        {{ $bank['decided'] }} staked flag{{ $bank['decided'] === 1 ? '' : 's' }} decided
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="font-mono text-[22px] font-semibold {{ $bankTone }}" style="letter-spacing:-0.02em;">
+                        {{ $bankSign }}{{ number_format($bank['units'], 2) }}u
+                    </div>
+                    <div class="text-nano uppercase tracking-widest text-text-dim mt-0.5">
+                        Units
+                    </div>
+                </div>
+            </section>
+        @endif
+
         {{-- Row 4 (split): Closing-line value | Streak strip ---------- --}}
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             {{-- Closing-line value card --}}

@@ -88,6 +88,13 @@ class FlagLog extends Component
     public ?string $odds_at_close = null;
 
     /**
+     * Units staked on this flag. Defaults to 1.0 so the "log a flag →
+     * see units result" loop works with zero extra typing. Optional
+     * numeric input; blank means no bankroll tracking for this flag.
+     */
+    public ?float $units_staked = 1.0;
+
+    /**
      * Sport-specific factor snapshot. Keys are per-sport (see factorKeys()).
      * Values are booleans.
      *
@@ -281,6 +288,9 @@ class FlagLog extends Component
                 : null;
             $this->odds_at_close = $flag->odds_at_close !== null
                 ? (string) (int) $flag->odds_at_close
+                : null;
+            $this->units_staked = $flag->units_staked !== null
+                ? (float) $flag->units_staked
                 : null;
 
             // Merge stored sport_data over the empty template so any key
@@ -741,6 +751,9 @@ class FlagLog extends Component
         $flag->flagged_date = $this->flagged_date;
         $flag->odds_at_flag = $this->odds_at_flag !== null ? (int) $this->odds_at_flag : null;
         $flag->odds_at_close = $this->odds_at_close !== null ? (int) $this->odds_at_close : null;
+        $flag->units_staked = $this->units_staked !== null && $this->units_staked > 0
+            ? round((float) $this->units_staked, 2)
+            : null;
         $flag->sport_data = $this->sport_data;
         $flag->factors_aligned = $this->factorsAligned;
         $flag->factors_total = FlagService::factorsTotalForSport($sport);
@@ -785,6 +798,9 @@ class FlagLog extends Component
             // and cast to int in save(); validation accepts either shape.
             'odds_at_flag' => ['required', 'numeric', 'not_in:0', 'between:-30000,30000'],
             'odds_at_close' => ['nullable', 'numeric', 'not_in:0', 'between:-30000,30000'],
+            // Bankroll — optional. If present must be positive and ≤ 100
+            // units (guardrail against fat-finger stakes).
+            'units_staked' => ['nullable', 'numeric', 'gt:0', 'lte:100'],
             // sport_data is a shape we control; the FlagService also validates.
             'sport_data' => ['array'],
         ];

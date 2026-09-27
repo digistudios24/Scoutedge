@@ -50,6 +50,9 @@ class Flag extends Model
         // BR-018 — mechanical tier assignment
         'factors_aligned',
         'factors_total',
+        // Bankroll tracking — 2026-09-27
+        'units_staked',
+        'units_result',
     ];
 
     protected function casts(): array
@@ -67,6 +70,8 @@ class Flag extends Model
             'sport_data' => 'array',
             'factors_aligned' => 'integer',
             'factors_total' => 'integer',
+            'units_staked' => 'float',
+            'units_result' => 'float',
         ];
     }
 

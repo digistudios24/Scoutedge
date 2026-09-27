@@ -203,9 +203,26 @@ class FlagService
             );
         }
 
+        // Bankroll math — compute units_result from staked amount +
+        // odds at flag. Fires only when both are present so historical
+        // flags without stakes don't get garbage numbers.
+        $unitsResult = null;
+        $staked = $flag->units_staked !== null ? (float) $flag->units_staked : null;
+        if ($staked !== null && $staked > 0) {
+            if ($verdict === 'hit' && $flag->odds_at_flag !== null) {
+                $multiplier = \App\Support\MoneylineMath::americanOddsToMultiplier((int) $flag->odds_at_flag);
+                if ($multiplier !== null) {
+                    $unitsResult = round($staked * $multiplier, 2);
+                }
+            } elseif ($verdict === 'miss') {
+                $unitsResult = -1 * round($staked, 2);
+            }
+        }
+
         $flag->forceFill([
             'verdict' => $verdict,
             'verdict_date' => Carbon::today(config('app.timezone')),
+            'units_result' => $unitsResult,
         ])->save();
 
         return $flag->refresh();

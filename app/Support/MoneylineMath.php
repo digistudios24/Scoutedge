@@ -68,6 +68,33 @@ final class MoneylineMath
     }
 
     /**
+     * Profit multiplier for a $1 stake at the given American-odds line.
+     *   +150 → 1.50   (win $1.50 on a $1 stake)
+     *   -110 → 0.9090909  (win $0.91 on a $1 stake)
+     * Returns null when the input doesn't parse. Used by bankroll
+     * accounting (FlagService::recordVerdict) to translate a `hit`
+     * into a units_result number the /stats page can sum.
+     */
+    public static function americanOddsToMultiplier(int|string|null $odds): ?float
+    {
+        if ($odds === null) {
+            return null;
+        }
+        $raw = is_int($odds) ? (string) $odds : trim($odds);
+        if ($raw === '' || ! preg_match('/^[+-]?\d+$/', $raw)) {
+            return null;
+        }
+        $n = (int) $raw;
+        if ($n === 0) {
+            return null;
+        }
+        if ($n > 0) {
+            return round($n / 100.0, 4);
+        }
+        return round(100.0 / -$n, 4);
+    }
+
+    /**
      * Implied probability from an American-odds line. Accepts strings
      * with leading "+" ("+240"), plain integers, or negative integers
      * ("-165"). Returns a probability in (0, 1) or null when the input

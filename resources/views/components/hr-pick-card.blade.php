@@ -89,6 +89,37 @@
         'cool' => 'bg-slate-mid/50 text-text-dim border-border-soft',
         default => null,
     };
+
+    // Rank chip — set by Today::topPicks on podium cards; null in
+    // game-grouped rendering.
+    $rank = $item['_rank'] ?? null;
+
+    // --- DUE and CHEAT CODE (same shape as td-pick-card) ---
+    //
+    // DUE = hot bat, ordinary score. Proxies:
+    //   * recentHr (HRs in last 10 games) ≥ 2 — bat is finding it
+    //   * OR splitOps > 0.900 — crushing the platoon
+    //   AND score in the target/watch band (40-69) — market not
+    //   catching the run yet.
+    $isDue = is_numeric($score)
+        && $score >= 40 && $score < 70
+        && ((is_numeric($recentHr) && (int) $recentHr >= 2)
+            || (is_numeric($splitOps) && (float) $splitOps >= 0.900));
+
+    // CHEAT CODE = stacked stack.
+    //   +1  elite tier + hot vegas team total
+    //   +2  same + hitter's park (park HR index proxied via team code).
+    // We don't have parkHrIndex on the payload here; use pitcher_hr9
+    // as a fallback proxy: a starter over 1.35 HR/9 is a hitter park
+    // in disguise. Cheat Code fires only when the whole stack aligns.
+    $cheatCode = null;
+    $pitcherHr9Val = is_numeric($pitcherHr9) ? (float) $pitcherHr9 : null;
+    if ($tier === 'elite' && $impliedTier === 'hot') {
+        $cheatCode = 1;
+        if ($pitcherHr9Val !== null && $pitcherHr9Val >= 1.35) {
+            $cheatCode = 2;
+        }
+    }
 @endphp
 
 <article
@@ -99,8 +130,18 @@
            focus-within:border-green/40"
     aria-label="{{ $name }} home-run pick"
 >
-    {{-- Row 1: headshot | identity | medal ------------------------------- --}}
+    {{-- Row 1: rank | headshot | identity | medal ------------------------- --}}
     <div class="flex items-start gap-3">
+
+        {{-- Big rank digit — podium context only. Anchors the row so the
+             leaderboard reads like a scoreboard rather than a list. --}}
+        @if(is_numeric($rank))
+            <div class="shrink-0 w-10 text-center pt-1" aria-hidden="true">
+                <div class="font-mono text-[26px] leading-none font-semibold
+                            {{ $rank <= 3 ? 'text-green' : 'text-text-mid' }}
+                            tabular-nums">{{ (int) $rank }}</div>
+            </div>
+        @endif
 
         {{-- Batter headshot (or initials fallback). Lazy-loaded so a 15-game
              slate doesn't fire 200+ CDN requests on first paint. --}}
@@ -177,6 +218,35 @@
                             >
                                 <span aria-hidden="true">&#x25B2;</span>
                                 <span>{{ number_format((float) $teamImplied, 1) }} imp</span>
+                            </span>
+                        @endif
+
+                        {{-- DUE — hot bat that hasn't scored elite yet. --}}
+                        @if($isDue)
+                            <span
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                       text-nano font-semibold uppercase tracking-widest
+                                       bg-amber/15 text-amber border border-amber/40"
+                                aria-label="Bat is hot but score has not caught up"
+                                title="Recent HR ≥ 2 or split OPS ≥ .900 with target/watch score — market may lag"
+                            >
+                                DUE
+                            </span>
+                        @endif
+
+                        {{-- CHEAT CODE — elite + hot vegas (+2 layers a
+                             homer-prone pitcher on top). --}}
+                        @if($cheatCode !== null)
+                            <span
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-r7
+                                       text-nano font-bold uppercase tracking-widest
+                                       bg-green/20 text-green border border-green/50
+                                       shadow-[0_0_12px_-6px_rgba(0,255,135,0.6)]"
+                                aria-label="Cheat code stack, level {{ $cheatCode }}"
+                                title="Elite tier + hot Vegas total{{ $cheatCode >= 2 ? ' + homer-prone starter' : '' }}"
+                            >
+                                <span aria-hidden="true">&#x25C6;</span>
+                                <span>Cheat Code +{{ $cheatCode }}</span>
                             </span>
                         @endif
                     </div>

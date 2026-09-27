@@ -80,6 +80,7 @@ class PersonalStats extends Component
             $this->engineByTier,
             $this->engineByVegasHeat,
             $this->engineByRank,
+            $this->bankroll,
         );
     }
 
@@ -268,6 +269,36 @@ class PersonalStats extends Component
     public function engineByRank(): array
     {
         return $this->calibration()->byRank($this->calibrationSport, $this->range);
+    }
+
+    /**
+     * Running bankroll P&L in units over the current range.
+     *
+     * Sums `units_result` on decided flags for the authenticated user
+     * across `$this->range` days ending today. Nulls are skipped
+     * (historical flags without a stake) so the number reads honestly:
+     * "here's what your STAKED flags returned."
+     *
+     * @return array{units: float, decided: int}
+     */
+    #[Computed]
+    public function bankroll(): array
+    {
+        $tz = config('app.timezone');
+        $from = \Carbon\CarbonImmutable::now($tz)->subDays($this->range)->toDateString();
+
+        $rows = \App\Models\Flag::query()
+            ->forUser((int) auth()->id())
+            ->whereIn('verdict', ['hit', 'miss'])
+            ->whereNotNull('units_result')
+            ->whereDate('verdict_date', '>=', $from)
+            ->get(['units_result']);
+
+        $sum = 0.0;
+        foreach ($rows as $r) {
+            $sum += (float) $r->units_result;
+        }
+        return ['units' => round($sum, 2), 'decided' => $rows->count()];
     }
 
     public function render()

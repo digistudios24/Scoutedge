@@ -370,6 +370,23 @@ class Today extends Component
         $tz = config('app.timezone');
         $slate = $this->slate;
         if (! empty($slate)) {
+            // Prefer the full YYYY-MM-DD stored by NflTodaySlateService.
+            // Previous code tried to parse `game_time` which is only HH:MM
+            // (e.g. "20:15") — Carbon parses that as *today* at 20:15,
+            // which always collapsed back to today's date and made the
+            // whole day-aware label pass a no-op on Friday-sees-Sunday
+            // visits. game_date was added for this exact lookup.
+            $firstDate = $slate[0]['game_date'] ?? null;
+            if (is_string($firstDate) && $firstDate !== '') {
+                try {
+                    return CarbonImmutable::parse($firstDate, $tz);
+                } catch (\Throwable) {
+                    // fall through
+                }
+            }
+            // Fallback — old cached slates without game_date. Pull from
+            // the HH:MM `game_time`; still "today" but at least it's
+            // not a parse error.
             $firstTime = $slate[0]['game_time'] ?? null;
             if (is_string($firstTime) && $firstTime !== '') {
                 try {

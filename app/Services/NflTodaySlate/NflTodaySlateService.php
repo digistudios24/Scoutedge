@@ -294,16 +294,23 @@ class NflTodaySlateService
             $homeEspnId = data_get($home, 'team.id');
             $awayEspnId = data_get($away, 'team.id');
 
-            // Kickoff — ESPN returns UTC ISO. Convert to ET 24h HH:MM.
+            // Kickoff — ESPN returns UTC ISO. Convert to ET 24h HH:MM for
+            // the display field, and ALSO carry the full ET date (YYYY-
+            // MM-DD) so downstream (Today::slateDate) can tell a Friday
+            // visit "which day's slate is this really?" instead of
+            // assuming today.
             $kickoffIso = (string) data_get($event, 'date', '');
             $gameTime = '';
+            $gameDate = '';
             if ($kickoffIso !== '') {
                 try {
-                    $gameTime = CarbonImmutable::parse($kickoffIso)
-                        ->setTimezone(config('app.timezone'))
-                        ->format('H:i');
+                    $kickoffEt = CarbonImmutable::parse($kickoffIso)
+                        ->setTimezone(config('app.timezone'));
+                    $gameTime = $kickoffEt->format('H:i');
+                    $gameDate = $kickoffEt->toDateString();
                 } catch (Throwable $e) {
                     $gameTime = '';
+                    $gameDate = '';
                 }
             }
 
@@ -318,6 +325,7 @@ class NflTodaySlateService
             $out[] = [
                 'game_id'            => $eventId,
                 'game_time'          => $gameTime,
+                'game_date'          => $gameDate,
                 'venue'              => $venue,
                 'home_team'          => $homeCode,
                 'away_team'          => $awayCode,
@@ -439,6 +447,7 @@ class NflTodaySlateService
         return [
             'game_id'            => (int) $game['game_id'],
             'game_time'          => (string) $game['game_time'],
+            'game_date'          => (string) ($game['game_date'] ?? ''),
             'venue'              => (string) $game['venue'],
             'home_team'          => $homeCode,
             'away_team'          => $awayCode,

@@ -311,6 +311,27 @@
                                     {{ $fmtOdds($oddsFlag) }}
                                 </span>
                             @endif
+                            {{-- Inline close-odds entry — the piece that finishes the
+                                 CLV loop. User types the closing American line and
+                                 blurs; DecidedFlags::updateCloseOdds validates +
+                                 persists. Compact to fit the right-column rhythm. --}}
+                            @if($oddsFlag !== null)
+                                <label class="inline-flex items-center gap-1" title="Close odds — enter the American line at puck/first-pitch">
+                                    <span class="font-mono text-nano uppercase text-text-dim tracking-widest">C</span>
+                                    <input
+                                        type="text"
+                                        inputmode="numeric"
+                                        value="{{ $oddsClose !== null ? $fmtOdds($oddsClose) : '' }}"
+                                        placeholder="+/-"
+                                        wire:change="updateCloseOdds({{ $flag->id }}, $event.target.value)"
+                                        wire:key="close-odds-{{ $flag->id }}"
+                                        class="w-16 px-1.5 py-0.5 rounded-r7 border border-border-soft bg-navy/60
+                                               font-mono text-mono-xs text-text text-right
+                                               placeholder:text-text-dim/60
+                                               focus:outline-none focus:border-green/60 focus:bg-navy"
+                                    />
+                                </label>
+                            @endif
                             @if($clv !== null)
                                 @php
                                     $clvCls = $clv > 0 ? 'text-green border-green/25 bg-green/[0.06]'

@@ -643,10 +643,40 @@ class Today extends Component
     #[Computed]
     public function correlatedStacks(): array
     {
-        if ($this->sport !== 'NFL') {
-            return [];
-        }
-        return app(CorrelationService::class)->nflSameGameStacks($this->slate, limit: 5);
+        $svc = app(CorrelationService::class);
+        return match ($this->sport) {
+            'NFL'   => $svc->nflSameGameStacks($this->slate, limit: 5),
+            'MLB'   => $svc->mlbSameTeamStacks($this->slate, limit: 5),
+            default => [],
+        };
+    }
+
+    /**
+     * Section-header + card labels for the stacks block. Varies per
+     * sport so the UI reads honestly about what kind of pair you're
+     * looking at.
+     *
+     * @return array{title:string,subtitle:string,body:string,leg_a:string,leg_b:string}
+     */
+    #[Computed]
+    public function stacksCopy(): array
+    {
+        return match ($this->sport) {
+            'MLB' => [
+                'title'    => 'High-implied stacks',
+                'subtitle' => 'Same-team top HR pairs',
+                'body'     => "In high-implied games, teammates feast together. Books price HR props independently — if one hitter crushes, the pitcher's done and the park is right.",
+                'leg_a'    => '1B',
+                'leg_b'    => '2B',
+            ],
+            default => [
+                'title'    => 'Game Stacks',
+                'subtitle' => 'Same-team passing correlations',
+                'body'     => "Books price prop legs independently. A QB throwing TDs usually hits his top receiver on the same drive — stack both for positive EV.",
+                'leg_a'    => 'QB',
+                'leg_b'    => '', // falls through to position code
+            ],
+        };
     }
 
     public function render()

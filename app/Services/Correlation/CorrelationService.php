@@ -103,4 +103,78 @@ final class CorrelationService
         usort($stacks, fn ($a, $b) => (int) $b['combined'] <=> (int) $a['combined']);
         return array_slice($stacks, 0, $limit);
     }
+
+    /**
+     * MLB same-team hitter stacks — pair the top two hrScore batters
+     * on the same team. In high-implied games (team total ≥ 5.0) when
+     * one hitter crushes, teammates feast too: the pitcher is cooked,
+     * the park is right, the ball is carrying.
+     *
+     * Prioritized by combined score with a bonus when the team is on
+     * a hot Vegas spot. Only stacks on teams implied ≥ 4.5 so we don't
+     * surface cold-game pairs that correlate on being quiet together.
+     *
+     * @param  array<int, array<string, mixed>>  $mlbSlate
+     * @return array<int, array<string, mixed>>
+     */
+    public function mlbSameTeamStacks(array $mlbSlate, int $limit = 5): array
+    {
+        $stacks = [];
+
+        foreach ($mlbSlate as $game) {
+            $players = is_array($game['players'] ?? null) ? $game['players'] : [];
+            if ($players === []) {
+                continue;
+            }
+            $home = (string) ($game['home_team'] ?? '');
+            $away = (string) ($game['away_team'] ?? '');
+
+            $byTeam = [];
+            foreach ($players as $p) {
+                if (! is_array($p)) continue;
+                $team = strtoupper((string) ($p['team'] ?? ''));
+                if ($team === '') continue;
+                $byTeam[$team][] = $p;
+            }
+
+            foreach ($byTeam as $team => $teamPlayers) {
+                // Sort by hrScore DESC, take the top 2.
+                usort($teamPlayers, fn ($a, $b) =>
+                    (int) ($b['hrScore']['score'] ?? 0) <=> (int) ($a['hrScore']['score'] ?? 0));
+
+                if (count($teamPlayers) < 2) continue;
+
+                $a = $teamPlayers[0];
+                $b = $teamPlayers[1];
+                $aScore = (int) ($a['hrScore']['score'] ?? 0);
+                $bScore = (int) ($b['hrScore']['score'] ?? 0);
+                if ($aScore <= 0 || $bScore <= 0) continue;
+
+                $teamImplied = (float) ($a['team_implied'] ?? 0.0);
+                // Gate on the team-implied floor — low-implied teams
+                // correlate on being quiet together.
+                if ($teamImplied > 0 && $teamImplied < 4.5) continue;
+
+                $combined = (int) round(($aScore + $bScore) / 2);
+                // +4 bonus for a Vegas-hot team (≥ 5.5).
+                if ($teamImplied >= 5.5) {
+                    $combined += 4;
+                }
+
+                $opponent = $team === strtoupper($home) ? $away : $home;
+                $stacks[] = [
+                    'game'     => $team.' vs '.$opponent,
+                    'leg_a'    => $a,
+                    'leg_b'    => $b,
+                    'combined' => min(100, $combined),
+                    'reason'   => $teamImplied >= 5.5
+                                    ? 'High-implied stack · HR pair'
+                                    : 'Same team · top HR pair',
+                ];
+            }
+        }
+
+        usort($stacks, fn ($a, $b) => (int) $b['combined'] <=> (int) $a['combined']);
+        return array_slice($stacks, 0, $limit);
+    }
 }

@@ -8,6 +8,7 @@ use App\Dtos\GoalieContext;
 use App\Dtos\SkaterProfile;
 use App\Dtos\VegasImplied;
 use App\Services\Betting\VegasImpliedService;
+use App\Services\NhlRecentFormService;
 use App\Services\Scoring\GoalScoreService;
 use App\Support\CacheSchema;
 use Carbon\CarbonImmutable;
@@ -71,6 +72,7 @@ class NhlTodaySlateService
     public function __construct(
         private readonly GoalScoreService $goalScore,
         private readonly VegasImpliedService $vegas,
+        private readonly NhlRecentFormService $recentForm,
     ) {}
 
     /**
@@ -386,15 +388,18 @@ class NhlTodaySlateService
             return null;
         }
 
-        // L5 goals — expensive to fetch per skater; skipping in v1 so
-        // the scorer still gets its position + volume + role + goalie
-        // + vegas path. Will fold in via NhlRecentFormService later.
+        // L5 goals — pulled from NHL player landing endpoint. Cached
+        // 12h per skater so a cold slate warm doesn't fire N serial
+        // requests. Null when the data isn't available; scorer treats
+        // null as "no recent-form bump" rather than an error.
+        $recentL5 = $this->recentForm->last5Goals($id);
+
         $score = $this->goalScore->compute(
             skater:          $profile,
             opposingGoalie:  $opposingGoalie,
             teamImpliedGoals:$teamImplied,
             isHome:          $isHome,
-            recentGoalsL5:   null,
+            recentGoalsL5:   $recentL5,
         );
 
         return [

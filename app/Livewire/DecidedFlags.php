@@ -241,6 +241,48 @@ class DecidedFlags extends Component
     // Render
     // -----------------------------------------------------------------
 
+    /**
+     * Inline close-odds entry — the closing-line-value loop lives or
+     * dies on this field being populated. Accepts a signed American
+     * line ("+205", "-115") and persists it to the flag.
+     *
+     * Validation:
+     *   · owned by auth user (defense in depth; the view only renders
+     *     this input on rows this user already owns via forUser())
+     *   · integer in [-30000, 30000], not 0 (same rules the FlagLog
+     *     form uses on odds_at_flag)
+     *   · null / empty value clears the field
+     *
+     * Fail-safe: any violation flashes a dismissable error on the
+     * component and leaves the row unchanged. No state corruption.
+     */
+    public function updateCloseOdds(int $flagId, mixed $value): void
+    {
+        $flag = Flag::query()
+            ->where('user_id', (int) auth()->id())
+            ->whereKey($flagId)
+            ->first();
+        if (! $flag instanceof Flag) {
+            return;
+        }
+
+        $trimmed = is_string($value) ? trim($value) : $value;
+        if ($trimmed === '' || $trimmed === null) {
+            $flag->odds_at_close = null;
+            $flag->save();
+            return;
+        }
+
+        $n = (int) $trimmed;
+        if ($n === 0 || $n < -30000 || $n > 30000) {
+            session()->flash('close-odds-error', 'Odds must be a non-zero integer between -30000 and 30000.');
+            return;
+        }
+
+        $flag->odds_at_close = $n;
+        $flag->save();
+    }
+
     public function render()
     {
         return view('livewire.decided-flags');

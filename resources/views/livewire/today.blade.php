@@ -395,63 +395,72 @@
             </div>
         @else
 
-        {{-- NFL correlated stacks — same-game QB + top WR/TE pairs that
-             books under-price because they don't fully account for the
-             positive correlation. Fires only when NFL is active and the
-             CorrelationService found at least one stack. --}}
-        @if ($isNfl)
-            @php $stacks = $this->correlatedStacks; @endphp
-            @if (! empty($stacks))
-                <section class="px-6">
-                    <div class="mb-3">
-                        <x-eyebrow color="green">Game Stacks</x-eyebrow>
-                        <div class="text-card text-text mt-1">Same-team passing correlations</div>
-                        <p class="mt-1 text-meta text-text-mid max-w-md">
-                            Books price prop legs independently. A QB throwing TDs usually hits
-                            his top receiver on the same drive — stack both for positive EV.
-                        </p>
-                    </div>
-                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-                        @foreach ($stacks as $stack)
-                            @php
-                                $qb = $stack['qb'];
-                                $tg = $stack['target'];
-                                $qbScore = (int) ($qb['tdScore']['score'] ?? 0);
-                                $tgScore = (int) ($tg['tdScore']['score'] ?? 0);
-                                $combined = (int) ($stack['combined'] ?? 0);
-                                $comboTone = $combined >= 70 ? 'text-green' : ($combined >= 55 ? 'text-amber' : 'text-text-mid');
-                            @endphp
-                            <article class="rounded-r12 border border-border-soft bg-slate/50 p-3">
-                                <div class="flex items-center justify-between mb-2">
-                                    <span class="font-mono text-nano uppercase text-text-dim tracking-widest">
-                                        {{ $stack['game'] }}
+        {{-- Correlated stacks — sport-aware. NFL: QB + top WR/TE on the
+             same team. MLB: top two HR hitters on the same team in a
+             high-implied game. Books price prop legs independently;
+             these pairs correlate for real EV. --}}
+        @php $stacks = $this->correlatedStacks; @endphp
+        @if (! empty($stacks))
+            @php $copy = $this->stacksCopy; @endphp
+            <section class="px-6">
+                <div class="mb-3">
+                    <x-eyebrow color="green">{{ $copy['title'] }}</x-eyebrow>
+                    <div class="text-card text-text mt-1">{{ $copy['subtitle'] }}</div>
+                    <p class="mt-1 text-meta text-text-mid max-w-md">{{ $copy['body'] }}</p>
+                </div>
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    @foreach ($stacks as $stack)
+                        @php
+                            // Dual-shape stack: NFL has qb/target, MLB has leg_a/leg_b.
+                            $legA = $stack['qb']    ?? $stack['leg_a']    ?? null;
+                            $legB = $stack['target']?? $stack['leg_b']    ?? null;
+                            if ($legA === null || $legB === null) continue;
+
+                            // Score block depends on sport (tdScore vs hrScore).
+                            $aScore = (int) (($legA['tdScore']['score'] ?? $legA['hrScore']['score']) ?? 0);
+                            $bScore = (int) (($legB['tdScore']['score'] ?? $legB['hrScore']['score']) ?? 0);
+                            $combined = (int) ($stack['combined'] ?? 0);
+                            $comboTone = $combined >= 70 ? 'text-green' : ($combined >= 55 ? 'text-amber' : 'text-text-mid');
+
+                            // Position label for leg A — NFL always QB, MLB uses the player's position.
+                            $labelA = $copy['leg_a'] ?: strtoupper((string) ($legA['position'] ?? ''));
+                            // Position label for leg B — NFL uses the player's position (WR/TE), MLB uses leg_b fallback.
+                            $labelB = $copy['leg_b'] ?: strtoupper((string) ($legB['position'] ?? ''));
+                        @endphp
+                        <article class="rounded-r12 border border-border-soft bg-slate/50 p-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-mono text-nano uppercase text-text-dim tracking-widest">
+                                    {{ $stack['game'] }}
+                                </span>
+                                <span class="font-mono text-mono-md {{ $comboTone }}">{{ $combined }}</span>
+                            </div>
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 text-meta">
+                                    <span class="truncate text-text">
+                                        @if($labelA !== '')
+                                            <span class="font-mono text-nano text-text-dim">{{ $labelA }}</span>
+                                        @endif
+                                        {{ $legA['name'] ?? '—' }}
                                     </span>
-                                    <span class="font-mono text-mono-md {{ $comboTone }}">{{ $combined }}</span>
+                                    <span class="font-mono text-mono-sm text-text-mid shrink-0">{{ $aScore }}</span>
                                 </div>
-                                <div class="space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2 text-meta">
-                                        <span class="truncate text-text">
-                                            <span class="font-mono text-nano text-text-dim">QB</span>
-                                            {{ $qb['name'] ?? '—' }}
-                                        </span>
-                                        <span class="font-mono text-mono-sm text-text-mid shrink-0">{{ $qbScore }}</span>
-                                    </div>
-                                    <div class="flex items-center justify-between gap-2 text-meta">
-                                        <span class="truncate text-text">
-                                            <span class="font-mono text-nano text-text-dim">{{ strtoupper((string) ($tg['position'] ?? '')) }}</span>
-                                            {{ $tg['name'] ?? '—' }}
-                                        </span>
-                                        <span class="font-mono text-mono-sm text-text-mid shrink-0">{{ $tgScore }}</span>
-                                    </div>
+                                <div class="flex items-center justify-between gap-2 text-meta">
+                                    <span class="truncate text-text">
+                                        @if($labelB !== '')
+                                            <span class="font-mono text-nano text-text-dim">{{ $labelB }}</span>
+                                        @endif
+                                        {{ $legB['name'] ?? '—' }}
+                                    </span>
+                                    <span class="font-mono text-mono-sm text-text-mid shrink-0">{{ $bScore }}</span>
                                 </div>
-                                <div class="mt-2 pt-2 border-t border-border-soft text-nano uppercase tracking-widest text-text-dim">
-                                    {{ $stack['reason'] }}
-                                </div>
-                            </article>
-                        @endforeach
-                    </div>
-                </section>
-            @endif
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-border-soft text-nano uppercase tracking-widest text-text-dim">
+                                {{ $stack['reason'] }}
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
         @endif
 
         {{-- =================================================================

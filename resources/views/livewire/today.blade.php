@@ -194,6 +194,7 @@
     $gameCount = count($slate);
     $sport     = strtoupper((string) $this->sport);
     $isNfl     = $sport === 'NFL';
+    $dayTitle  = $this->slateDayTitle; // "Tonight's" | "Thursday" | "Sunday" | "Monday" | ...
 
     // Cross-sport labels for the leaderboard section.
     $topPicksSubtitle = $isNfl ? 'Most likely to score a TD'   : 'Most likely to home run';
@@ -208,10 +209,14 @@
     // -----------------------------------------------------------------
     // KPI-strip inputs — computed by walking the slate once so we don't
     // hit any service twice. All null-safe (empty slate → "—" tiles).
+    // The 4th tile is sport-aware: MLB counts ATTACK pitchers, NFL
+    // counts ATTACK defenses (both are the sport's own matchup-boost
+    // tag). "Pitcher: ATTACK" never again shows up under an NFL slate.
     // -----------------------------------------------------------------
-    $topScore      = null;
-    $eliteCount    = 0;
-    $attackCount   = 0;
+    $topScore          = null;
+    $eliteCount        = 0;
+    $mlbAttackCount    = 0;
+    $nflAttackCount    = 0;
     foreach ($slate as $game) {
         $players = is_array($game['players'] ?? null) ? $game['players'] : [];
         foreach ($players as $p) {
@@ -219,16 +224,20 @@
             $hr = is_array($p['hrScore'] ?? null) ? $p['hrScore'] : (is_array($p['tdScore'] ?? null) ? $p['tdScore'] : []);
             $s  = $hr['score'] ?? null;
             if (is_numeric($s) && ($topScore === null || $s > $topScore)) { $topScore = (int) $s; }
-            if (($hr['tier'] ?? null) === 'elite')            { $eliteCount++; }
-            if (($hr['pitcherTag'] ?? null) === 'ATTACK')     { $attackCount++; }
+            if (($hr['tier'] ?? null) === 'elite')         { $eliteCount++; }
+            if (($hr['pitcherTag'] ?? null) === 'ATTACK')  { $mlbAttackCount++; }
+            if (($hr['defenseTag'] ?? null) === 'ATTACK')  { $nflAttackCount++; }
         }
     }
+
+    $matchupCount = $isNfl ? $nflAttackCount : $mlbAttackCount;
+    $matchupSub   = $isNfl ? 'Defense: ATTACK' : 'Pitcher: ATTACK';
 
     $kpiTiles = [
         ['label' => 'Games',           'value' => $gameCount > 0 ? str_pad((string) $gameCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => 'neutral', 'delta' => $isNfl ? 'NFL slate' : 'MLB slate'],
         ['label' => 'Top Pick Score',  'value' => $topScore,                    'tone' => 'green',   'delta' => $topScore !== null ? 'Highest on the board' : 'No picks scored yet'],
         ['label' => 'Elite Picks',     'value' => $eliteCount > 0 ? str_pad((string) $eliteCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $eliteCount > 0 ? 'green' : 'neutral', 'delta' => 'Tier: elite'],
-        ['label' => 'Attack Matchups', 'value' => $attackCount > 0 ? str_pad((string) $attackCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $attackCount > 0 ? 'amber' : 'neutral', 'delta' => 'Pitcher: ATTACK'],
+        ['label' => 'Attack Matchups', 'value' => $matchupCount > 0 ? str_pad((string) $matchupCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $matchupCount > 0 ? 'amber' : 'neutral', 'delta' => $matchupSub],
     ];
 
     $mobileTitle = $gameCount === 0
@@ -239,9 +248,9 @@
 
 <div>
 <x-desktop-header
-    eyebrow="Today's slate"
+    eyebrow="{{ $isNfl ? 'NFL' : 'MLB' }} slate"
     :title="$mobileTitle"
-    :desktop-title="'Tonight\'s'"
+    :desktop-title="$dayTitle"
     accent="slate."
     :sub="$desktopSub"
 >

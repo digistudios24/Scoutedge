@@ -357,14 +357,62 @@ class Today extends Component
     }
 
     /**
-     * Human date for the header. Uses APP_TIMEZONE so the label matches the
-     * schedule the service actually asked for.
+     * The real date the slate is for. For MLB this is today — baseball
+     * runs every day. For NFL the service routes to the next game day
+     * when the current day has no games (Thu TNF, Sun afternoon, Mon
+     * MNF), so we read the first game's `game_time` to recover what the
+     * service actually chose. Falls back to today when the slate is
+     * empty or the first game has no parseable time.
+     */
+    #[Computed]
+    public function slateDate(): CarbonImmutable
+    {
+        $tz = config('app.timezone');
+        $slate = $this->slate;
+        if (! empty($slate)) {
+            $firstTime = $slate[0]['game_time'] ?? null;
+            if (is_string($firstTime) && $firstTime !== '') {
+                try {
+                    return CarbonImmutable::parse($firstTime)->setTimezone($tz);
+                } catch (\Throwable) {
+                    // fall through
+                }
+            }
+        }
+        return CarbonImmutable::now($tz);
+    }
+
+    /**
+     * Human date for the header — reflects the slate's ACTUAL date,
+     * not today's calendar date. Fri afternoon with Sunday's NFL games
+     * cached now reads "Sun · Oct 4" not "Fri · Oct 2".
      */
     #[Computed]
     public function dateLabel(): string
     {
-        return CarbonImmutable::now(config('app.timezone'))
-            ->translatedFormat('D · M j');
+        return $this->slateDate->translatedFormat('D · M j');
+    }
+
+    /**
+     * Day-aware eyebrow accent for the header. The old copy was
+     * hardcoded "slate." under "Tonight's" which lied every time the
+     * NFL service rolled forward to the next game day:
+     *   · same-day       → "Tonight's slate" (unchanged)
+     *   · Thursday slate → "Thursday slate" (TNF)
+     *   · Sunday slate   → "Sunday slate"   (main NFL card)
+     *   · Monday slate   → "Monday slate"   (MNF)
+     *   · other weekday  → "Friday slate" / "Saturday slate" / etc.
+     */
+    #[Computed]
+    public function slateDayTitle(): string
+    {
+        $tz = config('app.timezone');
+        $todayStr = CarbonImmutable::now($tz)->toDateString();
+        $slateStr = $this->slateDate->toDateString();
+        if ($todayStr === $slateStr) {
+            return "Tonight's";
+        }
+        return $this->slateDate->translatedFormat('l').'';
     }
 
     /**

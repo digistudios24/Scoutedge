@@ -28,7 +28,17 @@ new #[Layout('layouts.guest')] class extends Component
 
         $validated['password'] = Hash::make($validated['password']);
 
-        event(new Registered($user = User::create($validated)));
+        // Public registration opens the full scouting log — new users
+        // get the owner role so they can log flags, see /today, build a
+        // record. The subscriber role is reserved for the Phase-4
+        // Whop-gated pick card product. `role` is intentionally NOT
+        // $fillable on User (HARDENING-CHECKLIST §mass-assignment), so
+        // it goes through forceFill() after create instead of the
+        // $validated array.
+        $user = User::create($validated);
+        $user->forceFill(['role' => 'owner'])->save();
+
+        event(new Registered($user));
 
         Auth::login($user);
 
@@ -40,6 +50,10 @@ new #[Layout('layouts.guest')] class extends Component
     <div class="text-center mb-6">
         <x-eyebrow color="green" class="mb-2">New scout</x-eyebrow>
         <h2 class="text-card-lg text-text">Start your log.</h2>
+        <p class="mt-2 text-meta text-text-mid max-w-sm mx-auto">
+            File your first flag tonight. In sixty days you'll know
+            whether your eye is actually worth money.
+        </p>
     </div>
 
     <form wire:submit="register" class="space-y-5">

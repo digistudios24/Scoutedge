@@ -10,7 +10,7 @@ return [
     | OFF or introduces a distinct signed-invite path (see
     | FOUNDER-DECISIONS-LOG.md #S1).
     */
-    'invite_required' => (bool) env('INVITE_CODE_REQUIRED', true),
+    'invite_required' => (bool) env('INVITE_CODE_REQUIRED', false),
 
     /*
     |--------------------------------------------------------------------------

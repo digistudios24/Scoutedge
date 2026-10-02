@@ -18,6 +18,13 @@ Route::view('/', 'welcome')->name('home');
 // ARCHITECTURE.md §5 — process-level health endpoint.
 Route::get('/health', HealthController::class)->name('health');
 
+// Cache / asset / deploy-state health. JSON. Behind owner middleware
+// so it never leaks slate schema internals to the public, and so an
+// uptime-check needs to authenticate OR the operator hits it signed-in.
+Route::get('/health/cache', \App\Http\Controllers\CacheHealthController::class)
+    ->middleware(['auth', 'owner'])
+    ->name('health.cache');
+
 // Design system showcase — dev/staging only. Never served in production.
 Route::view('/design-system', 'design-system')
     ->name('design-system');

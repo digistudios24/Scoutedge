@@ -304,6 +304,82 @@
             />
         </div>
 
+        {{-- Players you read well / you fade yourself on. Groups decided
+             flags by player_name across the current window and surfaces
+             the top-5 best + bottom-5 worst with a 3-flag minimum. Zero
+             data → section hidden (no empty bars). --}}
+        @php $byPlayer = $this->byPlayer; @endphp
+        @if($byPlayer['hot'] !== [] || $byPlayer['cold'] !== [])
+            <section class="mt-6 rounded-r14 border border-border-soft bg-slate/50 p-5">
+                <div class="mb-4">
+                    <div class="font-mono text-[10px] text-text-dim tracking-[0.16em] uppercase">
+                        The Scouting Log · By player
+                    </div>
+                    <h2 class="mt-1 text-[19px] md:text-[22px] font-semibold tracking-tight text-text">
+                        Where your edge actually is
+                    </h2>
+                    <p class="mt-1 text-meta text-text-mid max-w-md">
+                        Hit rate on players you've logged ≥ 3 flags on, last {{ $range }} days.
+                        Focus on the hot side, fade yourself on the cold side.
+                    </p>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-4">
+                    {{-- Hot players --}}
+                    <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                        <div class="font-mono text-[10px] text-green tracking-[0.14em] uppercase mb-2">
+                            You read these well
+                        </div>
+                        @forelse($byPlayer['hot'] as $row)
+                            <div class="flex items-center gap-2 py-1.5">
+                                <span class="flex-1 text-meta text-text truncate">{{ $row['name'] }}</span>
+                                <div class="h-1.5 w-20 rounded-full bg-slate-mid overflow-hidden" aria-hidden="true">
+                                    <div class="h-full rounded-full bg-green"
+                                         style="width: {{ max(4, min(100, $row['rate'] * 100)) }}%"></div>
+                                </div>
+                                <span class="font-mono text-mono-sm text-green w-12 text-right">
+                                    {{ number_format($row['rate'] * 100, 0) }}%
+                                </span>
+                                <span class="font-mono text-nano text-text-dim w-14 text-right">
+                                    {{ $row['hits'] }}/{{ $row['decided'] }}
+                                </span>
+                            </div>
+                        @empty
+                            <div class="text-nano uppercase tracking-widest text-text-dim">
+                                Not enough data yet.
+                            </div>
+                        @endforelse
+                    </div>
+
+                    {{-- Cold players --}}
+                    <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                        <div class="font-mono text-[10px] text-red tracking-[0.14em] uppercase mb-2">
+                            You should fade yourself
+                        </div>
+                        @forelse($byPlayer['cold'] as $row)
+                            <div class="flex items-center gap-2 py-1.5">
+                                <span class="flex-1 text-meta text-text truncate">{{ $row['name'] }}</span>
+                                <div class="h-1.5 w-20 rounded-full bg-slate-mid overflow-hidden" aria-hidden="true">
+                                    <div class="h-full rounded-full bg-red"
+                                         style="width: {{ max(4, min(100, $row['rate'] * 100)) }}%"></div>
+                                </div>
+                                <span class="font-mono text-mono-sm text-red w-12 text-right">
+                                    {{ number_format($row['rate'] * 100, 0) }}%
+                                </span>
+                                <span class="font-mono text-nano text-text-dim w-14 text-right">
+                                    {{ $row['hits'] }}/{{ $row['decided'] }}
+                                </span>
+                            </div>
+                        @empty
+                            <div class="text-nano uppercase tracking-widest text-text-dim">
+                                Not enough data yet.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </section>
+        @endif
+
         {{-- ===================================================================
              ENGINE CALIBRATION — a separate proof surface, SIBLING to the CLV +
              Streak row above (not a child of that grid, which caused a squashed

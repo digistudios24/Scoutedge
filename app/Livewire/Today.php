@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Services\Correlation\CorrelationService;
 use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\NhlTodaySlate\NhlTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
@@ -626,6 +627,26 @@ class Today extends Component
         }
 
         return null;
+    }
+
+    /**
+     * NFL same-game stack candidates — QB + top WR/TE from the same
+     * team, ranked by combined TdScore. Books price prop legs
+     * independently; same-team passing stacks have real positive
+     * correlation that leaves EV on the table.
+     *
+     * MLB-only slate → empty. NHL-only slate → empty.
+     * Returns at most 5 stacks per request.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    #[Computed]
+    public function correlatedStacks(): array
+    {
+        if ($this->sport !== 'NFL') {
+            return [];
+        }
+        return app(CorrelationService::class)->nflSameGameStacks($this->slate, limit: 5);
     }
 
     public function render()

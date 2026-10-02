@@ -576,6 +576,68 @@ class FlagService
      * CLV = odds_at_flag - odds_at_close (in American-odds points, positive
      * means you got a better price than the closing line).
      */
+    /**
+     * Hit rate per player over the window. Returns an array of
+     * {name, hits, decided, rate} sorted by rate DESC with a tiebreak
+     * on sample size.
+     *
+     * Players with fewer than $minSample decided flags are excluded —
+     * one-off outliers are more noise than signal. Default 3.
+     *
+     * Powers the /stats "players you read well" + "players you fade"
+     * sections: track where YOUR edge actually is instead of averaging
+     * every flag you've ever filed. Someone hitting 7-of-10 on Bijan
+     * Robinson but 2-of-8 on Judge should know that.
+     *
+     * @return array<int, array{name: string, hits: int, decided: int, rate: float}>
+     */
+    public function hitRateByPlayer(User $user, int $days = 60, int $minSample = 3): array
+    {
+        $rows = Flag::query()
+            ->select(['player_name', 'verdict'])
+            ->where('user_id', $user->id)
+            ->whereIn('verdict', Verdict::decided())
+            ->where('verdict_date', '>=', $this->windowStart($days))
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $grouped = [];
+        foreach ($rows as $r) {
+            $name = trim((string) $r->player_name);
+            if ($name === '') {
+                continue;
+            }
+            $grouped[$name] ??= ['hits' => 0, 'decided' => 0];
+            $grouped[$name]['decided']++;
+            if ($r->verdict?->value === 'hit') {
+                $grouped[$name]['hits']++;
+            }
+        }
+
+        $out = [];
+        foreach ($grouped as $name => $bucket) {
+            if ($bucket['decided'] < $minSample) {
+                continue;
+            }
+            $out[] = [
+                'name'    => $name,
+                'hits'    => $bucket['hits'],
+                'decided' => $bucket['decided'],
+                'rate'    => round($bucket['hits'] / $bucket['decided'], 4),
+            ];
+        }
+
+        usort($out, function ($a, $b) {
+            $cmp = $b['rate'] <=> $a['rate'];
+            return $cmp !== 0 ? $cmp : $b['decided'] <=> $a['decided'];
+        });
+
+        return $out;
+    }
+
     public function averageCLV(User $user, int $days = 60): ?float
     {
         $rows = Flag::query()

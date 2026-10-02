@@ -301,6 +301,26 @@ class PersonalStats extends Component
         return ['units' => round($sum, 2), 'decided' => $rows->count()];
     }
 
+    /**
+     * Hit rate by player across the current window. Returns the top 5
+     * best (hot) and top 5 worst (cold) players by rate, each with
+     * ≥3 decided flags so one-off outliers don't dominate.
+     *
+     * @return array{hot: array<int, array<string, mixed>>, cold: array<int, array<string, mixed>>}
+     */
+    #[Computed]
+    public function byPlayer(): array
+    {
+        $all = $this->svc()->hitRateByPlayer(auth()->user(), $this->range, minSample: 3);
+        if ($all === []) {
+            return ['hot' => [], 'cold' => []];
+        }
+        return [
+            'hot'  => array_slice($all, 0, 5),
+            'cold' => array_slice(array_reverse($all), 0, 5),
+        ];
+    }
+
     public function render()
     {
         return view('livewire.personal-stats');

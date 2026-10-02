@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Services\NflTodaySlate\NflTodaySlateService;
+use App\Services\NhlTodaySlate\NhlTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
 use Carbon\CarbonImmutable;
 use Illuminate\View\View;
@@ -62,7 +63,7 @@ class Today extends Component
     public string $sport = 'MLB';
 
     /** Sports the toggle acts on today. */
-    private const SUPPORTED_SPORTS = ['MLB', 'NFL'];
+    private const SUPPORTED_SPORTS = ['MLB', 'NFL', 'NHL'];
 
     /**
      * NFL prop-market tab. ANY_TD is the default and uses TdScore as-is.
@@ -202,6 +203,7 @@ class Today extends Component
             return match ($this->sport) {
                 'MLB' => app(TodaySlateService::class)->slateFor(),
                 'NFL' => app(NflTodaySlateService::class)->slateFor(),
+                'NHL' => app(NhlTodaySlateService::class)->slateFor(),
                 default => [],
             };
         } catch (\Throwable $e) {
@@ -274,16 +276,18 @@ class Today extends Component
      */
     private function scoreKeyFor(array $player, string $sortBy): ?float
     {
-        $hr = is_array($player['hrScore'] ?? null) ? $player['hrScore'] : [];
-        $td = is_array($player['tdScore'] ?? null) ? $player['tdScore'] : [];
+        $hr = is_array($player['hrScore']   ?? null) ? $player['hrScore']   : [];
+        $td = is_array($player['tdScore']   ?? null) ? $player['tdScore']   : [];
+        $gl = is_array($player['goalScore'] ?? null) ? $player['goalScore'] : [];
 
         $val = match ($sortBy) {
-            'score'    => $hr['score']    ?? $td['score']    ?? null,
-            'recentHr' => $hr['recentHr'] ?? $td['recentTd'] ?? null,
+            'score'    => $hr['score']    ?? $td['score']    ?? $gl['score']       ?? null,
+            'recentHr' => $hr['recentHr'] ?? $td['recentTd'] ?? $gl['recentGoals'] ?? null,
             'splitOps' => $hr['splitOps']
                           ?? (isset($td['opponentDefRank']) && is_numeric($td['opponentDefRank'])
-                                ? (33 - (int) $td['opponentDefRank']) // invert: rank 1 (worst D) → 32
-                                : null),
+                                ? (33 - (int) $td['opponentDefRank'])
+                                : null)
+                          ?? $gl['shotsPerGame'] ?? null,
             default    => null,
         };
 

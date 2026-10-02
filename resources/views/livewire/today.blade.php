@@ -194,13 +194,26 @@
     $gameCount = count($slate);
     $sport     = strtoupper((string) $this->sport);
     $isNfl     = $sport === 'NFL';
-    $dayTitle  = $this->slateDayTitle; // "Tonight's" | "Thursday" | "Sunday" | "Monday" | ...
+    $isNhl     = $sport === 'NHL';
+    $isMlb     = $sport === 'MLB';
+    $dayTitle  = $this->slateDayTitle;
 
-    // Cross-sport labels for the leaderboard section.
-    $topPicksSubtitle = $isNfl ? 'Most likely to score a TD'   : 'Most likely to home run';
-    $topPicksRankedBy = $isNfl ? 'Ranked by TD Score'          : 'Ranked by HR Score';
-    $emptyBodyLabel   = $isNfl ? 'No games on the NFL slate.'  : 'No games on the slate.';
-    $emptyHintLabel   = $isNfl ? 'Check back on game day.'     : 'Check back tomorrow.';
+    $topPicksSubtitle = match ($sport) {
+        'NFL'   => 'Most likely to score a TD',
+        'NHL'   => 'Most likely to score a goal',
+        default => 'Most likely to home run',
+    };
+    $topPicksRankedBy = match ($sport) {
+        'NFL'   => 'Ranked by TD Score',
+        'NHL'   => 'Ranked by Goal Score',
+        default => 'Ranked by HR Score',
+    };
+    $emptyBodyLabel = match ($sport) {
+        'NFL'   => 'No games on the NFL slate.',
+        'NHL'   => 'No games on the NHL slate.',
+        default => 'No games on the slate.',
+    };
+    $emptyHintLabel = $isMlb ? 'Check back tomorrow.' : 'Check back on game day.';
 
     // Flat index for the ANALYSIS drawer hook — a stable, session-scoped id
     // per pick (game × player position) that survives the sport toggle.
@@ -513,33 +526,21 @@
                                     <div class="top-pick-ring">
                                         <div class="top-pick-ring-inner">
                                             @if($isNfl)
-                                                <x-td-pick-card
-                                                    :item="$topPick"
-                                                    :game="$topGame"
-                                                    :item-index="$flatIdx"
-                                                />
+                                                <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                            @elseif($isNhl)
+                                                <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                             @else
-                                                <x-hr-pick-card
-                                                    :item="$topPick"
-                                                    :game="$topGame"
-                                                    :item-index="$flatIdx"
-                                                />
+                                                <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                             @endif
                                         </div>
                                     </div>
                                 @else
                                     @if($isNfl)
-                                        <x-td-pick-card
-                                            :item="$topPick"
-                                            :game="$topGame"
-                                            :item-index="$flatIdx"
-                                        />
+                                        <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                    @elseif($isNhl)
+                                        <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                     @else
-                                        <x-hr-pick-card
-                                            :item="$topPick"
-                                            :game="$topGame"
-                                            :item-index="$flatIdx"
-                                        />
+                                        <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                     @endif
                                 @endif
                             </div>
@@ -580,6 +581,8 @@
 
                     @if($isNfl)
                         <x-nfl-game-header-card :game="$game" />
+                    @elseif($isNhl)
+                        <x-nhl-game-header-card :game="$game" />
                     @else
                         <x-game-header-card :game="$game" />
                     @endif
@@ -599,17 +602,11 @@
                                 @php $playerKey = 'pick-'.$sport.'-'.$flatIndex.'-'.($player['name'] ?? ''); @endphp
                                 <div wire:key="{{ $playerKey }}">
                                     @if($isNfl)
-                                        <x-td-pick-card
-                                            :item="$player"
-                                            :game="$game"
-                                            :item-index="$flatIndex"
-                                        />
+                                        <x-td-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
+                                    @elseif($isNhl)
+                                        <x-nhl-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
                                     @else
-                                        <x-hr-pick-card
-                                            :item="$player"
-                                            :game="$game"
-                                            :item-index="$flatIndex"
-                                        />
+                                        <x-hr-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
                                     @endif
                                 </div>
                                 @php $flatIndex++; @endphp

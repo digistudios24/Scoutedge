@@ -36,6 +36,18 @@
                 aria-pressed="{{ $sport === 'NFL' ? 'true' : 'false' }}"
                 title="Anytime TD picks"
             >NFL{{ $sport === 'NFL' ? ' · ' . $gameCount : '' }}</button>
+
+            <button
+                type="button"
+                wire:click="setSport('NHL')"
+                @class([
+                    'px-3 py-1.5 rounded-r7 text-micro uppercase tracking-widest font-semibold transition-colors',
+                    'bg-green/15 text-green border border-green/40'          => $sport === 'NHL',
+                    'bg-transparent text-text-mid border border-border-soft hover:border-border/80 hover:text-text' => $sport !== 'NHL',
+                ])
+                aria-pressed="{{ $sport === 'NHL' ? 'true' : 'false' }}"
+                title="Anytime goal picks"
+            >NHL{{ $sport === 'NHL' ? ' · ' . $gameCount : '' }}</button>
         </div>
 
         {{-- Filters --}}

@@ -10,6 +10,7 @@ enum Sport: string
     case MLB = 'MLB';
     case NBA = 'NBA';
     case NFL = 'NFL';
+    case NHL = 'NHL';
 
     /** @return array<int, string> */
     public static function values(): array

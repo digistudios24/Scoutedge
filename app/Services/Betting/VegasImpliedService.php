@@ -36,6 +36,7 @@ final class VegasImpliedService
 {
     private const string MLB_URL = 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard';
     private const string NFL_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+    private const string NHL_URL = 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard';
     private const int    TIMEOUT_SECONDS = 6;
     private const int    CACHE_TTL_SECONDS = 900; // 15 minutes
 
@@ -59,6 +60,16 @@ final class VegasImpliedService
     public function forNflDate(CarbonImmutable $date): array
     {
         return $this->forDate('nfl', self::NFL_URL, $date);
+    }
+
+    /**
+     * NHL implied totals for every game on the given date.
+     *
+     * @return array<string, VegasImplied>
+     */
+    public function forNhlDate(CarbonImmutable $date): array
+    {
+        return $this->forDate('nhl', self::NHL_URL, $date);
     }
 
     /**

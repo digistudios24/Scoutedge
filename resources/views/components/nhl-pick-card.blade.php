@@ -1,0 +1,242 @@
+@props([
+    'item'      => [],   // NhlTodaySlateService player row + goalScore
+    'game'      => [],   // enclosing NHL game context
+    'itemIndex' => 0,
+])
+
+@php
+    $name     = (string) ($item['name'] ?? 'Unknown');
+    $team     = (string) ($item['team'] ?? '');
+    $position = $item['position'] ?? null;
+    $nhlId    = $item['nhl_id'] ?? null;
+    $isHome   = (bool) ($item['is_home'] ?? false);
+
+    $opponent = $isHome ? ($game['away_team'] ?? null) : ($game['home_team'] ?? null);
+    // Opposing goalie — away skater faces home_goalie, home skater faces
+    // away_goalie.
+    $oppGoalie = $isHome ? ($game['away_goalie'] ?? null) : ($game['home_goalie'] ?? null);
+
+    $gl       = is_array($item['goalScore'] ?? null) ? $item['goalScore'] : [];
+    $score    = $gl['score']        ?? null;
+    $tier     = $gl['tier']         ?? null;
+    $medal    = $gl['medal']        ?? null;
+    $recentG  = $gl['recentGoals']  ?? null;
+    $shotsPg  = $gl['shotsPerGame'] ?? null;
+    $goalieTag= (string) ($gl['goalieTag'] ?? 'NEUTRAL');
+    $ppRole   = $gl['ppRole']       ?? null;
+
+    $tierRing = match($tier) {
+        'elite'  => 'ring-2 ring-green/50',
+        'target' => 'ring-2 ring-amber/40',
+        'avoid'  => 'ring-2 ring-red/40',
+        default  => 'ring-1 ring-border-soft',
+    };
+    $scoreTone = match(true) {
+        $tier === 'elite',  is_numeric($score) && $score >= 60 => 'text-green',
+        $tier === 'target', is_numeric($score) && $score >= 48 => 'text-amber',
+        $tier === 'avoid',  is_numeric($score) && $score < 36  => 'text-red',
+        default => 'text-text',
+    };
+
+    $teamImplied = $item['team_implied'] ?? null;
+    $impliedTier = $item['team_implied_tier'] ?? 'unknown';
+    $impliedChip = match($impliedTier) {
+        'hot'  => 'bg-green/15 text-green border-green/30',
+        'warm' => 'bg-amber/15 text-amber border-amber/30',
+        'cool' => 'bg-slate-mid/50 text-text-dim border-border-soft',
+        default => null,
+    };
+
+    $rank = $item['_rank'] ?? null;
+
+    // DUE for NHL = volume (shots) without recent goals — the hockey
+    // analog of MLB's hot bat / soft score.
+    $isDue = is_numeric($score)
+        && $score >= 40 && $score < 60
+        && is_numeric($shotsPg) && (float) $shotsPg >= 3.0;
+
+    // CHEAT CODE for NHL — elite tier + hot Vegas (+2 when the
+    // opposing goalie is weak too).
+    $cheatCode = null;
+    if ($tier === 'elite' && $impliedTier === 'hot') {
+        $cheatCode = 1;
+        if ($goalieTag === 'ATTACK') {
+            $cheatCode = 2;
+        }
+    }
+@endphp
+
+<article
+    class="relative rounded-r14 bg-slate/60 border border-border-soft {{ $tierRing }}
+           p-4 transition-colors focus-within:border-green/40 hover:border-border/80"
+    aria-label="{{ $name }} anytime goal pick"
+>
+    <div class="flex items-start gap-3">
+
+        @if(is_numeric($rank))
+            <div class="shrink-0 w-10 text-center pt-1" aria-hidden="true">
+                <div class="font-mono text-[26px] leading-none font-semibold
+                            {{ $rank <= 3 ? 'text-green' : 'text-text-mid' }}
+                            tabular-nums">{{ (int) $rank }}</div>
+            </div>
+        @endif
+
+        <div class="shrink-0">
+            <div class="w-14 h-14 rounded-full bg-slate-mid flex items-center justify-center
+                        border border-border-soft">
+                <span class="font-mono text-mono-lg text-text-mid">
+                    {{ strtoupper(mb_substr($name, 0, 1)) }}
+                </span>
+            </div>
+        </div>
+
+        <div class="min-w-0 flex-1">
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-card text-text font-semibold tracking-tight truncate">
+                        {{ $name }}
+                    </div>
+                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span class="text-eyebrow uppercase text-text-mid tracking-widest">
+                            <span class="font-mono">{{ $team }}</span>@if($position) · {{ $position }}@endif
+                        </span>
+
+                        @if($ppRole)
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                         text-nano font-semibold uppercase tracking-widest
+                                         bg-green/15 text-green border border-green/30"
+                                  title="Power play unit">
+                                {{ $ppRole }}
+                            </span>
+                        @endif
+
+                        @if(is_numeric($teamImplied) && $impliedChip !== null)
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                         text-nano font-semibold uppercase tracking-widest
+                                         border {{ $impliedChip }}"
+                                  title="Team implied goals — {{ strtoupper($impliedTier) }} spot">
+                                <span aria-hidden="true">&#x25B2;</span>
+                                <span>{{ number_format((float) $teamImplied, 1) }} g</span>
+                            </span>
+                        @endif
+
+                        @if($isDue)
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                         text-nano font-semibold uppercase tracking-widest
+                                         bg-amber/15 text-amber border border-amber/40"
+                                  title="High shot volume without an elite score — regression candidate">
+                                DUE
+                            </span>
+                        @endif
+
+                        @if($cheatCode !== null)
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-r7
+                                         text-nano font-bold uppercase tracking-widest
+                                         bg-green/20 text-green border border-green/50
+                                         shadow-[0_0_12px_-6px_rgba(0,255,135,0.6)]">
+                                <span aria-hidden="true">&#x25C6;</span>
+                                <span>Cheat Code +{{ $cheatCode }}</span>
+                            </span>
+                        @endif
+                    </div>
+                </div>
+
+                @if($medal)
+                    <x-pick-medal :type="$medal" class="shrink-0" />
+                @endif
+            </div>
+
+            {{-- vs Opposing goalie line --}}
+            @if($oppGoalie && ($oppGoalie['name'] ?? null))
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="text-nano uppercase tracking-widest text-text-dim">vs</span>
+                    <span class="text-meta text-text-strong truncate">
+                        {{ $oppGoalie['name'] }}
+                        @if(! empty($oppGoalie['savePct']))
+                            <span class="font-mono text-text-dim">· {{ number_format((float) $oppGoalie['savePct'], 3) }}</span>
+                        @endif
+                    </span>
+                    <span class="inline-flex items-center px-1.5 rounded-r7 border text-nano font-semibold
+                        {{ $oppGoalie['tag'] === 'ATTACK' ? 'text-green border-green/30 bg-green/10'
+                           : ($oppGoalie['tag'] === 'AVOID' ? 'text-red border-red/30 bg-red/10'
+                           : 'text-text-mid border-border-soft bg-slate-mid/60') }}">
+                        {{ $oppGoalie['tag'] }}
+                    </span>
+                </div>
+            @elseif($opponent)
+                <div class="mt-2 flex items-center gap-2">
+                    <span class="text-nano uppercase tracking-widest text-text-dim">vs</span>
+                    <span class="text-meta text-text-strong truncate">
+                        <span class="font-mono">{{ $opponent }}</span>
+                    </span>
+                </div>
+            @endif
+        </div>
+    </div>
+
+    {{-- Score + volume tiles --}}
+    @php
+        $tiles = [];
+        if (is_numeric($score)) {
+            $tiles[] = ['label' => 'Score', 'value' => (string) (int) $score, 'sub' => $tier ? strtoupper((string) $tier) : null, 'tone' => $scoreTone];
+        }
+        if (is_numeric($shotsPg)) {
+            $tiles[] = ['label' => 'Shots', 'value' => number_format((float) $shotsPg, 1), 'sub' => 'per game', 'tone' => 'text-text'];
+        }
+        if ($recentG !== null) {
+            $tiles[] = ['label' => 'Recent', 'value' => (string) (int) $recentG . ' G', 'sub' => 'L5', 'tone' => 'text-text'];
+        }
+    @endphp
+
+    @if($tiles !== [])
+        <div class="mt-3 grid gap-2" style="grid-template-columns: repeat({{ count($tiles) }}, minmax(0, 1fr));">
+            @foreach($tiles as $tile)
+                <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                    <div class="text-nano uppercase tracking-widest text-text-dim">{{ $tile['label'] }}</div>
+                    <div class="mt-1 font-mono text-mono-lg {{ $tile['tone'] }} leading-none">
+                        {{ $tile['value'] }}
+                    </div>
+                    @if(! empty($tile['sub']))
+                        <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">
+                            {{ $tile['sub'] }}
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    {{-- Fair-odds strip --}}
+    @if(is_numeric($score))
+        @php
+            $modelProb = \App\Support\MoneylineMath::nhlGoalProbability((int) $score);
+            $fairOdds  = \App\Support\MoneylineMath::probabilityToAmericanOdds($modelProb);
+            $modelPct  = number_format($modelProb * 100, 1);
+        @endphp
+        <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-mono-xs text-text-mid tracking-[0.04em] px-1"
+             aria-label="Model probability and fair odds">
+            <span>Model <span class="text-text">{{ $modelPct }}%</span></span>
+            <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+            <span>Fair <span class="text-text">{{ $fairOdds }}</span></span>
+            <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+            <span class="text-text-dim">Beat this at your book</span>
+        </div>
+    @endif
+
+    {{-- Action row --}}
+    <div class="mt-4 flex items-center justify-between gap-2">
+        <button
+            type="button"
+            wire:click="flagPlayer('{{ addslashes($name) }}', '{{ $team }}', null, 'NHL', '{{ $position }}', {{ is_numeric($nhlId) ? (int) $nhlId : 'null' }})"
+            class="flex-1 inline-flex items-center justify-center gap-1.5
+                   px-3 py-2 rounded-r10
+                   bg-green/15 text-green border border-green/40
+                   text-micro uppercase tracking-widest font-bold
+                   hover:bg-green/25 transition-colors
+                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+        >
+            <span aria-hidden="true">&plus;</span>
+            Flag
+        </button>
+    </div>
+</article>

@@ -1,0 +1,604 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\NhlTodaySlate;
+
+use App\Dtos\GoalieContext;
+use App\Dtos\SkaterProfile;
+use App\Dtos\VegasImplied;
+use App\Services\Betting\VegasImpliedService;
+use App\Services\Scoring\GoalScoreService;
+use App\Support\CacheSchema;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * NhlTodaySlateService — assemble the "today's NHL slate" the owner
+ * sees on /today for Anytime-Goal picks. Parallels the MLB and NFL
+ * services in shape so the Livewire Today component can render the
+ * three sports with the same card structure.
+ *
+ * Data flow:
+ *   1. Hit NHL's public api-web.nhle.com schedule for the target date
+ *      (today, or the next game day when today has no games — mirrors
+ *      NFL's weekday roll-forward since NHL plays most nights but not
+ *      every one).
+ *   2. For each game, Http::pool both teams' current rosters in one
+ *      round-trip. Filter to skaters (position != G). Pluck playerId
+ *      + name + position.
+ *   3. For each skater, pull season stats via player landing endpoint
+ *      — goals, shots, PP time — in a batched pool. 24h cache per
+ *      player; those season numbers barely move within a day.
+ *   4. Determine opposing goalie starter per side. NHL starters are
+ *      posted ~2-3h before puck drop; absence falls back to the
+ *      previous game's starter.
+ *   5. Score every surviving skater via GoalScoreService. Sort home +
+ *      away combined DESC, take top-N per game.
+ *   6. Stamp Vegas-implied team goals + heat tier onto each player
+ *      so the pick card can render the same chip MLB + NFL carry.
+ *
+ * Cache: 2 hours per date. NHL lineups move less than MLB (no
+ * 60-min-before-first-pitch surprises) so a longer TTL is safe.
+ *
+ * All external calls are best-effort. Any failure → the affected
+ * game is skipped or data field goes null. slateFor() never throws
+ * upward.
+ */
+class NhlTodaySlateService
+{
+    private const SCHEDULE_URL  = 'https://api-web.nhle.com/v1/schedule';
+    private const ROSTER_URL    = 'https://api-web.nhle.com/v1/roster';
+    private const PLAYER_URL    = 'https://api-web.nhle.com/v1/player';
+    private const TIMEOUT       = 8;
+
+    /** 2 hours per date. */
+    private const CACHE_TTL     = 7200;
+    private const ROSTER_TTL    = 86400;
+    private const PLAYER_TTL    = 86400;
+
+    /** Skater positions scored for anytime-goal props. Goalies filtered. */
+    private const SKATER_POS    = ['C', 'L', 'R', 'D'];
+
+    /** Top-N skaters surfaced per game. */
+    private const PLAYERS_PER_GAME = 6;
+
+    public function __construct(
+        private readonly GoalScoreService $goalScore,
+        private readonly VegasImpliedService $vegas,
+    ) {}
+
+    /**
+     * Return the slate for the target date (defaults to today). Cached
+     * 2 hours per date so repeated /today loads don't re-fetch.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function slateFor(?CarbonImmutable $now = null): array
+    {
+        $tz = config('app.timezone');
+        $target = $now ?? CarbonImmutable::now($tz);
+        $dateStr = $target->toDateString();
+
+        $cacheKey = CacheSchema::key('nhl.today_slate', $dateStr);
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
+            try {
+                return $this->buildSlate($target);
+            } catch (Throwable $e) {
+                Log::warning('NhlTodaySlateService: buildSlate failed', [
+                    'date'  => $target->toDateString(),
+                    'error' => $e->getMessage(),
+                ]);
+                return [];
+            }
+        });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildSlate(CarbonImmutable $target): array
+    {
+        $games = $this->fetchSchedule($target);
+        if ($games === []) {
+            return [];
+        }
+
+        // Vegas map for implied-goal context on each player card.
+        $vegasMap = [];
+        try {
+            $vegasMap = $this->vegas->forNhlDate($target);
+        } catch (Throwable $e) {
+            Log::warning('NhlTodaySlateService: vegas fetch failed', [
+                'date'  => $target->toDateString(),
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        $assembled = [];
+        foreach ($games as $game) {
+            $built = $this->buildGame($game, $vegasMap);
+            if ($built !== null) {
+                $assembled[] = $built;
+            }
+        }
+
+        $this->assignMedals($assembled);
+        return $assembled;
+    }
+
+    /**
+     * Fetch today's NHL schedule from api-web.nhle.com/schedule/{date}.
+     * Roll forward through the next 3 days when today is empty — NHL
+     * has off-days but every team plays within a 48-72h window.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchSchedule(CarbonImmutable $target): array
+    {
+        for ($dayOffset = 0; $dayOffset <= 3; $dayOffset++) {
+            $tryDate = $target->addDays($dayOffset);
+            $out = $this->fetchScheduleFor($tryDate);
+            if ($out !== []) {
+                return $out;
+            }
+        }
+        return [];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchScheduleFor(CarbonImmutable $date): array
+    {
+        try {
+            $response = Http::timeout(self::TIMEOUT)
+                ->acceptJson()
+                ->get(self::SCHEDULE_URL.'/'.$date->toDateString());
+        } catch (Throwable $e) {
+            Log::info('NhlTodaySlateService: schedule HTTP failed', [
+                'date'  => $date->toDateString(),
+                'error' => $e->getMessage(),
+            ]);
+            return [];
+        }
+
+        if (! $response->successful()) {
+            return [];
+        }
+
+        $body = $response->json();
+        if (! is_array($body)) {
+            return [];
+        }
+
+        $out = [];
+        $gameWeek = $body['gameWeek'] ?? [];
+        foreach ($gameWeek as $day) {
+            if (($day['date'] ?? null) !== $date->toDateString()) {
+                continue;
+            }
+            foreach ($day['games'] ?? [] as $game) {
+                $homeCode = (string) ($game['homeTeam']['abbrev'] ?? '');
+                $awayCode = (string) ($game['awayTeam']['abbrev'] ?? '');
+                if ($homeCode === '' || $awayCode === '') {
+                    continue;
+                }
+                $tz = config('app.timezone');
+                $kickoffUtc = (string) ($game['startTimeUTC'] ?? '');
+                $gameTime = '';
+                $gameDate = $date->toDateString();
+                if ($kickoffUtc !== '') {
+                    try {
+                        $kickoffEt = CarbonImmutable::parse($kickoffUtc)->setTimezone($tz);
+                        $gameTime = $kickoffEt->format('H:i');
+                        $gameDate = $kickoffEt->toDateString();
+                    } catch (Throwable) {
+                        // keep defaults
+                    }
+                }
+                $out[] = [
+                    'game_id'    => (int) ($game['id'] ?? 0),
+                    'game_time'  => $gameTime,
+                    'game_date'  => $gameDate,
+                    'home_team'  => $homeCode,
+                    'away_team'  => $awayCode,
+                    'venue'      => (string) ($game['venue']['default'] ?? ''),
+                ];
+            }
+            break;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Fetch a team's current roster from api-web.nhle.com/roster/{team}/current.
+     * 24h cache — call-ups and recalls run on a slower cadence than
+     * MLB daily lineup swings.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchRoster(string $teamCode): array
+    {
+        $key = CacheSchema::key('nhl.roster', strtoupper($teamCode));
+        return Cache::remember($key, self::ROSTER_TTL, function () use ($teamCode) {
+            try {
+                $response = Http::timeout(self::TIMEOUT)
+                    ->acceptJson()
+                    ->get(self::ROSTER_URL.'/'.strtoupper($teamCode).'/current');
+            } catch (Throwable $e) {
+                Log::info('NhlTodaySlateService: roster HTTP failed', [
+                    'team'  => $teamCode,
+                    'error' => $e->getMessage(),
+                ]);
+                return [];
+            }
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            $body = $response->json();
+            if (! is_array($body)) {
+                return [];
+            }
+
+            $skaters = [];
+            foreach (['forwards', 'defensemen'] as $group) {
+                foreach ($body[$group] ?? [] as $p) {
+                    $pos = (string) ($p['positionCode'] ?? '');
+                    if (! in_array($pos, self::SKATER_POS, true)) {
+                        continue;
+                    }
+                    $id = (int) ($p['id'] ?? 0);
+                    if ($id <= 0) {
+                        continue;
+                    }
+                    $first = (string) ($p['firstName']['default'] ?? '');
+                    $last  = (string) ($p['lastName']['default'] ?? '');
+                    $skaters[] = [
+                        'nhl_id'   => $id,
+                        'name'     => trim($first.' '.$last),
+                        'position' => $pos,
+                        'team'     => strtoupper($teamCode),
+                    ];
+                }
+            }
+
+            // Starting goalie — nhle returns goalies in roster.
+            $goalies = [];
+            foreach ($body['goalies'] ?? [] as $g) {
+                $id = (int) ($g['id'] ?? 0);
+                if ($id <= 0) {
+                    continue;
+                }
+                $goalies[] = [
+                    'nhl_id' => $id,
+                    'name'   => trim((string) ($g['firstName']['default'] ?? '').' '.(string) ($g['lastName']['default'] ?? '')),
+                ];
+            }
+
+            return ['skaters' => $skaters, 'goalies' => $goalies];
+        });
+    }
+
+    /**
+     * Build a single game — scores every skater on both teams and
+     * returns the top-N combined. Null when neither roster loads.
+     *
+     * @param  array<string, VegasImplied>  $vegasMap
+     * @return array<string, mixed>|null
+     */
+    private function buildGame(array $game, array $vegasMap = []): ?array
+    {
+        $homeCode = (string) $game['home_team'];
+        $awayCode = (string) $game['away_team'];
+
+        $homeRoster = $this->fetchRoster($homeCode);
+        $awayRoster = $this->fetchRoster($awayCode);
+        if (empty($homeRoster['skaters']) && empty($awayRoster['skaters'])) {
+            return null;
+        }
+
+        // Opposing goalies — pick the first goalie in each team's goalie
+        // list as the probable starter. The nhle "roster" endpoint
+        // doesn't carry starter confirmation; absent a dedicated
+        // starter feed this is the best proxy we have.
+        $homeGoalie = $this->goalieContext($homeRoster['goalies'][0] ?? null);
+        $awayGoalie = $this->goalieContext($awayRoster['goalies'][0] ?? null);
+
+        // Vegas implied goals for each side (NHL totals run ~6.0 so
+        // halves land near 3.0).
+        $vegasKey = strtoupper($awayCode).'@'.strtoupper($homeCode);
+        $vegas = $vegasMap[$vegasKey] ?? null;
+        $homeImplied = $vegas?->impliedFor($homeCode, $homeCode, $awayCode);
+        $awayImplied = $vegas?->impliedFor($awayCode, $homeCode, $awayCode);
+
+        // Pre-fetch every needed SkaterProfile in one pool so N skaters
+        // = 1 batched round-trip rather than N serial requests.
+        $allSkaterIds = [];
+        foreach ($homeRoster['skaters'] as $s) { $allSkaterIds[] = (int) $s['nhl_id']; }
+        foreach ($awayRoster['skaters'] as $s) { $allSkaterIds[] = (int) $s['nhl_id']; }
+        $profiles = $this->fetchSkaterProfilesBatch($allSkaterIds);
+
+        $scored = [];
+        foreach ($homeRoster['skaters'] as $sk) {
+            $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true);
+            if ($row !== null) { $scored[] = $row; }
+        }
+        foreach ($awayRoster['skaters'] as $sk) {
+            $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false);
+            if ($row !== null) { $scored[] = $row; }
+        }
+
+        // Sort by goal-score DESC, take top-N.
+        usort($scored, fn ($a, $b) => (int) ($b['goalScore']['score'] ?? 0) <=> (int) ($a['goalScore']['score'] ?? 0));
+        $players = array_slice($scored, 0, self::PLAYERS_PER_GAME);
+
+        // Stamp per-player Vegas chip.
+        foreach ($players as &$p) {
+            $team = strtoupper((string) ($p['team'] ?? ''));
+            $implied = $team === strtoupper($homeCode) ? $homeImplied
+                      : ($team === strtoupper($awayCode) ? $awayImplied : null);
+            $p['team_implied'] = $implied;
+            $p['team_implied_tier'] = VegasImplied::heatTier($implied, 'nhl');
+        }
+        unset($p);
+
+        return [
+            'game_id'            => (int) $game['game_id'],
+            'game_time'          => (string) $game['game_time'],
+            'game_date'          => (string) $game['game_date'],
+            'venue'              => (string) $game['venue'],
+            'home_team'          => $homeCode,
+            'away_team'          => $awayCode,
+            'home_goalie'        => $homeGoalie ? ['name' => $homeGoalie->name, 'savePct' => $homeGoalie->savePct, 'tag' => $homeGoalie->tag] : null,
+            'away_goalie'        => $awayGoalie ? ['name' => $awayGoalie->name, 'savePct' => $awayGoalie->savePct, 'tag' => $awayGoalie->tag] : null,
+            'vegas_total'        => $vegas?->total,
+            'vegas_home_implied' => $homeImplied,
+            'vegas_away_implied' => $awayImplied,
+            'players'            => $players,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function scoreSkater(
+        array $sk,
+        array $profiles,
+        ?GoalieContext $opposingGoalie,
+        ?float $teamImplied,
+        bool $isHome,
+    ): ?array {
+        $id = (int) $sk['nhl_id'];
+        $profile = $profiles[$id] ?? null;
+        if (! $profile instanceof SkaterProfile) {
+            // No stats = either rookie with no sample or data gap. Skip
+            // rather than render a card that can't be scored.
+            return null;
+        }
+
+        // L5 goals — expensive to fetch per skater; skipping in v1 so
+        // the scorer still gets its position + volume + role + goalie
+        // + vegas path. Will fold in via NhlRecentFormService later.
+        $score = $this->goalScore->compute(
+            skater:          $profile,
+            opposingGoalie:  $opposingGoalie,
+            teamImpliedGoals:$teamImplied,
+            isHome:          $isHome,
+            recentGoalsL5:   null,
+        );
+
+        return [
+            'name'       => (string) $sk['name'],
+            'nhl_id'     => $id,
+            'team'       => (string) $sk['team'],
+            'position'   => (string) $sk['position'],
+            'is_home'    => $isHome,
+            'opponent'   => $isHome ? null : null, // header carries game context
+            'goalScore'  => [
+                'score'        => $score->score,
+                'tier'         => $score->tier,
+                'medal'        => $score->medal,
+                'recentGoals'  => $score->recentGoals,
+                'shotsPerGame' => $score->shotsPerGame,
+                'goalieTag'    => $score->goalieTag,
+                'ppRole'       => $score->ppRole,
+                'breakdown'    => $score->breakdown,
+            ],
+        ];
+    }
+
+    /**
+     * Build the SkaterProfile for each id in one pooled request.
+     *
+     * @param  array<int, int>  $ids
+     * @return array<int, ?SkaterProfile>
+     */
+    private function fetchSkaterProfilesBatch(array $ids): array
+    {
+        $ids = array_values(array_unique($ids));
+        $result = [];
+        $needFetch = [];
+
+        foreach ($ids as $id) {
+            $key = CacheSchema::key('nhl.skater.profile', $id);
+            if (Cache::has($key)) {
+                $result[$id] = Cache::get($key);
+                continue;
+            }
+            $needFetch[] = $id;
+        }
+
+        if ($needFetch === []) {
+            return $result;
+        }
+
+        try {
+            $responses = Http::pool(function (Pool $pool) use ($needFetch) {
+                $reqs = [];
+                foreach ($needFetch as $id) {
+                    $reqs[] = $pool->as("p:{$id}")
+                        ->timeout(self::TIMEOUT)
+                        ->acceptJson()
+                        ->get(self::PLAYER_URL.'/'.$id.'/landing');
+                }
+                return $reqs;
+            });
+        } catch (Throwable $e) {
+            Log::warning('NhlTodaySlateService: skater pool failed', [
+                'count' => count($needFetch),
+                'error' => $e->getMessage(),
+            ]);
+            foreach ($needFetch as $id) {
+                $result[$id] = null;
+            }
+            return $result;
+        }
+
+        foreach ($needFetch as $id) {
+            $resp = $responses["p:{$id}"] ?? null;
+            $profile = $this->assembleSkaterProfile($id, $resp);
+            Cache::put(
+                CacheSchema::key('nhl.skater.profile', $id),
+                $profile,
+                self::PLAYER_TTL,
+            );
+            $result[$id] = $profile;
+        }
+
+        return $result;
+    }
+
+    private function assembleSkaterProfile(int $id, mixed $resp): ?SkaterProfile
+    {
+        if (! $resp instanceof Response || ! $resp->successful()) {
+            return null;
+        }
+        $body = $resp->json();
+        if (! is_array($body)) {
+            return null;
+        }
+
+        $feat = $body['featuredStats']['regularSeason']['subSeason'] ?? [];
+        $goals = isset($feat['goals']) ? (int) $feat['goals'] : 0;
+        $gp    = isset($feat['gamesPlayed']) ? (int) $feat['gamesPlayed'] : 0;
+        $shots = isset($feat['shots']) ? (int) $feat['shots'] : 0;
+        $ppTotal = isset($feat['powerPlayTimeOnIce']) ? (string) $feat['powerPlayTimeOnIce'] : '';
+
+        if ($gp <= 0) {
+            // No sample yet — rookie / early season. Return a stub so
+            // the slate still shows them but with null rates (scorer
+            // just uses position base).
+            return new SkaterProfile(
+                nhlId:        $id,
+                name:         (string) ($body['firstName']['default'] ?? '').' '.(string) ($body['lastName']['default'] ?? ''),
+                team:         (string) ($body['currentTeamAbbrev'] ?? ''),
+                position:     (string) ($body['position'] ?? ''),
+                goalsPerGame: null,
+                shotsPerGame: null,
+                ppTime:       null,
+                gamesPlayed:  0,
+            );
+        }
+
+        return new SkaterProfile(
+            nhlId:        $id,
+            name:         (string) ($body['firstName']['default'] ?? '').' '.(string) ($body['lastName']['default'] ?? ''),
+            team:         (string) ($body['currentTeamAbbrev'] ?? ''),
+            position:     (string) ($body['position'] ?? ''),
+            goalsPerGame: round($goals / $gp, 3),
+            shotsPerGame: round($shots / $gp, 2),
+            ppTime:       $this->parseMmSsToSecondsPerGame($ppTotal, $gp),
+            gamesPlayed:  $gp,
+        );
+    }
+
+    private function parseMmSsToSecondsPerGame(string $totalMmSs, int $gp): ?float
+    {
+        if ($totalMmSs === '' || $gp <= 0) {
+            return null;
+        }
+        $parts = explode(':', $totalMmSs);
+        if (count($parts) !== 2) {
+            return null;
+        }
+        $seconds = (int) $parts[0] * 60 + (int) $parts[1];
+        return round($seconds / $gp, 1);
+    }
+
+    private function goalieContext(?array $g): ?GoalieContext
+    {
+        if ($g === null) {
+            return null;
+        }
+        $id = (int) ($g['nhl_id'] ?? 0);
+        $name = (string) ($g['name'] ?? '');
+
+        // Fetch season sv% for the goalie (same landing endpoint, cached).
+        $key = CacheSchema::key('nhl.goalie.ctx', $id);
+        $svPct = Cache::remember($key, self::PLAYER_TTL, function () use ($id) {
+            try {
+                $resp = Http::timeout(self::TIMEOUT)
+                    ->acceptJson()
+                    ->get(self::PLAYER_URL.'/'.$id.'/landing');
+            } catch (Throwable) {
+                return null;
+            }
+            if (! $resp->successful()) {
+                return null;
+            }
+            $body = $resp->json();
+            $feat = $body['featuredStats']['regularSeason']['subSeason'] ?? [];
+            return isset($feat['savePercentage']) ? (float) $feat['savePercentage'] : null;
+        });
+
+        return new GoalieContext(
+            nhlId:        $id > 0 ? $id : null,
+            name:         $name !== '' ? $name : null,
+            savePct:      $svPct,
+            goalsAgainst: null,
+            tag:          GoalieContext::tagFor($svPct),
+        );
+    }
+
+    /**
+     * Walk the slate once; stamp gold / silver / bronze on the top three
+     * goalScore.score cross-game. Mirrors MLB + NFL podium.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function assignMedals(array &$slate): void
+    {
+        $ranked = [];
+        foreach ($slate as $gi => $game) {
+            foreach ($game['players'] as $pi => $p) {
+                $s = $p['goalScore']['score'] ?? null;
+                if (! is_numeric($s)) {
+                    continue;
+                }
+                $ranked[] = ['gi' => $gi, 'pi' => $pi, 'score' => (int) $s];
+            }
+        }
+        usort($ranked, fn ($a, $b) => $b['score'] <=> $a['score']);
+        $medals = ['gold', 'silver', 'bronze'];
+        foreach ($medals as $k => $medal) {
+            if (! isset($ranked[$k])) {
+                break;
+            }
+            $gi = $ranked[$k]['gi'];
+            $pi = $ranked[$k]['pi'];
+            if (isset($slate[$gi]['players'][$pi])) {
+                $slate[$gi]['players'][$pi]['goalScore']['medal'] = $medal;
+            }
+        }
+    }
+}

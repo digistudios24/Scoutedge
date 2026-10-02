@@ -51,6 +51,20 @@ final class MoneylineMath
     }
 
     /**
+     * Estimated NHL anytime-goal probability from a GoalScore.score
+     * (0-100). Goal rates run between MLB-HR and NFL-TD:
+     * mid-tier skater on an average night ~15%, elite scorer in a
+     * target matchup ~45%. Anchored at 8% for score 30, ramping to
+     * ~45% for elite.
+     */
+    public static function nhlGoalProbability(int $score): float
+    {
+        $clamped = max(0, min(100, $score));
+        $p = 0.08 + max(0.0, ($clamped - 30) / 70.0) * 0.37;
+        return round(max(0.03, min(0.60, $p)), 4);
+    }
+
+    /**
      * American odds for a fair market at the given probability. Positive
      * for underdogs (< 50%), negative for favorites. Returns a string
      * with the leading sign already applied ("+240", "-165") for direct

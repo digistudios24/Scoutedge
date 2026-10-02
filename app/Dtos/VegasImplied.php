@@ -58,8 +58,12 @@ final class VegasImplied
         if ($implied === null) {
             return 'unknown';
         }
-        $hot  = $sport === 'nfl' ? 27.5 : 5.5;
-        $warm = $sport === 'nfl' ? 22.0 : 4.5;
+        // NHL team totals run ~2.5-4.0 goals; hot ≥ 3.5, warm ≥ 2.9.
+        [$hot, $warm] = match ($sport) {
+            'nfl'   => [27.5, 22.0],
+            'nhl'   => [3.5, 2.9],
+            default => [5.5, 4.5], // mlb
+        };
         if ($implied >= $hot) {
             return 'hot';
         }

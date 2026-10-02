@@ -62,7 +62,7 @@ a:hover{color:#7CFFC0}
 .nav-in{display:flex;align-items:center;justify-content:space-between;height:72px}
 .logo{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:600;font-size:17px;letter-spacing:-.02em}
 .logo:hover{color:var(--text)}
-.logo svg{width:24px;height:24px}
+.logo-img{width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0}
 .nav-links{display:flex;gap:36px;font-size:14px}
 .nav-links a{color:var(--text-mid);position:relative}
 .nav-links a:hover{color:var(--text)}
@@ -333,11 +333,14 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
     $primaryCtaLabel = auth()->check() ? 'Enter the terminal' : ($inviteOnly ? "Log in" : "Start logging — it's free");
 @endphp
 
-<svg width="0" height="0" style="position:absolute"><symbol id="lg" viewBox="0 0 24 24"><path d="M5 21 L5 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M5 4 L18 4 L14 7.5 L18 11 L5 11" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none"/><circle cx="18" cy="6" r="2.2" fill="#00FF87"/></symbol></svg>
+{{-- Logo mark is the real ScoutEdge webp used across the rest of the
+     app (favicon, sidebar, auth pages, notification emails). Served as
+     a round image so the brand is identical from the landing through
+     every signed-in surface. --}}
 
 <header class="nav" id="nav">
   <div class="wrap nav-in">
-    <a href="{{ url('/') }}" class="logo"><svg><use href="#lg"/></svg>ScoutEdge</a>
+    <a href="{{ url('/') }}" class="logo"><img src="{{ asset('images/scoutedge-logo.webp') }}" alt="" class="logo-img" width="28" height="28" />ScoutEdge</a>
     <nav class="nav-links">
       <a href="#how">How it works</a>
       <a href="#record">The record</a>
@@ -581,7 +584,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <footer>
   <div class="wrap">
     <div class="foot">
-      <a href="{{ url('/') }}" class="logo"><svg><use href="#lg"/></svg>ScoutEdge</a>
+      <a href="{{ url('/') }}" class="logo"><img src="{{ asset('images/scoutedge-logo.webp') }}" alt="" class="logo-img" width="28" height="28" />ScoutEdge</a>
       <div class="foot-links">
         <a href="#how">How it works</a>
         <a href="#record">The record</a>

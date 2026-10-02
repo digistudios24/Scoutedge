@@ -116,11 +116,11 @@
     </div>
 
     {{-- ================================================================
-         Sport chip row · All / MLB / NBA / NFL (neutral, plain chip look).
+         Sport chip row · All / MLB / NFL (neutral, plain chip look).
          ================================================================ --}}
     <div class="overflow-x-auto -mx-6 px-6">
         <div class="flex items-center gap-2 min-w-max">
-            @foreach (['all' => 'All', 'MLB' => 'MLB', 'NBA' => 'NBA', 'NFL' => 'NFL'] as $key => $label)
+            @foreach (['all' => 'All', 'MLB' => 'MLB', 'NFL' => 'NFL'] as $key => $label)
                 <x-filter-chip
                     :active="$sportFilter === $key"
                     wire:click="setSportFilter('{{ $key }}')"

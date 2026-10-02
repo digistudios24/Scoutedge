@@ -33,6 +33,7 @@ final class SkaterProfile implements Wireable
         public readonly ?float $shotsPerGame,
         public readonly ?float $ppTime,
         public readonly int $gamesPlayed,
+        public readonly ?string $headshot = null,
     ) {}
 
     public function toLivewire(): array
@@ -46,6 +47,7 @@ final class SkaterProfile implements Wireable
             'shotsPerGame' => $this->shotsPerGame,
             'ppTime'       => $this->ppTime,
             'gamesPlayed'  => $this->gamesPlayed,
+            'headshot'     => $this->headshot,
         ];
     }
 
@@ -60,6 +62,7 @@ final class SkaterProfile implements Wireable
             shotsPerGame: isset($value['shotsPerGame']) ? (float) $value['shotsPerGame'] : null,
             ppTime:       isset($value['ppTime']) ? (float) $value['ppTime'] : null,
             gamesPlayed:  (int) ($value['gamesPlayed'] ?? 0),
+            headshot:     $value['headshot'] ?? null,
         );
     }
 }

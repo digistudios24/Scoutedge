@@ -403,7 +403,8 @@ class NhlTodaySlateService
             'team'       => (string) $sk['team'],
             'position'   => (string) $sk['position'],
             'is_home'    => $isHome,
-            'opponent'   => $isHome ? null : null, // header carries game context
+            'opponent'   => $isHome ? null : null,
+            'headshot'   => $profile->headshot,
             'goalScore'  => [
                 'score'        => $score->score,
                 'tier'         => $score->tier,
@@ -494,31 +495,41 @@ class NhlTodaySlateService
         $shots = isset($feat['shots']) ? (int) $feat['shots'] : 0;
         $ppTotal = isset($feat['powerPlayTimeOnIce']) ? (string) $feat['powerPlayTimeOnIce'] : '';
 
+        $name = trim((string) ($body['firstName']['default'] ?? '').' '.(string) ($body['lastName']['default'] ?? ''));
+        $team = (string) ($body['currentTeamAbbrev'] ?? '');
+        $position = (string) ($body['position'] ?? '');
+        // NHL StatsAPI returns the full canonical headshot URL under
+        // `headshot`. Fallback to the public NHL assets CDN pattern so
+        // a slightly older response that omits the field still shows
+        // a mug.
+        $headshot = is_string($body['headshot'] ?? null) && $body['headshot'] !== ''
+            ? (string) $body['headshot']
+            : 'https://assets.nhle.com/mugs/nhl/latest/'.$id.'.png';
+
         if ($gp <= 0) {
-            // No sample yet — rookie / early season. Return a stub so
-            // the slate still shows them but with null rates (scorer
-            // just uses position base).
             return new SkaterProfile(
                 nhlId:        $id,
-                name:         (string) ($body['firstName']['default'] ?? '').' '.(string) ($body['lastName']['default'] ?? ''),
-                team:         (string) ($body['currentTeamAbbrev'] ?? ''),
-                position:     (string) ($body['position'] ?? ''),
+                name:         $name,
+                team:         $team,
+                position:     $position,
                 goalsPerGame: null,
                 shotsPerGame: null,
                 ppTime:       null,
                 gamesPlayed:  0,
+                headshot:     $headshot,
             );
         }
 
         return new SkaterProfile(
             nhlId:        $id,
-            name:         (string) ($body['firstName']['default'] ?? '').' '.(string) ($body['lastName']['default'] ?? ''),
-            team:         (string) ($body['currentTeamAbbrev'] ?? ''),
-            position:     (string) ($body['position'] ?? ''),
+            name:         $name,
+            team:         $team,
+            position:     $position,
             goalsPerGame: round($goals / $gp, 3),
             shotsPerGame: round($shots / $gp, 2),
             ppTime:       $this->parseMmSsToSecondsPerGame($ppTotal, $gp),
             gamesPlayed:  $gp,
+            headshot:     $headshot,
         );
     }
 

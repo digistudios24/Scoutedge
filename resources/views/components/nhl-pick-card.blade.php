@@ -10,6 +10,14 @@
     $position = $item['position'] ?? null;
     $nhlId    = $item['nhl_id'] ?? null;
     $isHome   = (bool) ($item['is_home'] ?? false);
+    // Headshot — the slate service pulls the canonical NHL mug URL from
+    // the player landing API and falls back to the public assets CDN
+    // pattern when absent. Both work in <img>.
+    $headshot = (string) ($item['headshot'] ?? '');
+    if ($headshot === '' && is_numeric($nhlId)) {
+        $headshot = 'https://assets.nhle.com/mugs/nhl/latest/'.(int) $nhlId.'.png';
+    }
+    $initial = strtoupper(mb_substr($name, 0, 1));
 
     $opponent = $isHome ? ($game['away_team'] ?? null) : ($game['home_team'] ?? null);
     // Opposing goalie — away skater faces home_goalie, home skater faces
@@ -82,12 +90,21 @@
         @endif
 
         <div class="shrink-0">
-            <div class="w-14 h-14 rounded-full bg-slate-mid flex items-center justify-center
-                        border border-border-soft">
-                <span class="font-mono text-mono-lg text-text-mid">
-                    {{ strtoupper(mb_substr($name, 0, 1)) }}
-                </span>
-            </div>
+            @if($headshot !== '')
+                <img
+                    src="{{ $headshot }}"
+                    alt="{{ $name }}"
+                    width="56" height="56"
+                    loading="lazy"
+                    onerror="this.outerHTML='<div class=\'w-14 h-14 rounded-full bg-slate-mid flex items-center justify-center border border-border-soft\'><span class=\'font-mono text-mono-lg text-text-mid\'>{{ $initial }}</span></div>'"
+                    class="w-14 h-14 rounded-full bg-slate-mid object-cover border border-border-soft"
+                />
+            @else
+                <div class="w-14 h-14 rounded-full bg-slate-mid flex items-center justify-center
+                            border border-border-soft">
+                    <span class="font-mono text-mono-lg text-text-mid">{{ $initial }}</span>
+                </div>
+            @endif
         </div>
 
         <div class="min-w-0 flex-1">

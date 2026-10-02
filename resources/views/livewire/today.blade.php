@@ -230,24 +230,43 @@
     $eliteCount        = 0;
     $mlbAttackCount    = 0;
     $nflAttackCount    = 0;
+    $nhlAttackCount    = 0;
     foreach ($slate as $game) {
         $players = is_array($game['players'] ?? null) ? $game['players'] : [];
         foreach ($players as $p) {
             if (! is_array($p)) continue;
-            $hr = is_array($p['hrScore'] ?? null) ? $p['hrScore'] : (is_array($p['tdScore'] ?? null) ? $p['tdScore'] : []);
-            $s  = $hr['score'] ?? null;
+            // Score block = whichever one this pick carries.
+            $sb = is_array($p['hrScore']   ?? null) ? $p['hrScore']
+                : (is_array($p['tdScore']  ?? null) ? $p['tdScore']
+                : (is_array($p['goalScore']?? null) ? $p['goalScore']
+                : []));
+            $s = $sb['score'] ?? null;
             if (is_numeric($s) && ($topScore === null || $s > $topScore)) { $topScore = (int) $s; }
-            if (($hr['tier'] ?? null) === 'elite')         { $eliteCount++; }
-            if (($hr['pitcherTag'] ?? null) === 'ATTACK')  { $mlbAttackCount++; }
-            if (($hr['defenseTag'] ?? null) === 'ATTACK')  { $nflAttackCount++; }
+            if (($sb['tier'] ?? null) === 'elite')         { $eliteCount++; }
+            if (($sb['pitcherTag'] ?? null) === 'ATTACK')  { $mlbAttackCount++; }
+            if (($sb['defenseTag'] ?? null) === 'ATTACK')  { $nflAttackCount++; }
+            if (($sb['goalieTag']  ?? null) === 'ATTACK')  { $nhlAttackCount++; }
         }
     }
 
-    $matchupCount = $isNfl ? $nflAttackCount : $mlbAttackCount;
-    $matchupSub   = $isNfl ? 'Defense: ATTACK' : 'Pitcher: ATTACK';
+    $matchupCount = match ($sport) {
+        'NFL'   => $nflAttackCount,
+        'NHL'   => $nhlAttackCount,
+        default => $mlbAttackCount,
+    };
+    $matchupSub = match ($sport) {
+        'NFL'   => 'Defense: ATTACK',
+        'NHL'   => 'Goalie: ATTACK',
+        default => 'Pitcher: ATTACK',
+    };
+    $slateLabel = match ($sport) {
+        'NFL'   => 'NFL slate',
+        'NHL'   => 'NHL slate',
+        default => 'MLB slate',
+    };
 
     $kpiTiles = [
-        ['label' => 'Games',           'value' => $gameCount > 0 ? str_pad((string) $gameCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => 'neutral', 'delta' => $isNfl ? 'NFL slate' : 'MLB slate'],
+        ['label' => 'Games',           'value' => $gameCount > 0 ? str_pad((string) $gameCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => 'neutral', 'delta' => $slateLabel],
         ['label' => 'Top Pick Score',  'value' => $topScore,                    'tone' => 'green',   'delta' => $topScore !== null ? 'Highest on the board' : 'No picks scored yet'],
         ['label' => 'Elite Picks',     'value' => $eliteCount > 0 ? str_pad((string) $eliteCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $eliteCount > 0 ? 'green' : 'neutral', 'delta' => 'Tier: elite'],
         ['label' => 'Attack Matchups', 'value' => $matchupCount > 0 ? str_pad((string) $matchupCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $matchupCount > 0 ? 'amber' : 'neutral', 'delta' => $matchupSub],

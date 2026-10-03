@@ -24,6 +24,13 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v16 — 2026-10-02 · NflDefenseEpa lands; slate payload gains a
+     *                      `defense_epa` block per NFL player (per-position
+     *                      opponent EPA/play allowed, difficulty tag,
+     *                      league rank). TdScore breakdown gains a signed
+     *                      "Opponent EPA" row. Cached pre-v16 slates would
+     *                      lack the key on the drawer and the tag nudge
+     *                      wouldn't rehydrate on the TdScore breakdown.
      *   v15 — 2026-10-02 · NHL xG context + goalie B2B fatigue flag.
      *                      SkaterProfile gains xgPerGame / xgPerShot /
      *                      xgSampleGames; GoalieContext gains
@@ -54,7 +61,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v15';
+    public const VERSION = 'v16';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

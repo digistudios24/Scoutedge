@@ -367,6 +367,82 @@
             </section>
         @endif
 
+        {{-- Opponent Defense · EPA — NFL. More analytically credible than
+             the raw rank: EPA/play is the public-stat default for defense
+             quality. Negative = good defense. Below the Matchup block,
+             above Baseline Profile. Hidden entirely when the service
+             returned no payload (null-safe guardrail per spec). --}}
+        @php
+            $defEpa = is_array($item['defense_epa'] ?? null) ? $item['defense_epa'] : null;
+            $defEpaVal     = is_array($defEpa) ? ($defEpa['epa_per_play_vs_position'] ?? null) : null;
+            $defEpaAvg     = is_array($defEpa) ? ($defEpa['epa_per_play_league_avg']  ?? null) : null;
+            $defEpaRank    = is_array($defEpa) ? ($defEpa['league_rank']              ?? null) : null;
+            $defEpaTag     = is_array($defEpa) ? (string) ($defEpa['difficulty_tag']  ?? '') : '';
+            $defEpaSource  = is_array($defEpa) ? (string) ($defEpa['source_label']    ?? '') : '';
+            $defEpaIsProxy = $defEpaSource !== '' && str_starts_with(strtolower($defEpaSource), 'proxy');
+
+            // Signed EPA with 2dp — "+0.05" / "-0.08" / "0.00".
+            $fmtEpa = function ($v): string {
+                if (! is_numeric($v)) return '—';
+                $n = (float) $v;
+                $sign = $n > 0 ? '+' : ($n < 0 ? '-' : '');
+                return $sign . number_format(abs($n), 2, '.', '');
+            };
+
+            $epaTagClasses = match($defEpaTag) {
+                'EASY'   => 'bg-green/15 text-green border-green/40',
+                'TOUGH'  => 'bg-amber/15 text-amber border-amber/40',
+                'BRUTAL' => 'bg-red/15 text-red border-red/40',
+                default  => 'bg-slate-mid/60 text-text-mid border-border-soft',
+            };
+            $epaVerdict = match($defEpaTag) {
+                'EASY'   => 'Beatable spot — target the fade',
+                'TOUGH'  => 'Capped upside',
+                'BRUTAL' => 'Avoid unless you love the leverage',
+                'NEUTRAL' => 'Middle of the pack',
+                default   => null,
+            };
+            $epaValueTone = match($defEpaTag) {
+                'EASY'   => 'text-green',
+                'TOUGH'  => 'text-amber',
+                'BRUTAL' => 'text-red',
+                default  => 'text-text',
+            };
+        @endphp
+        @if($isNfl && is_numeric($defEpaVal) && is_numeric($defEpaAvg) && is_numeric($defEpaRank))
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
+                    Opponent Defense · EPA
+                    @if($defEpaIsProxy)
+                        <span class="ml-1 text-text-dim normal-case tracking-normal"
+                              title="ESPN's public feed doesn't ship per-position EPA/play; this is a position-weighted proxy derived from opponent yards-allowed per game.">
+                            · proxy
+                        </span>
+                    @endif
+                </div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 text-center">
+                    <div class="font-mono text-mono-xl {{ $epaValueTone }} leading-none">
+                        {{ $fmtEpa($defEpaVal) }}
+                    </div>
+                    <div class="mt-1 text-meta text-text-mid">
+                        League avg <span class="font-mono text-text">{{ $fmtEpa($defEpaAvg) }}</span>
+                        · Rank <span class="font-mono text-text">#{{ (int) $defEpaRank }}/32</span>
+                    </div>
+                    @if($defEpaTag !== '')
+                        <div class="mt-2">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                         text-nano uppercase tracking-widest font-semibold {{ $epaTagClasses }}">
+                                {{ $defEpaTag }}
+                            </span>
+                        </div>
+                    @endif
+                    @if($epaVerdict !== null)
+                        <div class="mt-2 text-meta text-text-strong">{{ $epaVerdict }}</div>
+                    @endif
+                </div>
+            </section>
+        @endif
+
         {{-- Matchup — NHL branch. --}}
         @if($isNhl)
             @php

@@ -2,6 +2,7 @@
 
 namespace App\Services\NflTodaySlate;
 
+use App\Dtos\NflDefenseEpa;
 use App\Dtos\NflDefenseProfile;
 use App\Dtos\NflRecentForm;
 use App\Dtos\NflRedZoneProfile;
@@ -11,6 +12,7 @@ use App\Services\Betting\VegasImpliedService;
 use App\Services\NflDefenseService;
 use App\Services\NflInactivesService;
 use App\Services\NflInjuryReportService;
+use App\Services\Nfl\NflDefenseEpaService;
 use App\Services\Nfl\NflUsageTrendService;
 use App\Services\NflRecentFormService;
 use App\Services\NflRedZoneService;
@@ -132,6 +134,7 @@ class NflTodaySlateService
         private readonly NflInactivesService $inactives,
         private readonly VegasImpliedService $vegas,
         private readonly NflUsageTrendService $usageTrend,
+        private readonly NflDefenseEpaService $defenseEpa,
     ) {
     }
 
@@ -407,6 +410,34 @@ class NflTodaySlateService
             }
         }
 
+        // Pre-warm the opponent EPA/play cache for every (opp_team, position)
+        // pair on this game in one pass (byteam carries all 32 teams per
+        // phase, so this is at most 2 HTTP calls per slate build). The
+        // subsequent per-player fetch inside scorePlayerFull then hits the
+        // warm value instantly. Mirrors the usage-trend pool pattern.
+        $epaPairs = [];
+        foreach ($homePool as $p) {
+            $pos = strtoupper((string) ($p['position'] ?? ''));
+            if ($pos !== '') {
+                $epaPairs[] = ['team' => $awayCode, 'position' => $pos];
+            }
+        }
+        foreach ($awayPool as $p) {
+            $pos = strtoupper((string) ($p['position'] ?? ''));
+            if ($pos !== '') {
+                $epaPairs[] = ['team' => $homeCode, 'position' => $pos];
+            }
+        }
+        if ($epaPairs !== []) {
+            try {
+                $this->defenseEpa->fetchMany($epaPairs);
+            } catch (Throwable $e) {
+                Log::warning('NflTodaySlate: defense-epa pool failed, falling back to serial', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
         // Pre-fetch this game's per-team status data so we can filter + tag
         // in one pass instead of hitting each service N-times inline. Every
         // call is wrap-safe — a single service failure can't blank the slate.
@@ -605,6 +636,17 @@ class NflTodaySlateService
             $opponentDef = null;
         }
 
+        // Opponent EPA/play vs position — pre-warmed in buildGame() via the
+        // defenseEpa pool so this is a cache hit. Fails soft on any issue;
+        // the drawer silently drops the "Opponent Defense · EPA" section
+        // and the TdScore nudge no-ops.
+        $defenseEpaDto = null;
+        try {
+            $defenseEpaDto = $this->defenseEpa->fetch($opponent, $position);
+        } catch (Throwable $e) {
+            $defenseEpaDto = null;
+        }
+
         // Season-long red-zone usage — cached per player 24h. Null when
         // the sample is too small or ESPN's gamelog fetch failed; the
         // score modifier silently no-ops on null so the row still renders.
@@ -628,6 +670,7 @@ class NflTodaySlateService
                 isHome: $isHome,
                 gameScriptFits: $gameScriptFits,
                 redZone: $redZoneProfile instanceof NflRedZoneProfile ? $redZoneProfile : null,
+                defenseEpa: $defenseEpaDto instanceof NflDefenseEpa ? $defenseEpaDto : null,
             );
         } catch (Throwable $e) {
             $tdScore = null;
@@ -666,6 +709,20 @@ class NflTodaySlateService
             'games_sample'        => $usageTrendDto->gamesSample,
         ];
 
+        // Opponent defense EPA — null drops the drawer section. Shape mirrors
+        // other NFL payload blocks: scalar fields the blade can read without
+        // instanceof checks. The source_label starts with "proxy" today
+        // (see NflDefenseEpaService docblock) so the drawer suffixes the
+        // eyebrow with " · proxy".
+        $defenseEpaPayload = $defenseEpaDto instanceof NflDefenseEpa ? [
+            'epa_per_play_vs_position' => $defenseEpaDto->epaPerPlayVsPosition,
+            'epa_per_play_league_avg'  => $defenseEpaDto->epaPerPlayLeagueAvg,
+            'league_rank'              => $defenseEpaDto->leagueRank,
+            'difficulty_tag'           => $defenseEpaDto->difficultyTag,
+            'position'                 => $defenseEpaDto->position,
+            'source_label'             => $defenseEpaDto->sourceLabel,
+        ] : null;
+
         return [
             'name'         => $name,
             'espn_id'      => $espnId > 0 ? $espnId : null,
@@ -676,6 +733,7 @@ class NflTodaySlateService
             'tdScore'      => $this->tdScorePayload($tdScore),
             'redzone'      => $redZonePayload,
             'usage_trend'  => $usageTrendPayload,
+            'defense_epa'  => $defenseEpaPayload,
         ];
     }
 

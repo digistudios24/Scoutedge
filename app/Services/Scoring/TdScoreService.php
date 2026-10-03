@@ -2,6 +2,7 @@
 
 namespace App\Services\Scoring;
 
+use App\Dtos\NflDefenseEpa;
 use App\Dtos\NflDefenseProfile;
 use App\Dtos\NflRecentForm;
 use App\Dtos\NflRedZoneProfile;
@@ -85,6 +86,12 @@ class TdScoreService
      * @param  bool               $isHome           whether the player's team is home
      * @param  bool               $gameScriptFits   trailing team + WR/TE, or leading team + RB
      * @param  ?NflRedZoneProfile $redZone          season red-zone usage (nullable — no signal → no modifier)
+     * @param  ?NflDefenseEpa     $defenseEpa       opponent EPA/play vs position (nullable). Layers a signed
+     *                                              nudge on top of the rank-based defense delta — the two
+     *                                              signals are correlated but not redundant: rank captures
+     *                                              TDs allowed, EPA captures how many expected points the
+     *                                              defense is leaking per play. Both are kept pre-clamp so
+     *                                              the final score reconciliation still clamps to [0, 100].
      */
     public function compute(
         string $position,
@@ -93,6 +100,7 @@ class TdScoreService
         bool $isHome,
         bool $gameScriptFits,
         ?NflRedZoneProfile $redZone = null,
+        ?NflDefenseEpa $defenseEpa = null,
     ): TdScore {
         $pos = strtoupper(trim($position));
 
@@ -172,13 +180,37 @@ class TdScoreService
             }
         }
 
-        // 7. Clamp.
+        // 7. Opponent defensive EPA/play vs position — layered on top of the
+        //    rank-based defense delta above. Rank captures TDs allowed;
+        //    EPA captures how much offensive EP a defense suppresses on a
+        //    per-play basis. A top-5 EPA defense punishes volume props even
+        //    when the TDs-allowed rank is middling (and vice versa). Stays
+        //    inside the pre-clamp block so the final clamp to [0, 100]
+        //    still binds the composite score.
+        if ($defenseEpa instanceof NflDefenseEpa) {
+            $epaDelta = match ($defenseEpa->difficultyTag) {
+                'EASY'   => 4,
+                'TOUGH'  => -3,
+                'BRUTAL' => -6,
+                default  => 0, // NEUTRAL — no modifier.
+            };
+            if ($epaDelta !== 0) {
+                $breakdown[] = [
+                    'label'  => 'Opponent EPA',
+                    'detail' => $defenseEpa->difficultyTag,
+                    'delta'  => (float) $epaDelta,
+                ];
+                $score += $epaDelta;
+            }
+        }
+
+        // 8. Clamp.
         $score = max(0, min(100, $score));
 
-        // 8. Tier from final score.
+        // 9. Tier from final score.
         $tier = $this->tierFor($score);
 
-        // 9. defenseTag from rank.
+        // 10. defenseTag from rank.
         $defenseTag = $this->defenseTagFor($rank);
 
         return new TdScore(

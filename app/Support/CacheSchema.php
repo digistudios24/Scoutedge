@@ -24,6 +24,15 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v21 — 2026-10-03 · The Odds API free-tier integration lands. Edge
+     *                      Board rows now carry a resolved book name +
+     *                      American odds via OddsApiClient's event/odds
+     *                      caches (odds.events.* and odds.odds.*). A stale
+     *                      cache from v20 would hold the pre-integration
+     *                      "no line" rows while the warm scheduler fills
+     *                      the odds caches; the bump invalidates in one
+     *                      pass so the Edge Board shows live prices on
+     *                      the first owner visit after rollout.
      *   v20 — 2026-10-03 · NBA slate lands behind `features.nba_slate`.
      *                      NbaPlayerProfile + NbaScore DTOs ship through
      *                      Wireable; the slate payload gains an `nbaScore`
@@ -101,7 +110,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v20';
+    public const VERSION = 'v21';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

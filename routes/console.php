@@ -189,3 +189,17 @@ Schedule::command('slate:grade --sport=nba')
     ->timezone(config('scoutedge.timezone'))
     ->onOneServer()
     ->withoutOverlapping();
+
+// Edge Board odds warm — 08:30 ET so the sport slate warms at 08:00 (MLB,
+// NFL on game-day DOWs, NHL) have already fired and the event list for
+// each sport is a known quantity. One pass costs ~20-30 of the 500/month
+// free-tier credits; onFailure never retries (retrying would burn credits
+// on a known-dead endpoint). Any failure just drops the Edge Board back
+// to its "No line" rendering until the next day's warm.
+Schedule::command('odds:warm')
+    ->dailyAt('08:30')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->onFailure(fn () => \Log::warning('odds:warm failed — Edge Board will show No line until next cycle'));

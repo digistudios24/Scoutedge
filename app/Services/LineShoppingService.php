@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\Sport;
+use App\Services\Odds\BestPriceResolver;
 
 /**
  * LineShoppingService — quick-links helper for cross-book odds comparison.
@@ -24,6 +25,10 @@ use App\Enums\Sport;
  */
 class LineShoppingService
 {
+    public function __construct(private readonly ?BestPriceResolver $resolver = null)
+    {
+    }
+
     /**
      * Sport-slug map per book. Keys are Sport enum values (MLB/NBA/NFL).
      *
@@ -139,10 +144,22 @@ class LineShoppingService
      */
     public function bestPriceFor(string $sport, string $market, string $playerName, string $team): ?array
     {
-        // No live-odds integration yet. Returning null is the first-class
-        // "no book line" signal; EdgeComputationService handles it gracefully.
-        unset($sport, $market, $playerName, $team);
-        return null;
+        unset($team); // forward-compat; current provider doesn't scope by team.
+
+        $resolver = $this->resolver;
+        if ($resolver === null || ! $resolver->isConfigured()) {
+            // Missing key / tripped circuit breaker / feature off → "no line"
+            // path (same visible behaviour as before the integration landed).
+            return null;
+        }
+
+        $sportKey = strtoupper(trim($sport));
+        $name = trim($playerName);
+        if ($name === '') {
+            return null;
+        }
+
+        return $resolver->resolve($sportKey, $name, $market);
     }
 
     private function normalizeSport(string $sport): string

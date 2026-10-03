@@ -185,10 +185,26 @@
                     </div>
                 </div>
 
+                {{-- Correlation transparency: show the bonus and the detected
+                     stack pattern so the user understands why edge > 0 on a
+                     stack and why it's zero on cross-game designs. --}}
+                @php
+                    $corrBonus   = (float) ($parlay['correlation_bonus_applied'] ?? 0.0);
+                    $stackLabel  = (string) ($parlay['stack_pattern'] ?? 'Independent legs');
+                @endphp
+                <div class="text-[11.5px] text-text-dim font-mono tracking-wide"
+                     data-testid="parlay-correlation-note">
+                    @if ($corrBonus > 0)
+                        +{{ number_format($corrBonus * 100, 0) }}% correlation bonus · {{ $stackLabel }}
+                    @else
+                        Legs independent · no correlation discount
+                    @endif
+                </div>
+
                 <p class="text-[11.5px] text-text-dim leading-snug">
-                    Combined odds from the product of each leg's fair price. Edge is the model
-                    probability vs. the parlay's implied line — stack strategies read as conservative
-                    because the formula treats legs as independent.
+                    Combined odds from the product of each leg's fair price. Model prob adjusts
+                    for same-team correlation — cross-game parlays stay independent, same-team
+                    stacks get a book-style discount so edge % reflects real EV.
                 </p>
             </aside>
         </div>

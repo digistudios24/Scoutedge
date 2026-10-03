@@ -320,10 +320,165 @@ it('assembles combined odds, probabilities, and edge for a successful parlay', f
         'sport', 'mode', 'legs',
         'combined_decimal', 'combined_american',
         'model_prob', 'implied_prob', 'edge_pct',
+        'correlation_bonus_applied', 'stack_pattern',
     ]);
     expect($parlay['combined_decimal'])->toBeGreaterThan(1.0);
     expect($parlay['model_prob'])->toBeGreaterThan(0.0)->and($parlay['model_prob'])->toBeLessThan(1.0);
     expect($parlay['combined_american'])->toBeString()->not->toBe('');
-    // Edge is near zero when every leg is priced fair.
+    // With same-team HR triple we now carry a +13% correlation bonus,
+    // but the EDGE in percentage points stays small because the
+    // independent product is already tiny (bonus × tiny ≈ tiny).
     expect(abs($parlay['edge_pct']))->toBeLessThan(5.0);
+});
+
+// ---------------------------------------------------------------
+// Correlation bonus — applyCorrelationBonus helper + result shape
+// ---------------------------------------------------------------
+
+it('returns the raw independent product when no two legs share a team', function () {
+    $legs = [
+        ['team' => 'NYY'],
+        ['team' => 'BOS'],
+        ['team' => 'LAD'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.10, 'MLB', ParlayStrategyService::MODE_CHALK);
+    expect($out)->toBe(0.10);
+});
+
+it('applies a +15% bonus to a 2-skater NHL same-line stack', function () {
+    $legs = [
+        ['team' => 'EDM'],
+        ['team' => 'EDM'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.10, 'NHL', ParlayStrategyService::MODE_CORRELATION_MAX);
+    expect(round($out, 4))->toBe(0.1150);
+});
+
+it('applies a +22% bonus to a 3-skater NHL same-line stack', function () {
+    $legs = [
+        ['team' => 'EDM'],
+        ['team' => 'EDM'],
+        ['team' => 'EDM'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.10, 'NHL', ParlayStrategyService::MODE_CHALK);
+    expect(round($out, 4))->toBe(0.1220);
+});
+
+it('applies a +28% bonus to NFL QB+WR same team', function () {
+    $legs = [
+        ['team' => 'KC', 'position' => 'QB'],
+        ['team' => 'KC', 'position' => 'WR'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.15, 'NFL', ParlayStrategyService::MODE_CORRELATION_MAX);
+    expect(round($out, 4))->toBe(0.1920);
+});
+
+it('applies a +35% bonus to NFL QB+WR+RB same team', function () {
+    $legs = [
+        ['team' => 'KC', 'position' => 'QB'],
+        ['team' => 'KC', 'position' => 'WR'],
+        ['team' => 'KC', 'position' => 'RB'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.10, 'NFL', ParlayStrategyService::MODE_CORRELATION_MAX);
+    expect(round($out, 4))->toBe(0.1350);
+});
+
+it('applies a +32% bonus to NFL QB + two pass-catchers same team', function () {
+    $legs = [
+        ['team' => 'KC', 'position' => 'QB'],
+        ['team' => 'KC', 'position' => 'WR'],
+        ['team' => 'KC', 'position' => 'TE'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.10, 'NFL', ParlayStrategyService::MODE_CORRELATION_MAX);
+    expect(round($out, 4))->toBe(0.1320);
+});
+
+it('applies a +13% bonus to an MLB 3-HR same-team stack', function () {
+    $legs = [
+        ['team' => 'NYY'],
+        ['team' => 'NYY'],
+        ['team' => 'NYY'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.05, 'MLB', ParlayStrategyService::MODE_CHALK);
+    expect(round($out, 4))->toBe(0.0565);
+});
+
+it('applies a +10% bonus to an MLB 2-HR same-team stack', function () {
+    $legs = [
+        ['team' => 'NYY'],
+        ['team' => 'NYY'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.08, 'MLB', ParlayStrategyService::MODE_CHALK);
+    expect(round($out, 4))->toBe(0.0880);
+});
+
+it('never applies a correlation bonus on Longshot Lottery even if legs share a team', function () {
+    $legs = [
+        ['team' => 'EDM'],
+        ['team' => 'EDM'],
+        ['team' => 'EDM'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.10, 'NHL', ParlayStrategyService::MODE_LONGSHOT);
+    expect($out)->toBe(0.10);
+});
+
+it('never applies a correlation bonus on Due Stack even if legs share a team', function () {
+    $legs = [
+        ['team' => 'NYY'],
+        ['team' => 'NYY'],
+    ];
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.10, 'MLB', ParlayStrategyService::MODE_DUE);
+    expect($out)->toBe(0.10);
+});
+
+it('caps the corrected probability at 0.95 when bonus would overshoot', function () {
+    $legs = [
+        ['team' => 'KC', 'position' => 'QB'],
+        ['team' => 'KC', 'position' => 'WR'],
+        ['team' => 'KC', 'position' => 'RB'],
+    ];
+    // 0.80 × 1.35 = 1.08 → must clamp to 0.95.
+    $out = parlaySvc()->applyCorrelationBonus($legs, 0.80, 'NFL', ParlayStrategyService::MODE_CORRELATION_MAX);
+    expect($out)->toBe(0.95);
+});
+
+it('exposes correlation_bonus_applied and stack_pattern on parlay result', function () {
+    $slate = mlbSlate([
+        [
+            mlbPlayer('A', 'NYY', 90, teamImplied: 5.8),
+            mlbPlayer('B', 'NYY', 85, teamImplied: 5.8),
+            mlbPlayer('C', 'NYY', 72, teamImplied: 5.8),
+        ],
+    ]);
+    $parlay = parlaySvc()->build('MLB', ParlayStrategyService::MODE_CHALK, $slate);
+    expect($parlay)->not->toBeNull();
+    expect($parlay['correlation_bonus_applied'])->toBe(0.13);
+    expect($parlay['stack_pattern'])->toBe('MLB 3-HR stack');
+});
+
+it('reports independent pattern on a longshot cross-game parlay', function () {
+    $slate = mlbSlate([
+        [mlbPlayer('T1', 'TEAMA', 65)],
+        [mlbPlayer('T2', 'TEAMB', 62)],
+        [mlbPlayer('T3', 'TEAMC', 60)],
+    ]);
+    $parlay = parlaySvc()->build('MLB', ParlayStrategyService::MODE_LONGSHOT, $slate);
+    expect($parlay)->not->toBeNull();
+    expect($parlay['correlation_bonus_applied'])->toBe(0.0);
+    expect($parlay['stack_pattern'])->toBe('Independent legs');
+});
+
+it('leaves cross-game longshot combined probability unchanged (no bonus applied)', function () {
+    $slate = mlbSlate([
+        [mlbPlayer('T1', 'TEAMA', 65)],
+        [mlbPlayer('T2', 'TEAMB', 62)],
+        [mlbPlayer('T3', 'TEAMC', 60)],
+    ]);
+    $parlay = parlaySvc()->build('MLB', ParlayStrategyService::MODE_LONGSHOT, $slate);
+    expect($parlay)->not->toBeNull();
+
+    // Model prob equals the independent product (= implied prob from
+    // the fair-odds decimal), so edge is zero to a rounding tick.
+    expect($parlay['model_prob'])->toEqualWithDelta($parlay['implied_prob'], 0.0005);
+    expect(abs($parlay['edge_pct']))->toBeLessThan(0.5);
 });

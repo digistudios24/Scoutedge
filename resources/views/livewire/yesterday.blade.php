@@ -11,7 +11,7 @@
 
     {{-- Sport toggle --}}
     <div class="mt-4 inline-flex items-center gap-1 rounded-r10 bg-slate-mid/60 border border-border-soft p-1">
-        @foreach(['mlb' => 'MLB', 'nfl' => 'NFL', 'nhl' => 'NHL'] as $key => $label)
+        @foreach(['mlb' => 'MLB', 'nba' => 'NBA', 'nfl' => 'NFL', 'nhl' => 'NHL'] as $key => $label)
             <button
                 type="button"
                 wire:click="setSport('{{ $key }}')"
@@ -89,6 +89,12 @@
                 } elseif ($sport === 'nhl' && $isHit) {
                     $goals = (int) ($extra['goals'] ?? 0);
                     $statLine = $goals > 1 ? "{$goals} G" : '1 G';
+                } elseif ($sport === 'nba' && $isHit) {
+                    // Grader stores `first_basket => true` + points
+                    // scored on the opening make. Prefer the points
+                    // detail when present; fall back to a plain label.
+                    $pts = (int) ($extra['points'] ?? 0);
+                    $statLine = $pts > 0 ? "First basket · {$pts} pts" : 'First basket';
                 }
             @endphp
 

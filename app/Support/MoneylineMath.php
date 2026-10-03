@@ -65,6 +65,21 @@ final class MoneylineMath
     }
 
     /**
+     * Estimated NBA first-basket probability from an NbaScore.score
+     * (0-100). First-basket is a true long-shot market — even the
+     * highest-usage starter clears ~22% on a hot night, and a bench
+     * player sits in the low single digits. Anchored at 5% for score 30,
+     * ramping to ~22% for elite. Capped at 25% so we never pretend
+     * first-basket is near a coin flip.
+     */
+    public static function nbaFirstBasketProbability(int $score): float
+    {
+        $clamped = max(0, min(100, $score));
+        $p = 0.05 + max(0.0, ($clamped - 30) / 70.0) * 0.17;
+        return round(max(0.02, min(0.25, $p)), 4);
+    }
+
+    /**
      * American odds for a fair market at the given probability. Positive
      * for underdogs (< 50%), negative for favorites. Returns a string
      * with the leading sign already applied ("+240", "-165") for direct

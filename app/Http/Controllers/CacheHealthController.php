@@ -33,10 +33,12 @@ class CacheHealthController extends Controller
         $mlbKey = CacheSchema::key('today_slate.mlb', $today);
         $nflKey = CacheSchema::key('nfl.slate', $today);
         $nhlKey = CacheSchema::key('nhl.today_slate', $today);
+        $nbaKey = CacheSchema::key('nba.today_slate', $today);
 
         $mlbWarm = Cache::has($mlbKey);
         $nflWarm = Cache::has($nflKey);
         $nhlWarm = Cache::has($nhlKey);
+        $nbaWarm = Cache::has($nbaKey);
 
         $livewireAsset = file_exists(public_path('livewire/livewire.min.js'));
 
@@ -48,6 +50,7 @@ class CacheHealthController extends Controller
             'cache_schema'    => CacheSchema::VERSION,
             'slate'           => [
                 'mlb_warm' => $mlbWarm,
+                'nba_warm' => $nbaWarm,
                 'nfl_warm' => $nflWarm,
                 'nhl_warm' => $nhlWarm,
             ],
@@ -56,6 +59,7 @@ class CacheHealthController extends Controller
             ],
             'warnings'        => array_values(array_filter([
                 $mlbWarm       ? null : 'MLB slate cache COLD — next /today MLB load will cold-fetch',
+                $nbaWarm       ? null : 'NBA slate cache COLD — next /today NBA load will cold-fetch',
                 $nflWarm       ? null : 'NFL slate cache COLD — next /today NFL load will cold-fetch',
                 $nhlWarm       ? null : 'NHL slate cache COLD — next /today NHL load will cold-fetch',
                 $livewireAsset ? null : 'Livewire JS not on disk — app will 405 on form submits',

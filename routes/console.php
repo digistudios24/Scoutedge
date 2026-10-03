@@ -157,3 +157,35 @@ Schedule::command('scoutedge:digest-daily')
     ->onOneServer()
     ->withoutOverlapping()
     ->onFailure(fn () => \Log::warning('scoutedge:digest-daily failed — morning email batch skipped'));
+
+// NBA slate warm — season runs Oct-Jun with games most nights (not
+// every one). First tips are usually 19:00 ET; warming at 11:00 ET
+// gives the pre-game roster + stat endpoints time to settle while
+// still landing a cold-fetch 8h ahead of the first owner visit of
+// the night. Off-season fetches an empty schedule and caches it in
+// ~1s so there's no cost.
+Schedule::command('slate:warm --sport=nba')
+    ->dailyAt('11:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+// NBA nightly snapshot — 00:30 ET so the previous day's late Pacific
+// Time games (first tip ~22:30 ET + 2.5h) are fully final before we
+// freeze the podium.
+Schedule::command('slate:snapshot --sport=nba')
+    ->dailyAt('00:30')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
+// NBA morning grading at 02:00 ET — after the latest West Coast game
+// has ended but before any new morning traffic. Reads yesterday's
+// snapshots and hits the summary endpoint for each game on that date
+// to find the first-basket scorer; flips hit true/false.
+Schedule::command('slate:grade --sport=nba')
+    ->dailyAt('02:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();

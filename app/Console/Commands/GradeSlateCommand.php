@@ -42,6 +42,10 @@ class GradeSlateCommand extends Command
 
     private const NFL_SUMMARY_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary';
 
+    private const NBA_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
+
+    private const NBA_SUMMARY_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary';
+
     private const TIMEOUT_SECONDS = 10;
 
     public function handle(): int
@@ -67,6 +71,7 @@ class GradeSlateCommand extends Command
 
         try {
             $resultMap = match ($sport) {
+                'nba'   => $this->fetchNbaFirstBasketSet($target),
                 'nfl'   => $this->fetchNflTdSet($target),
                 'nhl'   => $this->fetchNhlGoalSet($target),
                 default => $this->fetchMlbHrMap($target),
@@ -228,6 +233,88 @@ class GradeSlateCommand extends Command
                         ];
                     }
                 }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * NBA first-basket scorers for the given date. For each game on the
+     * scoreboard, hit the gamecenter summary endpoint and walk the
+     * play-by-play. The first play of type "ShootingPlay" / "Jump Shot"
+     * / "Dunk" / "Layup" with a positive scoreValue is the first basket
+     * — we take the first `athletesInvolved` entry as the scorer and
+     * credit them. Only ONE scorer per game can hit (that's the market).
+     *
+     * @return array<int, array<string, mixed>>  espnAthleteId → summary
+     */
+    private function fetchNbaFirstBasketSet(CarbonImmutable $date): array
+    {
+        try {
+            $scoreboard = Http::timeout(self::TIMEOUT_SECONDS)
+                ->acceptJson()
+                ->get(self::NBA_SCOREBOARD_URL, ['dates' => $date->format('Ymd')]);
+        } catch (Throwable) {
+            return [];
+        }
+        if (! $scoreboard->successful()) {
+            return [];
+        }
+        $events = $scoreboard->json('events');
+        if (! is_array($events)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($events as $event) {
+            $eventId = $event['id'] ?? null;
+            if (! is_numeric($eventId)) {
+                continue;
+            }
+
+            try {
+                $summary = Http::timeout(self::TIMEOUT_SECONDS)
+                    ->acceptJson()
+                    ->get(self::NBA_SUMMARY_URL, ['event' => (int) $eventId]);
+            } catch (Throwable) {
+                continue;
+            }
+            if (! $summary->successful()) {
+                continue;
+            }
+
+            // ESPN NBA summary ships `plays` as a flat array; the first
+            // one with scoreValue > 0 is the first scoring play. We stop
+            // after one hit per game.
+            $plays = $summary->json('plays');
+            if (! is_array($plays)) {
+                continue;
+            }
+
+            foreach ($plays as $play) {
+                $scoreValue = $play['scoreValue'] ?? 0;
+                if (! is_numeric($scoreValue) || (int) $scoreValue <= 0) {
+                    continue;
+                }
+                // First scoring play found — credit the first athlete.
+                $athletes = $play['athletesInvolved'] ?? $play['participants'] ?? [];
+                if (! is_array($athletes) || $athletes === []) {
+                    break;
+                }
+                $athlete = is_array($athletes[0]['athlete'] ?? null)
+                    ? $athletes[0]['athlete']
+                    : (is_array($athletes[0]) ? $athletes[0] : []);
+                $aid = (int) ($athlete['id'] ?? 0);
+                if ($aid <= 0) {
+                    break;
+                }
+                $out[$aid] = [
+                    'first_basket' => true,
+                    'name'         => (string) ($athlete['displayName'] ?? ''),
+                    'points'       => (int) $scoreValue,
+                ];
+                break; // one scorer per game
             }
         }
 

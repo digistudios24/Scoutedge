@@ -45,6 +45,7 @@ class SnapshotSlateCommand extends Command
 
         try {
             $slate = match ($sport) {
+                'nba'   => app(\App\Services\NbaTodaySlate\NbaTodaySlateService::class)->slateFor($target),
                 'nfl'   => app(NflTodaySlateService::class)->slateFor($target),
                 'nhl'   => app(\App\Services\NhlTodaySlate\NhlTodaySlateService::class)->slateFor($target),
                 default => app(TodaySlateService::class)->slateFor($target),
@@ -86,7 +87,7 @@ class SnapshotSlateCommand extends Command
         $seen  = [];
         $dedup = [];
         foreach ($flat as $p) {
-            $id = (int) ($p['mlb_id'] ?? $p['espn_id'] ?? 0);
+            $id = (int) ($p['mlb_id'] ?? $p['espn_id'] ?? $p['nhl_id'] ?? $p['nba_id'] ?? 0);
             if ($id > 0) {
                 if (isset($seen[$id])) {
                     continue;
@@ -117,6 +118,7 @@ class SnapshotSlateCommand extends Command
     private function scoreOf(array $player, string $sport): ?int
     {
         $node = match ($sport) {
+            'nba'   => $player['nbaScore']  ?? null,
             'nfl'   => $player['tdScore']   ?? null,
             'nhl'   => $player['goalScore'] ?? null,
             default => $player['hrScore']   ?? null,
@@ -148,6 +150,24 @@ class SnapshotSlateCommand extends Command
                 'medal'        => $scoreNode['medal'] ?? null,
                 'team_implied' => isset($p['team_implied']) ? (float) $p['team_implied'] : null,
                 'matchup'      => $matchup,
+            ];
+        }
+
+        if ($sport === 'nba') {
+            // NBA v1 — no matchup field (no confirmed defender assignment
+            // in ESPN's public feed); the pick-card drawer handles that
+            // honestly instead of inventing one.
+            $scoreNode = is_array($p['nbaScore'] ?? null) ? $p['nbaScore'] : [];
+            return [
+                'name'         => (string) ($p['name'] ?? ''),
+                'team'         => (string) ($p['team'] ?? '') ?: null,
+                'position'     => (string) ($p['position'] ?? '') ?: null,
+                'player_id'    => isset($p['nba_id']) ? (int) $p['nba_id'] : null,
+                'score'        => isset($scoreNode['score']) ? (int) $scoreNode['score'] : null,
+                'tier'         => $scoreNode['tier'] ?? null,
+                'medal'        => $scoreNode['medal'] ?? null,
+                'team_implied' => null,
+                'matchup'      => null,
             ];
         }
 

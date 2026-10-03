@@ -54,7 +54,7 @@ class DecidedFlags extends Component
     public string $search = '';
 
     private const VERDICTS = ['all', 'hit', 'miss', 'expired'];
-    private const SPORTS   = ['all', 'MLB', 'NFL', 'NHL'];
+    private const SPORTS   = ['all', 'MLB', 'NBA', 'NFL', 'NHL'];
     private const TIERS    = ['all', 'high', 'medium', 'watch'];
 
     /** Hard cap on list length — the review pass is a scan, not a scroll. */

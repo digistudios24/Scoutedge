@@ -51,8 +51,8 @@
                 </p>
             </div>
 
-            <div class="grid grid-cols-3 gap-3 mb-2">
-                @foreach (['MLB', 'NFL', 'NHL'] as $s)
+            <div class="grid grid-cols-4 gap-3 mb-2">
+                @foreach (['MLB', 'NFL', 'NHL', 'NBA'] as $s)
                     @php $on = in_array($s, $sports, true); @endphp
                     <button
                         type="button"

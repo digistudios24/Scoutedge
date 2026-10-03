@@ -24,6 +24,18 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v20 — 2026-10-03 · NBA slate lands behind `features.nba_slate`.
+     *                      NbaPlayerProfile + NbaScore DTOs ship through
+     *                      Wireable; the slate payload gains an `nbaScore`
+     *                      block per player (first-basket probability,
+     *                      20+ points probability, starting-lineup flag,
+     *                      breakdown rows). Cached pre-v20 slates would
+     *                      lack the NBA keys entirely — any stale /today
+     *                      load that happened to pick NBA would hit a
+     *                      cache miss on the overall slate and rebuild
+     *                      cleanly, but the version bump also prevents
+     *                      an unrelated DTO drift from mixing with the
+     *                      new fetches during the rollout.
      *   v19 — 2026-10-03 · NhlPowerPlayUnits DTO lands; NHL slate payload
      *                      gains a `pp_units` block per game ({home, away}
      *                      each either an NhlPowerPlayUnits DTO or null)
@@ -89,7 +101,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v19';
+    public const VERSION = 'v20';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

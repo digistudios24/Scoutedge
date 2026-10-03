@@ -657,6 +657,7 @@
                 'MLB' => ['bg' => 'rgba(0,255,135,0.08)',  'fg' => '#00FF87', 'bd' => 'rgba(0,255,135,0.25)'],
                 'NFL' => ['bg' => 'rgba(255,176,0,0.08)',  'fg' => '#FFB000', 'bd' => 'rgba(255,176,0,0.25)'],
                 'NHL' => ['bg' => 'rgba(136,153,187,0.1)', 'fg' => '#8899BB', 'bd' => 'rgba(136,153,187,0.3)'],
+                'NBA' => ['bg' => 'rgba(236,112,0,0.08)',  'fg' => '#EC7000', 'bd' => 'rgba(236,112,0,0.25)'],
             ];
 
             // One readable chip-stack line per row ("hitter's park + wind out + warm weather").
@@ -811,7 +812,7 @@
 
                     {{-- Sport toggle --}}
                     <div class="inline-flex items-center gap-1 rounded-r10 bg-slate-mid/60 border border-border-soft p-1 shrink-0">
-                        @foreach(['mlb' => 'MLB', 'nfl' => 'NFL', 'nhl' => 'NHL'] as $key => $label)
+                        @foreach(['mlb' => 'MLB', 'nba' => 'NBA', 'nfl' => 'NFL', 'nhl' => 'NHL'] as $key => $label)
                             <button
                                 type="button"
                                 wire:click="setCalibrationSport('{{ $key }}')"

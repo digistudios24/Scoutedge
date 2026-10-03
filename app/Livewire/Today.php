@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Services\Correlation\CorrelationService;
+use App\Services\NbaTodaySlate\NbaTodaySlateService;
 use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\NhlTodaySlate\NhlTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
@@ -64,7 +65,7 @@ class Today extends Component
     public string $sport = 'MLB';
 
     /** Sports the toggle acts on today. */
-    private const SUPPORTED_SPORTS = ['MLB', 'NFL', 'NHL'];
+    private const SUPPORTED_SPORTS = ['MLB', 'NBA', 'NFL', 'NHL'];
 
     /**
      * NFL prop-market tab. ANY_TD is the default and uses TdScore as-is.
@@ -214,6 +215,9 @@ class Today extends Component
         try {
             return match ($this->sport) {
                 'MLB' => app(TodaySlateService::class)->slateFor(),
+                'NBA' => (bool) config('scoutedge.features.nba_slate', true)
+                            ? app(NbaTodaySlateService::class)->slateFor()
+                            : [],
                 'NFL' => app(NflTodaySlateService::class)->slateFor(),
                 'NHL' => app(NhlTodaySlateService::class)->slateFor(),
                 default => [],
@@ -243,6 +247,7 @@ class Today extends Component
                 \Illuminate\Support\Facades\Cache::forget(
                     \App\Support\CacheSchema::key(
                         match ($this->sport) {
+                            'NBA'   => 'nba.today_slate',
                             'NFL'   => 'nfl.slate',
                             'NHL'   => 'nhl.today_slate',
                             default => 'today_slate.mlb',
@@ -295,15 +300,23 @@ class Today extends Component
         $hr = is_array($player['hrScore']   ?? null) ? $player['hrScore']   : [];
         $td = is_array($player['tdScore']   ?? null) ? $player['tdScore']   : [];
         $gl = is_array($player['goalScore'] ?? null) ? $player['goalScore'] : [];
+        $nb = is_array($player['nbaScore']  ?? null) ? $player['nbaScore']  : [];
 
         $val = match ($sortBy) {
-            'score'    => $hr['score']    ?? $td['score']    ?? $gl['score']       ?? null,
-            'recentHr' => $hr['recentHr'] ?? $td['recentTd'] ?? $gl['recentGoals'] ?? null,
+            'score'    => $hr['score']    ?? $td['score']    ?? $gl['score']       ?? $nb['score'] ?? null,
+            // NBA: "recent first baskets" is the semantic parallel to
+            // NHL recentGoals; v1 ships without a per-game first-basket
+            // mine so this field is always null — the sort key falls
+            // through cleanly without crashing.
+            'recentHr' => $hr['recentHr'] ?? $td['recentTd'] ?? $gl['recentGoals'] ?? ($player['recent_first_baskets'] ?? null),
+            // NBA: usage rate is the strongest sort-friendly volume
+            // predictor (parallel to NHL shots-per-game / MLB split-OPS).
             'splitOps' => $hr['splitOps']
                           ?? (isset($td['opponentDefRank']) && is_numeric($td['opponentDefRank'])
                                 ? (33 - (int) $td['opponentDefRank'])
                                 : null)
-                          ?? $gl['shotsPerGame'] ?? null,
+                          ?? $gl['shotsPerGame']
+                          ?? ($player['usage_rate'] ?? null),
             default    => null,
         };
 
@@ -469,6 +482,7 @@ class Today extends Component
         ?string $position = null,
         ?int $espnId = null,
         ?int $nhlId = null,
+        ?int $nbaId = null,
     ): void {
         $params = [
             'player' => $playerName,
@@ -488,6 +502,9 @@ class Today extends Component
         }
         if ($nhlId !== null && $nhlId > 0) {
             $params['nhl_id'] = $nhlId;
+        }
+        if ($nbaId !== null && $nbaId > 0) {
+            $params['nba_id'] = $nbaId;
         }
 
         $this->redirectRoute('flags.new', $params, navigate: true);
@@ -593,7 +610,7 @@ class Today extends Component
         $seen  = [];
         $dedup = [];
         foreach ($all as $p) {
-            $id = (int) ($p['mlb_id'] ?? $p['espn_id'] ?? $p['nhl_id'] ?? 0);
+            $id = (int) ($p['mlb_id'] ?? $p['espn_id'] ?? $p['nhl_id'] ?? $p['nba_id'] ?? 0);
             if ($id > 0) {
                 if (isset($seen[$id])) {
                     continue;

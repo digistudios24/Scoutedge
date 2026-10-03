@@ -334,11 +334,11 @@ class FlagLog extends Component
                 ['key' => 'matchup_notes_favorable',     'label' => 'You saw something',   'hint' => 'Bat speed, timing, or mechanics you like from tape'],
             ],
             Sport::NBA => [
-                ['key' => 'opponent_dvp_favorable',      'label' => 'Weak defense',        'hint' => 'Opponent ranks bottom-10 vs this position (DvP)'],
-                ['key' => 'pace_favorable',              'label' => 'Fast-pace game',      'hint' => 'Opponent plays high-possession — more shots for everyone'],
-                ['key' => 'rest_favorable',              'label' => 'Well-rested',         'hint' => '2+ days off, not on a back-to-back'],
-                ['key' => 'minutes_context_favorable',   'label' => 'More playing time',   'hint' => 'Minutes trending up over last 5 games'],
-                ['key' => 'matchup_notes_favorable',     'label' => 'You saw something',   'hint' => 'Rhythm, shot form, or energy you noticed on tape'],
+                ['key' => 'first_basket_edge',           'label' => 'First-basket edge',   'hint' => 'High-usage starter + fast tip + strong opening-possession script'],
+                ['key' => 'usage_rate_elite',            'label' => 'Elite usage',         'hint' => 'Usage rate ≥ 28% — owns possessions'],
+                ['key' => 'team_pace_hot',               'label' => 'Team pace hot',       'hint' => "Team's projected possessions well above league average"],
+                ['key' => 'home_court_edge',             'label' => 'Home court',          'hint' => 'Playing at home — crowd + travel edge'],
+                ['key' => 'starting_lineup_confirmed',   'label' => 'Starting lineup',     'hint' => 'In the night\'s confirmed starting five'],
             ],
             Sport::NFL => [
                 ['key' => 'opponent_def_favorable',      'label' => 'Weak defense',        'hint' => 'Defense ranks bottom-half vs this position'],

@@ -55,7 +55,7 @@ class ActiveFlags extends Component
     public string $filter = 'all';
 
     /** Allowed filter values. Guarded in setFilter() and at read time. */
-    private const FILTERS = ['all', 'MLB', 'NFL', 'NHL', 'high'];
+    private const FILTERS = ['all', 'MLB', 'NBA', 'NFL', 'NHL', 'high'];
 
     public function mount(): void
     {
@@ -210,6 +210,7 @@ class ActiveFlags extends Component
 
         match ($this->filter) {
             'MLB' => $q->bySport(Sport::MLB->value),
+            'NBA' => $q->bySport(Sport::NBA->value),
             'NFL' => $q->bySport(Sport::NFL->value),
             'NHL' => $q->bySport(Sport::NHL->value),
             'high' => $q->byConfidence(ConfidenceTier::High->value),
@@ -258,6 +259,7 @@ class ActiveFlags extends Component
         return [
             'all' => $this->baseActive()->count(),
             'MLB' => $this->baseActive()->bySport(Sport::MLB->value)->count(),
+            'NBA' => $this->baseActive()->bySport(Sport::NBA->value)->count(),
             'NFL' => $this->baseActive()->bySport(Sport::NFL->value)->count(),
             'NHL' => $this->baseActive()->bySport(Sport::NHL->value)->count(),
             'high' => $this->baseActive()->byConfidence(ConfidenceTier::High->value)->count(),

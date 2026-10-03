@@ -195,22 +195,26 @@
     $sport     = strtoupper((string) $this->sport);
     $isNfl     = $sport === 'NFL';
     $isNhl     = $sport === 'NHL';
+    $isNba     = $sport === 'NBA';
     $isMlb     = $sport === 'MLB';
     $dayTitle  = $this->slateDayTitle;
 
     $topPicksSubtitle = match ($sport) {
         'NFL'   => 'Most likely to score a TD',
         'NHL'   => 'Most likely to score a goal',
+        'NBA'   => 'Most likely to score the first basket',
         default => 'Most likely to home run',
     };
     $topPicksRankedBy = match ($sport) {
         'NFL'   => 'Ranked by TD Score',
         'NHL'   => 'Ranked by Goal Score',
+        'NBA'   => 'Ranked by NBA Score',
         default => 'Ranked by HR Score',
     };
     $emptyBodyLabel = match ($sport) {
         'NFL'   => 'No games on the NFL slate.',
         'NHL'   => 'No games on the NHL slate.',
+        'NBA'   => 'No games on the NBA slate.',
         default => 'No games on the slate.',
     };
     $emptyHintLabel = $isMlb ? 'Check back tomorrow.' : 'Check back on game day.';
@@ -239,29 +243,38 @@
             $sb = is_array($p['hrScore']   ?? null) ? $p['hrScore']
                 : (is_array($p['tdScore']  ?? null) ? $p['tdScore']
                 : (is_array($p['goalScore']?? null) ? $p['goalScore']
-                : []));
+                : (is_array($p['nbaScore']?? null) ? $p['nbaScore']
+                : [])));
             $s = $sb['score'] ?? null;
             if (is_numeric($s) && ($topScore === null || $s > $topScore)) { $topScore = (int) $s; }
             if (($sb['tier'] ?? null) === 'elite')         { $eliteCount++; }
             if (($sb['pitcherTag'] ?? null) === 'ATTACK')  { $mlbAttackCount++; }
             if (($sb['defenseTag'] ?? null) === 'ATTACK')  { $nflAttackCount++; }
             if (($sb['goalieTag']  ?? null) === 'ATTACK')  { $nhlAttackCount++; }
+            // NBA has no "ATTACK matchup" surface in v1 (no opponent
+            // DRtg integration), so this tile shows the starter count
+            // instead — the equivalent "edge you'd fade the public on".
+            if (($sb['startingLineup'] ?? null) === true)  { $nbaAttackCount = ($nbaAttackCount ?? 0) + 1; }
         }
     }
+    $nbaAttackCount = $nbaAttackCount ?? 0;
 
     $matchupCount = match ($sport) {
         'NFL'   => $nflAttackCount,
         'NHL'   => $nhlAttackCount,
+        'NBA'   => $nbaAttackCount,
         default => $mlbAttackCount,
     };
     $matchupSub = match ($sport) {
         'NFL'   => 'Defense: ATTACK',
         'NHL'   => 'Goalie: ATTACK',
+        'NBA'   => 'Rotation: STARTER',
         default => 'Pitcher: ATTACK',
     };
     $slateLabel = match ($sport) {
         'NFL'   => 'NFL slate',
         'NHL'   => 'NHL slate',
+        'NBA'   => 'NBA slate',
         default => 'MLB slate',
     };
 
@@ -539,6 +552,8 @@
                             // Tailwind's default palette.
                             $pickTier = $topPick['hrScore']['tier']
                                       ?? $topPick['tdScore']['tier']
+                                      ?? $topPick['goalScore']['tier']
+                                      ?? $topPick['nbaScore']['tier']
                                       ?? 'watch';
 
                             $tierKey = match (true) {
@@ -616,6 +631,8 @@
                                                 <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                             @elseif($isNhl)
                                                 <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                            @elseif($isNba)
+                                                <x-nba-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                             @else
                                                 <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                             @endif
@@ -626,6 +643,8 @@
                                         <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                     @elseif($isNhl)
                                         <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                    @elseif($isNba)
+                                        <x-nba-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                     @else
                                         <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
                                     @endif
@@ -670,6 +689,8 @@
                         <x-nfl-game-header-card :game="$game" />
                     @elseif($isNhl)
                         <x-nhl-game-header-card :game="$game" />
+                    @elseif($isNba)
+                        <x-nba-game-header-card :game="$game" />
                     @else
                         <x-game-header-card :game="$game" />
                     @endif
@@ -702,6 +723,8 @@
                                         <x-td-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
                                     @elseif($isNhl)
                                         <x-nhl-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
+                                    @elseif($isNba)
+                                        <x-nba-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
                                     @else
                                         <x-hr-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
                                     @endif

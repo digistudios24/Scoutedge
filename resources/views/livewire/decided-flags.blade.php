@@ -120,7 +120,7 @@
          ================================================================ --}}
     <div class="overflow-x-auto -mx-6 px-6">
         <div class="flex items-center gap-2 min-w-max">
-            @foreach (['all' => 'All', 'MLB' => 'MLB', 'NFL' => 'NFL', 'NHL' => 'NHL'] as $key => $label)
+            @foreach (['all' => 'All', 'MLB' => 'MLB', 'NBA' => 'NBA', 'NFL' => 'NFL', 'NHL' => 'NHL'] as $key => $label)
                 <x-filter-chip
                     :active="$sportFilter === $key"
                     wire:click="setSportFilter('{{ $key }}')"

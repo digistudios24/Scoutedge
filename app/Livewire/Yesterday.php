@@ -39,7 +39,7 @@ class Yesterday extends Component
 
     public function setSport(string $sport): void
     {
-        $this->sport = in_array($sport, ['mlb', 'nfl', 'nhl'], true) ? $sport : 'mlb';
+        $this->sport = in_array($sport, ['mlb', 'nba', 'nfl', 'nhl'], true) ? $sport : 'mlb';
         unset($this->picks, $this->stats, $this->rolling7dRate);
     }
 

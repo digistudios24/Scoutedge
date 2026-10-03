@@ -1,0 +1,599 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\NbaTodaySlate;
+
+use App\Dtos\NbaPlayerProfile;
+use App\Services\Scoring\NbaScoreService;
+use App\Support\CacheSchema;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * NbaTodaySlateService — assembles tonight's NBA slate for the owner-
+ * facing /today page. Mirrors NhlTodaySlateService in shape so the
+ * Livewire layer renders four sports with the same card structure.
+ *
+ * Market
+ * ------
+ *   First Basket is the primary pick type. 20+ points is a secondary
+ *   attribute surfaced on each pick card. Rationale: first-basket is a
+ *   differentiated, less-efficient market where the public pool
+ *   mis-prices starters.
+ *
+ * Data source
+ * -----------
+ *   NBA has no "statsapi.nba.com" equivalent; we use ESPN's hidden API,
+ *   the same reliability tier as NflTodaySlateService:
+ *     · Schedule   : site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=YYYYMMDD
+ *     · Roster     : site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/{teamId}/roster
+ *     · Overview   : site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/{id}/overview
+ *   Free, no auth, same cache-first discipline.
+ *
+ * Cache
+ * -----
+ *   2h for the overall slate per date; 6h per-player profile. All DTOs
+ *   round-trip through Wireable so Livewire snapshot caching is safe.
+ *
+ * Fail-soft
+ * ---------
+ *   Every HTTP boundary is wrapped. A dead ESPN endpoint collapses the
+ *   affected game or player to an empty slot — slateFor() never throws
+ *   upward. Today::rawSlate() has its own fail-soft outer layer on top.
+ */
+class NbaTodaySlateService
+{
+    private const SCHEDULE_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
+    private const TEAM_URL     = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams';
+    private const OVERVIEW_URL = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes';
+
+    private const TIMEOUT    = 8;
+    private const CACHE_TTL  = 7200;   // 2h
+    private const PLAYER_TTL = 21600;  // 6h
+    private const ROSTER_TTL = 86400;  // 24h
+
+    /** Pool chunk size — ESPN handles 12 concurrent cleanly. */
+    private const POOL_CHUNK = 12;
+
+    /** Top-N rotation players surfaced per game. */
+    private const PLAYERS_PER_GAME = 8;
+
+    public function __construct(
+        private readonly NbaScoreService $scoreService,
+    ) {}
+
+    /**
+     * Return the slate for the target date (defaults to today). Cached
+     * 2h per date so repeated /today loads don't re-fetch.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function slateFor(?CarbonImmutable $now = null): array
+    {
+        $tz = config('app.timezone');
+        $target = $now ?? CarbonImmutable::now($tz);
+        $dateStr = $target->toDateString();
+
+        $cacheKey = CacheSchema::key('nba.today_slate', $dateStr);
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
+            try {
+                return $this->buildSlate($target);
+            } catch (Throwable $e) {
+                Log::warning('NbaTodaySlateService: buildSlate failed', [
+                    'date'  => $target->toDateString(),
+                    'error' => $e->getMessage(),
+                ]);
+                return [];
+            }
+        });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildSlate(CarbonImmutable $target): array
+    {
+        $games = $this->fetchSchedule($target);
+        if ($games === []) {
+            return [];
+        }
+
+        $assembled = [];
+        foreach ($games as $game) {
+            $built = $this->buildGame($game);
+            if ($built !== null) {
+                $assembled[] = $built;
+            }
+        }
+
+        $this->assignMedals($assembled);
+        return $assembled;
+    }
+
+    /**
+     * Hit ESPN's scoreboard for the target date. Returns the normalized
+     * game list; empty when the schedule has no games or the fetch fails.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchSchedule(CarbonImmutable $target): array
+    {
+        try {
+            $response = Http::timeout(self::TIMEOUT)
+                ->acceptJson()
+                ->get(self::SCHEDULE_URL, ['dates' => $target->format('Ymd')]);
+        } catch (Throwable $e) {
+            Log::info('NbaTodaySlateService: schedule HTTP failed', [
+                'date'  => $target->toDateString(),
+                'error' => $e->getMessage(),
+            ]);
+            return [];
+        }
+
+        if (! $response->successful()) {
+            return [];
+        }
+
+        $body = $response->json();
+        if (! is_array($body)) {
+            return [];
+        }
+
+        $tz = config('app.timezone');
+        $out = [];
+        foreach ($body['events'] ?? [] as $event) {
+            $comp = $event['competitions'][0] ?? null;
+            if (! is_array($comp)) {
+                continue;
+            }
+
+            $home = null;
+            $away = null;
+            foreach ($comp['competitors'] ?? [] as $c) {
+                $side = $c['homeAway'] ?? '';
+                if ($side === 'home') {
+                    $home = $c;
+                } elseif ($side === 'away') {
+                    $away = $c;
+                }
+            }
+            if ($home === null || $away === null) {
+                continue;
+            }
+
+            $homeCode = strtoupper((string) ($home['team']['abbreviation'] ?? ''));
+            $awayCode = strtoupper((string) ($away['team']['abbreviation'] ?? ''));
+            $homeId   = (int) ($home['team']['id'] ?? 0);
+            $awayId   = (int) ($away['team']['id'] ?? 0);
+            if ($homeCode === '' || $awayCode === '' || $homeId <= 0 || $awayId <= 0) {
+                continue;
+            }
+
+            // Vegas total — ESPN exposes it on comp.odds[0].overUnder when
+            // the feed carries pre-game odds. Null-safe.
+            $total = null;
+            $spread = null;
+            $odds = $comp['odds'][0] ?? null;
+            if (is_array($odds)) {
+                $total  = isset($odds['overUnder']) && is_numeric($odds['overUnder']) ? (float) $odds['overUnder'] : null;
+                $spread = isset($odds['spread'])    && is_numeric($odds['spread'])    ? (float) $odds['spread']    : null;
+            }
+
+            // Kickoff time → ET.
+            $gameTime = '';
+            $gameDate = $target->toDateString();
+            $dateIso  = (string) ($event['date'] ?? '');
+            if ($dateIso !== '') {
+                try {
+                    $tip = CarbonImmutable::parse($dateIso)->setTimezone($tz);
+                    $gameTime = $tip->format('H:i');
+                    $gameDate = $tip->toDateString();
+                } catch (Throwable) {
+                    // keep defaults
+                }
+            }
+
+            $out[] = [
+                'game_id'          => (int) ($event['id'] ?? 0),
+                'game_time'        => $gameTime,
+                'game_date'        => $gameDate,
+                'venue'            => (string) ($comp['venue']['fullName'] ?? ''),
+                'home_team'        => $homeCode,
+                'away_team'        => $awayCode,
+                'home_team_espn_id'=> $homeId,
+                'away_team_espn_id'=> $awayId,
+                'vegas_total'      => $total,
+                'vegas_spread'     => $spread,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Build a single game — scores every rotation player on both teams
+     * and returns the top-N combined. Null when neither roster loads.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function buildGame(array $game): ?array
+    {
+        $homeCode = (string) $game['home_team'];
+        $awayCode = (string) $game['away_team'];
+        $homeId   = (int) $game['home_team_espn_id'];
+        $awayId   = (int) $game['away_team_espn_id'];
+
+        $homeRoster = $this->fetchRoster($homeId, $homeCode);
+        $awayRoster = $this->fetchRoster($awayId, $awayCode);
+        if ($homeRoster === [] && $awayRoster === []) {
+            return null;
+        }
+
+        // Pre-warm every needed profile in one pooled pass.
+        $allIds = [];
+        foreach ($homeRoster as $p) { $allIds[] = (int) $p['nba_id']; }
+        foreach ($awayRoster as $p) { $allIds[] = (int) $p['nba_id']; }
+        $profiles = $this->fetchPlayerProfilesBatch($allIds, $homeRoster, $awayRoster);
+
+        // Mark top-5 by minutes-per-game per team as probable starters.
+        $this->flagStarters($profiles, $homeRoster);
+        $this->flagStarters($profiles, $awayRoster);
+
+        // Team-implied pace proxy from Vegas total.
+        //   NBA baseline total ~228, pace ~100. Each 10 points above/
+        //   below shifts the pace proxy by ~2 possessions. A 240-total
+        //   game projects ~102 pace; a 220-total projects ~98. This is
+        //   deliberately a shallow signal — we don't model minutes or
+        //   turnover rate here, we just feed the scorer a directional
+        //   hint. Null when ESPN didn't ship a total.
+        $pace = null;
+        if (is_numeric($game['vegas_total'] ?? null)) {
+            $pace = round(100.0 + ((float) $game['vegas_total'] - 228.0) * 0.2, 1);
+        }
+
+        $scored = [];
+        foreach ($homeRoster as $p) {
+            $row = $this->scoreOne($p, $profiles, true, $awayCode, $pace);
+            if ($row !== null) { $scored[] = $row; }
+        }
+        foreach ($awayRoster as $p) {
+            $row = $this->scoreOne($p, $profiles, false, $homeCode, $pace);
+            if ($row !== null) { $scored[] = $row; }
+        }
+
+        // Sort by composite DESC, take top-N combined across both teams.
+        usort($scored, fn ($a, $b) => (int) ($b['nbaScore']['score'] ?? 0) <=> (int) ($a['nbaScore']['score'] ?? 0));
+        $players = array_slice($scored, 0, self::PLAYERS_PER_GAME);
+
+        return [
+            'game_id'            => (int) $game['game_id'],
+            'game_time'          => (string) $game['game_time'],
+            'game_date'          => (string) $game['game_date'],
+            'venue'              => (string) $game['venue'],
+            'home_team'          => $homeCode,
+            'away_team'          => $awayCode,
+            'home_team_espn_id'  => $homeId,
+            'away_team_espn_id'  => $awayId,
+            'vegas_total'        => $game['vegas_total'] ?? null,
+            'vegas_spread'       => $game['vegas_spread'] ?? null,
+            'implied_pace'       => $pace,
+            'players'            => $players,
+        ];
+    }
+
+    /**
+     * Mark the top-5 rotation players (by MPG) on this team as starters
+     * in the shared profile map. v1 proxy — ESPN doesn't publish a
+     * confirmed lineup until ~15 min before tip.
+     *
+     * @param  array<int, ?NbaPlayerProfile>  $profiles
+     * @param  array<int, array<string, mixed>> $roster
+     */
+    private function flagStarters(array &$profiles, array $roster): void
+    {
+        $withMpg = [];
+        foreach ($roster as $p) {
+            $id = (int) $p['nba_id'];
+            $prof = $profiles[$id] ?? null;
+            if ($prof instanceof NbaPlayerProfile && $prof->minutesPerGame !== null) {
+                $withMpg[$id] = $prof->minutesPerGame;
+            }
+        }
+        arsort($withMpg);
+        $top = array_slice(array_keys($withMpg), 0, 5);
+        foreach ($top as $id) {
+            $existing = $profiles[$id];
+            if (! $existing instanceof NbaPlayerProfile) {
+                continue;
+            }
+            $profiles[$id] = new NbaPlayerProfile(
+                nbaId:          $existing->nbaId,
+                name:           $existing->name,
+                team:           $existing->team,
+                position:       $existing->position,
+                ppg:            $existing->ppg,
+                fgaPerGame:     $existing->fgaPerGame,
+                minutesPerGame: $existing->minutesPerGame,
+                usageRate:      $existing->usageRate,
+                isStarter:      true,
+                headshot:       $existing->headshot,
+            );
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function scoreOne(
+        array $row,
+        array $profiles,
+        bool $isHome,
+        string $opponentCode,
+        ?float $pace,
+    ): ?array {
+        $id = (int) $row['nba_id'];
+        $profile = $profiles[$id] ?? null;
+        if (! $profile instanceof NbaPlayerProfile) {
+            return null;
+        }
+
+        // Rotation gate — anyone averaging under 15 mpg almost never
+        // scores the opening basket. Skip rather than render a card
+        // the user has to mentally cut themselves.
+        if ($profile->minutesPerGame !== null && $profile->minutesPerGame < 15.0) {
+            return null;
+        }
+
+        $score = $this->scoreService->compute(
+            player:             $profile,
+            isHome:             $isHome,
+            teamImpliedPace:    $pace,
+            recentFirstBaskets: null, // v2 — needs per-game first-basket mining
+        );
+
+        return [
+            'name'       => $profile->name,
+            'nba_id'     => $id,
+            'team'       => $profile->team,
+            'position'   => $profile->position,
+            'is_home'    => $isHome,
+            'opponent'   => $opponentCode,
+            'headshot'   => $profile->headshot,
+            'ppg'        => $profile->ppg,
+            'fga_per_game' => $profile->fgaPerGame,
+            'minutes_per_game' => $profile->minutesPerGame,
+            'usage_rate' => $profile->usageRate,
+            'is_starter' => $profile->isStarter,
+            'nbaScore'   => [
+                'score'                  => $score->score,
+                'tier'                   => $score->tier,
+                'medal'                  => $score->medal,
+                'firstBasketProbPercent' => $score->firstBasketProbPercent,
+                'twentyPointProb'        => $score->twentyPointProb,
+                'startingLineup'         => $score->startingLineup,
+                'breakdown'              => $score->breakdown,
+            ],
+        ];
+    }
+
+    /**
+     * Fetch a team's current roster via ESPN. 24h cache — the roster
+     * endpoint moves on trades + two-way call-ups, not daily.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchRoster(int $teamEspnId, string $teamCode): array
+    {
+        $key = CacheSchema::key('nba.roster', $teamEspnId);
+        return Cache::remember($key, self::ROSTER_TTL, function () use ($teamEspnId, $teamCode) {
+            try {
+                $response = Http::timeout(self::TIMEOUT)
+                    ->acceptJson()
+                    ->get(self::TEAM_URL.'/'.$teamEspnId.'/roster');
+            } catch (Throwable $e) {
+                Log::info('NbaTodaySlateService: roster HTTP failed', [
+                    'team'  => $teamCode,
+                    'error' => $e->getMessage(),
+                ]);
+                return [];
+            }
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            $body = $response->json();
+            if (! is_array($body)) {
+                return [];
+            }
+
+            $out = [];
+            foreach ($body['athletes'] ?? [] as $athlete) {
+                $id = (int) ($athlete['id'] ?? 0);
+                if ($id <= 0) {
+                    continue;
+                }
+                $pos = (string) ($athlete['position']['abbreviation'] ?? '');
+                $out[] = [
+                    'nba_id'   => $id,
+                    'name'     => (string) ($athlete['displayName'] ?? ''),
+                    'position' => $pos !== '' ? strtoupper($pos) : '',
+                    'team'     => strtoupper($teamCode),
+                ];
+            }
+            return $out;
+        });
+    }
+
+    /**
+     * Build the NbaPlayerProfile for each id in a pooled request.
+     * Chunks of 12 so ESPN handles us cleanly. 6h cache per profile —
+     * season averages barely move inside a day.
+     *
+     * @param  array<int, int>  $ids
+     * @param  array<int, array<string, mixed>>  $homeRoster
+     * @param  array<int, array<string, mixed>>  $awayRoster
+     * @return array<int, ?NbaPlayerProfile>
+     */
+    private function fetchPlayerProfilesBatch(array $ids, array $homeRoster, array $awayRoster): array
+    {
+        $ids = array_values(array_unique($ids));
+        $result = [];
+        $needFetch = [];
+
+        foreach ($ids as $id) {
+            $key = CacheSchema::key('nba.player.profile', $id);
+            if (Cache::has($key)) {
+                $result[$id] = Cache::get($key);
+                continue;
+            }
+            $needFetch[] = $id;
+        }
+
+        // Index roster rows by id so each fetched athlete lands with the
+        // right team + name + position without a second scan.
+        $rosterIndex = [];
+        foreach ([$homeRoster, $awayRoster] as $roster) {
+            foreach ($roster as $r) {
+                $rosterIndex[(int) $r['nba_id']] = $r;
+            }
+        }
+
+        foreach (array_chunk($needFetch, self::POOL_CHUNK) as $chunk) {
+            try {
+                $responses = Http::pool(function (Pool $pool) use ($chunk) {
+                    $reqs = [];
+                    foreach ($chunk as $id) {
+                        $reqs[] = $pool->as("p:{$id}")
+                            ->timeout(self::TIMEOUT)
+                            ->acceptJson()
+                            ->get(self::OVERVIEW_URL.'/'.$id.'/overview');
+                    }
+                    return $reqs;
+                });
+            } catch (Throwable $e) {
+                Log::warning('NbaTodaySlateService: profile pool failed', [
+                    'count' => count($chunk),
+                    'error' => $e->getMessage(),
+                ]);
+                foreach ($chunk as $id) {
+                    $result[$id] = null;
+                }
+                continue;
+            }
+
+            foreach ($chunk as $id) {
+                $resp = $responses["p:{$id}"] ?? null;
+                $meta = $rosterIndex[$id] ?? null;
+                $profile = $this->assembleProfile($id, $resp, is_array($meta) ? $meta : []);
+                Cache::put(
+                    CacheSchema::key('nba.player.profile', $id),
+                    $profile,
+                    self::PLAYER_TTL,
+                );
+                $result[$id] = $profile;
+            }
+        }
+
+        return $result;
+    }
+
+    private function assembleProfile(int $id, mixed $resp, array $rosterMeta): ?NbaPlayerProfile
+    {
+        if (! $resp instanceof Response || ! $resp->successful()) {
+            return null;
+        }
+        $body = $resp->json();
+        if (! is_array($body)) {
+            return null;
+        }
+
+        // ESPN's overview endpoint ships `statistics.splits[0].stats` as
+        // an ordered array keyed by a parallel labels array. We walk
+        // `labels` to map name → index then pluck PPG / FGA / MPG.
+        $labels = $body['statistics']['labels'] ?? [];
+        $stats  = $body['statistics']['splits'][0]['stats'] ?? [];
+        if (! is_array($labels) || ! is_array($stats) || $labels === [] || $stats === []) {
+            // Fall back to roster-only shell so the row still renders.
+            return new NbaPlayerProfile(
+                nbaId:          $id,
+                name:           (string) ($rosterMeta['name'] ?? ''),
+                team:           (string) ($rosterMeta['team'] ?? ''),
+                position:       (string) ($rosterMeta['position'] ?? ''),
+                ppg:            null,
+                fgaPerGame:     null,
+                minutesPerGame: null,
+                usageRate:      null,
+                isStarter:      false,
+                headshot:       'https://a.espncdn.com/i/headshots/nba/players/full/'.$id.'.png',
+            );
+        }
+
+        $pluck = function (string $wanted) use ($labels, $stats): ?float {
+            foreach ($labels as $i => $label) {
+                if (strcasecmp((string) $label, $wanted) === 0 && isset($stats[$i])) {
+                    $v = $stats[$i];
+                    return is_numeric($v) ? (float) $v : null;
+                }
+            }
+            return null;
+        };
+
+        $ppg = $pluck('PTS');
+        $fga = $pluck('FGA');
+        $mpg = $pluck('MIN');
+        $usage = $pluck('USG%') ?? $pluck('USG');
+
+        return new NbaPlayerProfile(
+            nbaId:          $id,
+            name:           (string) ($rosterMeta['name'] ?? ''),
+            team:           (string) ($rosterMeta['team'] ?? ''),
+            position:       (string) ($rosterMeta['position'] ?? ''),
+            ppg:            $ppg,
+            fgaPerGame:     $fga,
+            minutesPerGame: $mpg,
+            usageRate:      $usage,
+            isStarter:      false, // flipped later by flagStarters()
+            headshot:       'https://a.espncdn.com/i/headshots/nba/players/full/'.$id.'.png',
+        );
+    }
+
+    /**
+     * Walk the slate once; stamp gold / silver / bronze on the top three
+     * nbaScore.score cross-game. Matches the MLB / NFL / NHL podium
+     * contract.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function assignMedals(array &$slate): void
+    {
+        $ranked = [];
+        foreach ($slate as $gi => $game) {
+            foreach ($game['players'] as $pi => $p) {
+                $s = $p['nbaScore']['score'] ?? null;
+                if (! is_numeric($s)) {
+                    continue;
+                }
+                $ranked[] = ['gi' => $gi, 'pi' => $pi, 'score' => (int) $s];
+            }
+        }
+        usort($ranked, fn ($a, $b) => $b['score'] <=> $a['score']);
+        foreach (['gold', 'silver', 'bronze'] as $k => $medal) {
+            if (! isset($ranked[$k])) {
+                break;
+            }
+            $gi = $ranked[$k]['gi'];
+            $pi = $ranked[$k]['pi'];
+            if (isset($slate[$gi]['players'][$pi])) {
+                $slate[$gi]['players'][$pi]['nbaScore']['medal'] = $medal;
+            }
+        }
+    }
+}

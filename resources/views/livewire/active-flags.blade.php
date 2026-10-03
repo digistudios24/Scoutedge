@@ -97,6 +97,9 @@
             <x-filter-chip :active="$filter === 'NHL'" wire:click="setFilter('NHL')">
                 NHL &middot; {{ $this->filterCounts['NHL'] }}
             </x-filter-chip>
+            <x-filter-chip :active="$filter === 'NBA'" wire:click="setFilter('NBA')">
+                NBA &middot; {{ $this->filterCounts['NBA'] }}
+            </x-filter-chip>
             <x-filter-chip :active="$filter === 'high'" wire:click="setFilter('high')">
                 High &middot; {{ $this->filterCounts['high'] }}
             </x-filter-chip>

@@ -45,6 +45,16 @@ return [
          | FEATURE_DAILY_DIGEST=false and the scheduled command no-ops).
          */
         'daily_digest' => filter_var(env('FEATURE_DAILY_DIGEST', true), FILTER_VALIDATE_BOOLEAN),
+
+        /*
+         | nba_slate — NBA First-Basket + 20+ Points surface on /today.
+         | Default ON: this is a user-facing new sport, not a dark-ship
+         | experiment. The env override exists only as an emergency
+         | kill switch if ESPN's NBA stack goes sideways mid-season
+         | (set FEATURE_NBA_SLATE=false and the chip bar hides the
+         | NBA tab + the scheduler no-ops the warm/snapshot/grade).
+         */
+        'nba_slate' => filter_var(env('FEATURE_NBA_SLATE', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
 ];

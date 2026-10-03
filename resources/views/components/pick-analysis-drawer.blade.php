@@ -13,8 +13,10 @@
     $hasTd   = is_array($item['tdScore'] ?? null);
     $hasHr   = is_array($item['hrScore'] ?? null);
     $hasGoal = is_array($item['goalScore'] ?? null);
-    $isNhl   = $hasGoal && ! $hasTd && ! $hasHr;
-    $isNfl   = $hasTd && ! $hasHr && ! $hasGoal;
+    $hasNba  = is_array($item['nbaScore'] ?? null);
+    $isNhl   = $hasGoal && ! $hasTd && ! $hasHr && ! $hasNba;
+    $isNba   = $hasNba && ! $hasTd && ! $hasHr && ! $hasGoal;
+    $isNfl   = $hasTd && ! $hasHr && ! $hasGoal && ! $hasNba;
     if ($hasTd && $hasHr) {
         // Both present — resolve by pick position (NFL rows never have
         // mlb_id, MLB rows always do).
@@ -38,7 +40,16 @@
     $nhlId    = $item['nhl_id'] ?? null;
     $nhlIdInt = is_numeric($nhlId) ? (int) $nhlId : null;
 
-    if ($isNhl) {
+    $nbaId    = $item['nba_id'] ?? null;
+    $nbaIdInt = is_numeric($nbaId) ? (int) $nbaId : null;
+
+    if ($isNba) {
+        $headshot = (string) ($item['headshot'] ?? '');
+        if ($headshot === '' && $nbaIdInt !== null) {
+            $headshot = 'https://a.espncdn.com/i/headshots/nba/players/full/'.$nbaIdInt.'.png';
+        }
+        $initials = strtoupper(mb_substr($name, 0, 1));
+    } elseif ($isNhl) {
         // NHL headshot — slate service sets 'headshot'; fall back to the
         // NHL assets CDN mug URL when absent.
         $headshot = (string) ($item['headshot'] ?? '');
@@ -58,7 +69,8 @@
     $hr        = is_array($item['hrScore'] ?? null) ? $item['hrScore'] : [];
     $td        = is_array($item['tdScore'] ?? null) ? $item['tdScore'] : [];
     $goal      = is_array($item['goalScore'] ?? null) ? $item['goalScore'] : [];
-    $scoreDto  = $isNhl ? $goal : ($isNfl ? $td : $hr);
+    $nba       = is_array($item['nbaScore'] ?? null) ? $item['nbaScore'] : [];
+    $scoreDto  = $isNba ? $nba : ($isNhl ? $goal : ($isNfl ? $td : $hr));
 
     $score     = $scoreDto['score']     ?? null;
     $tier      = $scoreDto['tier']      ?? null;
@@ -134,10 +146,10 @@
     $weather   = is_array($game['weather'] ?? null) ? $game['weather'] : null;
     $weatherNflSummary = is_string($game['weather_summary'] ?? null) ? $game['weather_summary'] : null;
 
-    $parkIndex = (! $isNfl && $homeTeam !== '')
+    $parkIndex = (! $isNfl && ! $isNhl && ! $isNba && $homeTeam !== '')
         ? \App\Data\MlbStadiums::parkHrIndex($homeTeam)
         : null;
-    $stadium   = (! $isNfl && $homeTeam !== '')
+    $stadium   = (! $isNfl && ! $isNhl && ! $isNba && $homeTeam !== '')
         ? \App\Data\MlbStadiums::findByTeamCode($homeTeam)
         : null;
     $parkName  = is_array($stadium) ? ($stadium['name'] ?? null) : null;
@@ -202,6 +214,14 @@
         }
         if ($nhlIdInt !== null && $nhlIdInt > 0) {
             $flagQuery['nhl_id'] = $nhlIdInt;
+        }
+    } elseif ($isNba) {
+        $flagQuery['sport'] = 'NBA';
+        if ($position) {
+            $flagQuery['position'] = $position;
+        }
+        if ($nbaIdInt !== null && $nbaIdInt > 0) {
+            $flagQuery['nba_id'] = $nbaIdInt;
         }
     } else {
         if ($mlbIdInt !== null && $mlbIdInt > 0) {
@@ -297,7 +317,7 @@
                     {{ strtoupper($name) }}
                 </h2>
                 <div class="mt-0.5 text-eyebrow uppercase text-text-mid tracking-widest">
-                    {{ $team }}@if($position) · {{ $position }}@endif@if(! $isNfl && ! $isNhl && $batterHand) · {{ $batterHand }}HB @endif
+                    {{ $team }}@if($position) · {{ $position }}@endif@if(! $isNfl && ! $isNhl && ! $isNba && $batterHand) · {{ $batterHand }}HB @endif
                 </div>
                 @if($medalGlyph && $medalBadge)
                     <span class="mt-2 inline-flex items-center px-2 py-0.5 rounded-r7
@@ -667,6 +687,141 @@
             @endif
         @endif
 
+        {{-- =====================================================================
+             NBA branch — minimal v1 analysis panel. First-basket + 20+ points
+             probabilities, starting-lineup pill, volume tiles, and the score
+             breakdown. Depth sections (opponent DRtg, usage trends) ship in
+             a follow-up — rendering them now would be fiction, not analysis.
+             ===================================================================== --}}
+        @if($isNba)
+            @php
+                $fbProb         = $nba['firstBasketProbPercent'] ?? null;
+                $twentyProb     = $nba['twentyPointProb']        ?? null;
+                $isStarterPill  = (bool) ($nba['startingLineup'] ?? ($item['is_starter'] ?? false));
+                $usage          = $item['usage_rate']       ?? null;
+                $fga            = $item['fga_per_game']     ?? null;
+                $mpg            = $item['minutes_per_game'] ?? null;
+                $ppgNba         = $item['ppg']              ?? null;
+                $nbaOpp         = $item['opponent']
+                                  ?? ($isHome ? ($game['away_team'] ?? null) : ($game['home_team'] ?? null));
+                $nbaVenue       = $game['venue'] ?? null;
+                $pace           = $game['implied_pace'] ?? null;
+            @endphp
+
+            {{-- Matchup card --}}
+            @if($nbaOpp || $nbaVenue || is_numeric($pace))
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Matchup</div>
+                    <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-2.5 space-y-1.5">
+                        @if($nbaOpp)
+                            <div class="text-card text-text truncate">
+                                {{ (bool) ($item['is_home'] ?? false) ? 'vs' : '@' }}
+                                <span class="font-mono">{{ $nbaOpp }}</span>
+                            </div>
+                        @endif
+                        @if($nbaVenue)
+                            <div class="text-meta text-text-mid">{{ $nbaVenue }}</div>
+                        @endif
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            @if($isStarterPill)
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                    text-nano uppercase tracking-widest font-semibold
+                                    bg-green/15 text-green border-green/30"
+                                    title="Projected starter — top-5 by minutes-per-game on team">
+                                    Starting lineup
+                                </span>
+                            @endif
+                            @if(is_numeric($pace))
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                    text-nano uppercase tracking-widest font-semibold
+                                    bg-slate-mid/60 text-text-mid border-border-soft"
+                                    title="Vegas-implied pace proxy from total — ~100 is league avg">
+                                    Pace {{ number_format((float) $pace, 1) }}
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+                </section>
+            @endif
+
+            {{-- Probabilities --}}
+            @if(is_numeric($fbProb) || is_numeric($twentyProb))
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
+                        Market Probabilities
+                        <span class="ml-1 text-text-dim normal-case tracking-normal"
+                              title="First-basket probability is a usage-weighted proxy — we don't model the opening tip. 20+ Pts projects from minutes × PPG × role.">
+                            · proxy
+                        </span>
+                    </div>
+                    <div class="grid gap-2" style="grid-template-columns: repeat({{ (int) is_numeric($fbProb) + (int) is_numeric($twentyProb) }}, minmax(0, 1fr));">
+                        @if(is_numeric($fbProb))
+                            <div class="rounded-r10 border border-border-soft bg-slate/40 px-2.5 py-3 text-center">
+                                <div class="text-nano uppercase tracking-widest text-text-dim">First Basket</div>
+                                <div class="mt-1 font-mono text-mono-xl text-green leading-none">{{ number_format((float) $fbProb, 1) }}%</div>
+                                <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">
+                                    Fair {{ \App\Support\MoneylineMath::probabilityToAmericanOdds(((float) $fbProb) / 100.0) }}
+                                </div>
+                            </div>
+                        @endif
+                        @if(is_numeric($twentyProb))
+                            <div class="rounded-r10 border border-border-soft bg-slate/40 px-2.5 py-3 text-center">
+                                <div class="text-nano uppercase tracking-widest text-text-dim">20+ Points</div>
+                                <div class="mt-1 font-mono text-mono-xl text-text leading-none">{{ number_format((float) $twentyProb, 1) }}%</div>
+                                <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">O 19.5</div>
+                            </div>
+                        @endif
+                    </div>
+                </section>
+            @endif
+
+            {{-- Volume tiles --}}
+            @php
+                $nbaTiles = [];
+                if (is_numeric($ppgNba)) { $nbaTiles[] = ['label' => 'PPG', 'value' => number_format((float) $ppgNba, 1), 'sub' => 'per game']; }
+                if (is_numeric($fga))    { $nbaTiles[] = ['label' => 'FGA', 'value' => number_format((float) $fga, 1),    'sub' => 'per game']; }
+                if (is_numeric($mpg))    { $nbaTiles[] = ['label' => 'MIN', 'value' => number_format((float) $mpg, 1),    'sub' => 'per game']; }
+                if (is_numeric($usage))  { $nbaTiles[] = ['label' => 'USG', 'value' => number_format((float) $usage, 1).'%', 'sub' => 'usage']; }
+            @endphp
+            @if($nbaTiles !== [])
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Volume &amp; Role</div>
+                    <div class="grid gap-2" style="grid-template-columns: repeat({{ count($nbaTiles) }}, minmax(0, 1fr));">
+                        @foreach($nbaTiles as $tile)
+                            <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                                <div class="text-nano uppercase tracking-widest text-text-dim">{{ $tile['label'] }}</div>
+                                <div class="mt-1 font-mono text-mono-lg text-text leading-none">{{ $tile['value'] }}</div>
+                                <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">{{ $tile['sub'] }}</div>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
+            {{-- Breakdown --}}
+            @if($breakdown !== [])
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Breakdown</div>
+                    <ul class="rounded-r10 border border-border-soft bg-slate/40 divide-y divide-border-soft">
+                        @foreach($breakdown as $row)
+                            @php
+                                $label = is_array($row) ? (string) ($row['label'] ?? '') : '';
+                                $delta = is_array($row) ? ($row['delta'] ?? null) : null;
+                            @endphp
+                            @if($label !== '')
+                                <li class="flex items-center justify-between px-3 py-2">
+                                    <span class="text-meta text-text-strong">{{ $label }}</span>
+                                    <span class="font-mono text-mono-sm {{ is_numeric($delta) && (float) $delta > 0 ? 'text-green' : ((float) ($delta ?? 0) < 0 ? 'text-red' : 'text-text-mid') }}">
+                                        {{ $fmtDelta($delta) }}
+                                    </span>
+                                </li>
+                            @endif
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+        @endif
+
         {{-- Home Plate Umpire — MLB branch. Dark-shippable: the service
              returns null when the `features.mlb_umpire_panel` flag is OFF,
              and the slate payload carries `umpire: null`, so this entire
@@ -675,7 +830,7 @@
              (which is NFL-only today, so effectively "at the bottom of
              the MLB panel"). --}}
         @php
-            $umpire = (! $isNfl && ! $isNhl && is_array($game['umpire'] ?? null))
+            $umpire = (! $isNfl && ! $isNhl && ! $isNba && is_array($game['umpire'] ?? null))
                 ? $game['umpire']
                 : null;
             $umpireFlagEnabled = (bool) config('scoutedge.features.mlb_umpire_panel', false);
@@ -700,7 +855,7 @@
         @endphp
 
         {{-- Matchup — MLB branch. --}}
-        @if(! $isNfl && ! $isNhl)
+        @if(! $isNfl && ! $isNhl && ! $isNba)
             @if($oppPitcher || $awayTeam !== '' || $weather)
                 <section class="mb-4">
                     <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Matchup</div>
@@ -840,7 +995,7 @@
 
         {{-- Pitcher arsenal (MLB only — NFL has no analogue with the
              current NflTodaySlateService payload; skip entirely for NFL). --}}
-        @if(! $isNfl && ! $isNhl && $arsenalPitches !== [])
+        @if(! $isNfl && ! $isNhl && ! $isNba && $arsenalPitches !== [])
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
                     Pitcher Arsenal
@@ -1064,7 +1219,7 @@
         @endif
 
         {{-- Recent form — MLB branch. --}}
-        @if(! $isNfl && ! $isNhl && $recentHr !== null)
+        @if(! $isNfl && ! $isNhl && ! $isNba && $recentHr !== null)
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form — Last 10 Games</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3">
@@ -1087,7 +1242,7 @@
         {{-- Splits — MLB only. TdScore doesn't carry per-position
              TDs-allowed detail today (aggregate rank renders in the matchup
              pill), so the NFL branch omits this section entirely. --}}
-        @if(! $isNfl && ! $isNhl && $splitOps !== null)
+        @if(! $isNfl && ! $isNhl && ! $isNba && $splitOps !== null)
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Splits — This Season</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 font-mono text-meta text-text">

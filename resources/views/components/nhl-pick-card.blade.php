@@ -247,6 +247,15 @@
         </div>
     @endif
 
+    {{-- The Read — two-line templated commentary. Only populated on
+         the top-5 picks per sport; silently absent elsewhere. --}}
+    @if (! empty($item['read']))
+        <div class="mt-2 flex flex-col gap-1 text-nano text-text-mid italic px-1" aria-label="Daily read">
+            <div>{{ $item['read']['volume_line'] }}</div>
+            <div>{{ $item['read']['context_line'] }}</div>
+        </div>
+    @endif
+
     {{-- Action row --}}
     <div class="mt-4 flex items-center justify-between gap-2">
         <button

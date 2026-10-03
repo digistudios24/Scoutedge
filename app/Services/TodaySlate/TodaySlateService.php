@@ -19,6 +19,8 @@ use App\Services\MlbLineupService;
 use App\Services\PitcherArsenalService;
 use App\Services\PlayerStatsService;
 use App\Services\Probability\ProbabilityEngine;
+use App\Services\Reads\CareerBaselineService;
+use App\Services\Reads\ReadGeneratorService;
 use App\Services\RecentFormService;
 use App\Services\Scoring\HrScoreService;
 use App\Services\WeatherService;
@@ -112,6 +114,8 @@ class TodaySlateService
         private readonly MlbLineupService $lineupService,
         private readonly VegasImpliedService $vegas,
         private readonly UmpireProfileService $umpire,
+        private readonly CareerBaselineService $careerBaseline,
+        private readonly ReadGeneratorService $readGenerator,
     ) {
     }
 
@@ -376,9 +380,90 @@ class TodaySlateService
             ];
         }
 
+        $this->attachReads($slate);
         $this->assignMedals($slate);
 
         return $slate;
+    }
+
+    /**
+     * Attach the two-line Daily Read strip to the top-5 picks across the
+     * slate (ranked by hrScore.score DESC). For MLB the volume line
+     * compares recent HRs (last 10 games via hrScore.recentHr) against
+     * SEASON HR totals pulled by CareerBaselineService — matches the
+     * hand-written "N HR last 10, M season" shape Daniel uses.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function attachReads(array &$slate): void
+    {
+        $ranked = [];
+        $impliedList = [];
+        foreach ($slate as $gi => $game) {
+            foreach ($game['players'] as $pi => $p) {
+                $hr = $p['hrScore']['score'] ?? null;
+                if (is_numeric($hr)) {
+                    $ranked[] = ['gi' => $gi, 'pi' => $pi, 'score' => (int) $hr];
+                }
+                if (is_numeric($p['team_implied'] ?? null)) {
+                    $impliedList[] = (float) $p['team_implied'];
+                }
+            }
+        }
+        if ($ranked === []) {
+            return;
+        }
+        usort($ranked, static fn ($a, $b) => $b['score'] <=> $a['score']);
+        $top5 = array_slice($ranked, 0, 5);
+
+        $ids = [];
+        foreach ($top5 as $r) {
+            $id = $slate[$r['gi']]['players'][$r['pi']]['mlb_id'] ?? null;
+            if (is_numeric($id)) {
+                $ids[] = (int) $id;
+            }
+        }
+        try {
+            $this->careerBaseline->warmMany('mlb', $ids);
+        } catch (Throwable $e) {
+            Log::info('TodaySlate: career-baseline warm failed', ['error' => $e->getMessage()]);
+        }
+
+        foreach ($top5 as $r) {
+            $gi = $r['gi']; $pi = $r['pi'];
+            $player = $slate[$gi]['players'][$pi];
+            $game   = $slate[$gi];
+            $id     = (int) ($player['mlb_id'] ?? 0);
+            $career = $id > 0 ? $this->careerBaseline->getCached('mlb', $id) : null;
+
+            // MLB-specific: layer the recent-10 HR count onto the baseline
+            // as `volumeCurrent` so the generator's line 1 reads
+            // "N HR last 10 games, M season".
+            if ($career !== null) {
+                $recentHr = $player['hrScore']['recentHr'] ?? null;
+                if (is_numeric($recentHr)) {
+                    $career = new \App\Dtos\CareerBaseline(
+                        sport:         $career->sport,
+                        volumeCurrent: (float) $recentHr,
+                        volumeCareer:  $career->volumeCareer,
+                        volumeLabel:   $career->volumeLabel,
+                        gamesSample:   $career->gamesSample,
+                    );
+                }
+            }
+            $spotTier = $this->readGenerator->slateSpotTier(
+                is_numeric($player['team_implied'] ?? null) ? (float) $player['team_implied'] : null,
+                $impliedList,
+            );
+            try {
+                $read = $this->readGenerator->generateFor($player, $game, 'mlb', $career, $spotTier);
+            } catch (Throwable $e) {
+                $read = null;
+            }
+            if ($read !== null) {
+                $slate[$gi]['players'][$pi]['read'] = $read;
+            }
+        }
     }
 
     /**

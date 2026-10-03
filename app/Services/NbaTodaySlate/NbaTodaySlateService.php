@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\NbaTodaySlate;
 
 use App\Dtos\NbaPlayerProfile;
+use App\Services\Reads\CareerBaselineService;
+use App\Services\Reads\ReadGeneratorService;
 use App\Services\Scoring\NbaScoreService;
 use App\Support\CacheSchema;
 use Carbon\CarbonImmutable;
@@ -66,6 +68,8 @@ class NbaTodaySlateService
 
     public function __construct(
         private readonly NbaScoreService $scoreService,
+        private readonly CareerBaselineService $careerBaseline,
+        private readonly ReadGeneratorService $readGenerator,
     ) {}
 
     /**
@@ -113,8 +117,88 @@ class NbaTodaySlateService
             }
         }
 
+        $this->attachReads($assembled);
         $this->assignMedals($assembled);
         return $assembled;
+    }
+
+    /**
+     * Attach a two-line Daily Read to the top-5 picks across the slate
+     * (ranked by nbaScore.score DESC). Synthesizes a team-implied point
+     * total from the game's vegas_total + vegas_spread so the generator's
+     * context-line heuristic reads the same across sports — NBA pick
+     * payloads don't carry `team_implied` on the player row.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function attachReads(array &$slate): void
+    {
+        $ranked = [];
+        $impliedList = [];
+        foreach ($slate as $gi => $game) {
+            // Synthesize per-side implied totals from Vegas total + spread.
+            // Convention: `vegas_spread` is home spread (negative = home
+            // favored). home_implied = total/2 - spread/2 ; away = + spread/2.
+            $homeImp = null; $awayImp = null;
+            if (is_numeric($game['vegas_total'] ?? null) && is_numeric($game['vegas_spread'] ?? null)) {
+                $total  = (float) $game['vegas_total'];
+                $spread = (float) $game['vegas_spread'];
+                $homeImp = round($total / 2 - $spread / 2, 1);
+                $awayImp = round($total / 2 + $spread / 2, 1);
+            }
+            foreach ($game['players'] as $pi => $p) {
+                $s = $p['nbaScore']['score'] ?? null;
+                if (is_numeric($s)) {
+                    $ranked[] = [
+                        'gi'       => $gi,
+                        'pi'       => $pi,
+                        'score'    => (int) $s,
+                        'implied'  => ($p['is_home'] ?? false) ? $homeImp : $awayImp,
+                    ];
+                }
+            }
+            if ($homeImp !== null) { $impliedList[] = $homeImp; }
+            if ($awayImp !== null) { $impliedList[] = $awayImp; }
+        }
+        if ($ranked === []) {
+            return;
+        }
+        usort($ranked, static fn ($a, $b) => $b['score'] <=> $a['score']);
+        $top5 = array_slice($ranked, 0, 5);
+
+        $ids = [];
+        foreach ($top5 as $r) {
+            $id = $slate[$r['gi']]['players'][$r['pi']]['nba_id'] ?? null;
+            if (is_numeric($id)) {
+                $ids[] = (int) $id;
+            }
+        }
+        try {
+            $this->careerBaseline->warmMany('nba', $ids);
+        } catch (Throwable $e) {
+            Log::info('NbaTodaySlate: career-baseline warm failed', ['error' => $e->getMessage()]);
+        }
+
+        foreach ($top5 as $r) {
+            $gi = $r['gi']; $pi = $r['pi'];
+            $player = $slate[$gi]['players'][$pi];
+            $player['team_implied'] = $r['implied']; // local copy only
+            $game   = $slate[$gi];
+            $id     = (int) ($player['nba_id'] ?? 0);
+            $career = $id > 0 ? $this->careerBaseline->getCached('nba', $id) : null;
+            $spotTier = $this->readGenerator->slateSpotTier(
+                is_numeric($r['implied']) ? (float) $r['implied'] : null,
+                $impliedList,
+            );
+            try {
+                $read = $this->readGenerator->generateFor($player, $game, 'nba', $career, $spotTier);
+            } catch (Throwable $e) {
+                $read = null;
+            }
+            if ($read !== null) {
+                $slate[$gi]['players'][$pi]['read'] = $read;
+            }
+        }
     }
 
     /**

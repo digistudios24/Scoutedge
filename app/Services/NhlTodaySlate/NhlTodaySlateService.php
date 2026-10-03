@@ -13,6 +13,8 @@ use App\Services\Betting\VegasImpliedService;
 use App\Services\Nhl\NhlLineChemistryService;
 use App\Services\Nhl\NhlPowerPlayUnitsService;
 use App\Services\NhlRecentFormService;
+use App\Services\Reads\CareerBaselineService;
+use App\Services\Reads\ReadGeneratorService;
 use App\Services\Scoring\GoalScoreService;
 use App\Support\CacheSchema;
 use Carbon\CarbonImmutable;
@@ -79,6 +81,8 @@ class NhlTodaySlateService
         private readonly NhlRecentFormService $recentForm,
         private readonly NhlLineChemistryService $lineChemistry,
         private readonly NhlPowerPlayUnitsService $powerPlayUnits,
+        private readonly CareerBaselineService $careerBaseline,
+        private readonly ReadGeneratorService $readGenerator,
     ) {}
 
     /**
@@ -143,8 +147,75 @@ class NhlTodaySlateService
             }
         }
 
+        $this->attachReads($assembled);
         $this->assignMedals($assembled);
         return $assembled;
+    }
+
+    /**
+     * Attach a two-line "The Read" strip to the top-5 picks across the
+     * whole slate (ranked by goalScore.score DESC). Pre-warms the career
+     * baselines for every surviving player in one pooled pass so the hot
+     * read path never issues HTTP. Fails soft — a missing career entry
+     * yields a null read and the card silently omits the strip.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function attachReads(array &$slate): void
+    {
+        // Rank every scored skater across the slate.
+        $ranked = [];
+        $impliedList = [];
+        foreach ($slate as $gi => $game) {
+            foreach ($game['players'] as $pi => $p) {
+                $s = $p['goalScore']['score'] ?? null;
+                if (is_numeric($s)) {
+                    $ranked[] = ['gi' => $gi, 'pi' => $pi, 'score' => (int) $s];
+                }
+                if (is_numeric($p['team_implied'] ?? null)) {
+                    $impliedList[] = (float) $p['team_implied'];
+                }
+            }
+        }
+        if ($ranked === []) {
+            return;
+        }
+        usort($ranked, static fn ($a, $b) => $b['score'] <=> $a['score']);
+        $top5 = array_slice($ranked, 0, 5);
+
+        // Pre-warm every top-5 player's career baseline in one pool.
+        $ids = [];
+        foreach ($top5 as $r) {
+            $id = $slate[$r['gi']]['players'][$r['pi']]['nhl_id'] ?? null;
+            if (is_numeric($id)) {
+                $ids[] = (int) $id;
+            }
+        }
+        try {
+            $this->careerBaseline->warmMany('nhl', $ids);
+        } catch (Throwable $e) {
+            Log::info('NhlTodaySlate: career-baseline warm failed', ['error' => $e->getMessage()]);
+        }
+
+        foreach ($top5 as $r) {
+            $gi = $r['gi']; $pi = $r['pi'];
+            $player = $slate[$gi]['players'][$pi];
+            $game   = $slate[$gi];
+            $id     = (int) ($player['nhl_id'] ?? 0);
+            $career = $id > 0 ? $this->careerBaseline->getCached('nhl', $id) : null;
+            $spotTier = $this->readGenerator->slateSpotTier(
+                is_numeric($player['team_implied'] ?? null) ? (float) $player['team_implied'] : null,
+                $impliedList,
+            );
+            try {
+                $read = $this->readGenerator->generateFor($player, $game, 'nhl', $career, $spotTier);
+            } catch (Throwable $e) {
+                $read = null;
+            }
+            if ($read !== null) {
+                $slate[$gi]['players'][$pi]['read'] = $read;
+            }
+        }
     }
 
     /**

@@ -16,6 +16,8 @@ use App\Services\Nfl\NflDefenseEpaService;
 use App\Services\Nfl\NflUsageTrendService;
 use App\Services\NflRecentFormService;
 use App\Services\NflRedZoneService;
+use App\Services\Reads\CareerBaselineService;
+use App\Services\Reads\ReadGeneratorService;
 use App\Services\Scoring\TdScoreService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Pool;
@@ -135,6 +137,8 @@ class NflTodaySlateService
         private readonly VegasImpliedService $vegas,
         private readonly NflUsageTrendService $usageTrend,
         private readonly NflDefenseEpaService $defenseEpa,
+        private readonly CareerBaselineService $careerBaseline,
+        private readonly ReadGeneratorService $readGenerator,
     ) {
     }
 
@@ -272,9 +276,79 @@ class NflTodaySlateService
             }
         }
 
+        $this->attachReads($assembled);
         $this->assignMedals($assembled);
 
         return $assembled;
+    }
+
+    /**
+     * Attach the two-line Daily Read to the top-5 picks across the slate
+     * (ranked by tdScore.score DESC). Mirrors the NHL/NBA/MLB attach shape
+     * so the pick card renders the same strip across sports. Fail-soft:
+     * career-baseline failures leave the read null and the card silently
+     * omits the strip.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function attachReads(array &$slate): void
+    {
+        $ranked = [];
+        $impliedList = [];
+        foreach ($slate as $gi => $game) {
+            foreach ($game['players'] as $pi => $p) {
+                $td = $p['tdScore']['score'] ?? null;
+                if (is_numeric($td)) {
+                    $ranked[] = ['gi' => $gi, 'pi' => $pi, 'score' => (int) $td];
+                }
+                if (is_numeric($p['team_implied'] ?? null)) {
+                    $impliedList[] = (float) $p['team_implied'];
+                }
+            }
+        }
+        if ($ranked === []) {
+            return;
+        }
+        usort($ranked, static fn ($a, $b) => $b['score'] <=> $a['score']);
+        $top5 = array_slice($ranked, 0, 5);
+
+        $ids = [];
+        $positions = [];
+        foreach ($top5 as $r) {
+            $id  = $slate[$r['gi']]['players'][$r['pi']]['espn_id'] ?? null;
+            $pos = $slate[$r['gi']]['players'][$r['pi']]['position'] ?? null;
+            if (is_numeric($id)) {
+                $ids[] = (int) $id;
+                if (is_string($pos) && $pos !== '') {
+                    $positions[(int) $id] = $pos;
+                }
+            }
+        }
+        try {
+            $this->careerBaseline->warmMany('nfl', $ids, $positions);
+        } catch (Throwable $e) {
+            Log::info('NflTodaySlate: career-baseline warm failed', ['error' => $e->getMessage()]);
+        }
+
+        foreach ($top5 as $r) {
+            $gi = $r['gi']; $pi = $r['pi'];
+            $player = $slate[$gi]['players'][$pi];
+            $game   = $slate[$gi];
+            $id     = (int) ($player['espn_id'] ?? 0);
+            $career = $id > 0 ? $this->careerBaseline->getCached('nfl', $id) : null;
+            $spotTier = $this->readGenerator->slateSpotTier(
+                is_numeric($player['team_implied'] ?? null) ? (float) $player['team_implied'] : null,
+                $impliedList,
+            );
+            try {
+                $read = $this->readGenerator->generateFor($player, $game, 'nfl', $career, $spotTier);
+            } catch (Throwable $e) {
+                $read = null;
+            }
+            if ($read !== null) {
+                $slate[$gi]['players'][$pi]['read'] = $read;
+            }
+        }
     }
 
     /**

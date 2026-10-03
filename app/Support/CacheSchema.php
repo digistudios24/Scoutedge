@@ -24,6 +24,18 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v22 — 2026-10-03 · Daily Reads lands. Slate payloads now carry an
+     *                      optional `read` block on the top-5 picks per
+     *                      sport (`volume_line` + `context_line`). A new
+     *                      CareerBaselineService writes 7-day cached
+     *                      CareerBaseline DTOs under read.career.{sport}.*
+     *                      which the ReadGeneratorService consumes during
+     *                      slate assembly. Stale v21 slates would miss
+     *                      the key on the pick-card's read-strip guard
+     *                      and the rehydrated CareerBaseline would carry
+     *                      no shape; the bump invalidates in one pass so
+     *                      first owner visit after rollout renders the
+     *                      new strip and warms the career caches.
      *   v21 — 2026-10-03 · The Odds API free-tier integration lands. Edge
      *                      Board rows now carry a resolved book name +
      *                      American odds via OddsApiClient's event/odds
@@ -110,7 +122,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v21';
+    public const VERSION = 'v22';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

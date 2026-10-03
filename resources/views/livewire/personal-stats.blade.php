@@ -630,6 +630,134 @@
             </section>
         @endif
 
+        {{-- =============================================================
+             MY PATTERNS · factor-combo hit rates on the user's own log.
+
+             Strategic surface. Rudebets sells projections (one number per
+             player, same for everyone). ScoutEdge mines THIS user's log
+             for which 2-3 factor COMBINATIONS they personally hit on and
+             which ones they personally fade. A projection-based rival
+             structurally cannot copy it — they have no user log.
+
+             Combos never cross sports; min sample 5; top-5 each side.
+             Hidden when neither side has qualifying combos (early-log
+             state); showing stale/empty bars here would undermine the
+             whole premise.
+             ============================================================= --}}
+        @php
+            $patterns     = $this->myPatterns;
+            $hotPatterns  = $patterns['hot']  ?? [];
+            $coldPatterns = $patterns['cold'] ?? [];
+            $hasPatterns  = $hotPatterns !== [] || $coldPatterns !== [];
+
+            // Sport chip colors — mirror the existing /today sport
+            // palette so the chip reads consistently with every other
+            // sport badge in the app.
+            $sportChip = [
+                'MLB' => ['bg' => 'rgba(0,255,135,0.08)',  'fg' => '#00FF87', 'bd' => 'rgba(0,255,135,0.25)'],
+                'NFL' => ['bg' => 'rgba(255,176,0,0.08)',  'fg' => '#FFB000', 'bd' => 'rgba(255,176,0,0.25)'],
+                'NHL' => ['bg' => 'rgba(136,153,187,0.1)', 'fg' => '#8899BB', 'bd' => 'rgba(136,153,187,0.3)'],
+            ];
+
+            // One readable chip-stack line per row ("hitter's park + wind out + warm weather").
+            $comboLabel = function (array $combo): string {
+                $parts = [];
+                foreach ($combo as $entry) {
+                    $parts[] = \App\Services\Patterns\PatternMiningService::labelFor((string) ($entry['factor'] ?? ''));
+                }
+                return implode(' + ', $parts);
+            };
+        @endphp
+
+        @if($hasPatterns)
+            <section class="mt-6 rounded-r14 border border-border-soft bg-slate/50 p-5"
+                     aria-label="My patterns — factor combo hit rates">
+                {{-- Header --}}
+                <div class="mb-4">
+                    <div class="font-mono text-[10px] text-text-dim tracking-[0.16em] uppercase">
+                        The Scouting Log · Patterns
+                    </div>
+                    <h2 class="mt-1 text-[19px] md:text-[22px] font-semibold tracking-tight text-text">
+                        The combinations you actually win on
+                    </h2>
+                    <p class="mt-1 text-meta text-text-mid max-w-lg">
+                        Factor combos from your logged flags, {{ $range }} days.
+                        {{ \App\Services\Patterns\PatternMiningService::MIN_SAMPLE }}-flag minimum per combo — anything less is noise.
+                    </p>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-4">
+                    {{-- Hot combos --}}
+                    <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                        <div class="font-mono text-[10px] text-green tracking-[0.14em] uppercase mb-3">
+                            Keep going on these
+                        </div>
+                        @forelse($hotPatterns as $row)
+                            @php $chip = $sportChip[$row['sport']] ?? ['bg' => 'rgba(255,255,255,0.05)', 'fg' => '#B8C0D0', 'bd' => 'rgba(255,255,255,0.08)']; @endphp
+                            <div class="flex items-center gap-2 py-2 border-b border-border-soft/50 last:border-0">
+                                <span class="shrink-0 inline-flex items-center font-mono text-nano font-semibold tracking-[0.1em] uppercase px-1.5 py-0.5 rounded"
+                                      style="background: {{ $chip['bg'] }}; color: {{ $chip['fg'] }}; border: 1px solid {{ $chip['bd'] }};">
+                                    {{ $row['sport'] }}
+                                </span>
+                                <span class="flex-1 min-w-0 text-meta text-text truncate" title="{{ $comboLabel($row['combo']) }}">
+                                    {{ $comboLabel($row['combo']) }}
+                                </span>
+                                <span class="font-mono text-mono-sm text-green w-11 text-right">
+                                    {{ number_format($row['rate'] * 100, 0) }}%
+                                </span>
+                                <span class="font-mono text-nano text-text-dim w-12 text-right tabular-nums">
+                                    {{ $row['hits'] }}/{{ $row['decided'] }}
+                                </span>
+                            </div>
+                        @empty
+                            <div class="text-nano uppercase tracking-widest text-text-dim">
+                                No hot combos clear the sample bar yet.
+                            </div>
+                        @endforelse
+                    </div>
+
+                    {{-- Cold combos --}}
+                    <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                        <div class="font-mono text-[10px] text-red tracking-[0.14em] uppercase mb-3">
+                            Fade yourself here
+                        </div>
+                        @forelse($coldPatterns as $row)
+                            @php $chip = $sportChip[$row['sport']] ?? ['bg' => 'rgba(255,255,255,0.05)', 'fg' => '#B8C0D0', 'bd' => 'rgba(255,255,255,0.08)']; @endphp
+                            <div class="flex items-center gap-2 py-2 border-b border-border-soft/50 last:border-0">
+                                <span class="shrink-0 inline-flex items-center font-mono text-nano font-semibold tracking-[0.1em] uppercase px-1.5 py-0.5 rounded"
+                                      style="background: {{ $chip['bg'] }}; color: {{ $chip['fg'] }}; border: 1px solid {{ $chip['bd'] }};">
+                                    {{ $row['sport'] }}
+                                </span>
+                                <span class="flex-1 min-w-0 text-meta text-text truncate" title="{{ $comboLabel($row['combo']) }}">
+                                    {{ $comboLabel($row['combo']) }}
+                                </span>
+                                <span class="font-mono text-mono-sm text-red w-11 text-right">
+                                    {{ number_format($row['rate'] * 100, 0) }}%
+                                </span>
+                                <span class="font-mono text-nano text-text-dim w-12 text-right tabular-nums">
+                                    {{ $row['hits'] }}/{{ $row['decided'] }}
+                                </span>
+                            </div>
+                        @empty
+                            <div class="text-nano uppercase tracking-widest text-text-dim">
+                                No cold combos clear the sample bar yet.
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            </section>
+        @else
+            <section class="mt-6 rounded-r14 border border-dashed border-border-soft bg-slate/30 p-5 text-center"
+                     aria-label="My patterns — not enough data yet">
+                <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase">
+                    The Scouting Log · Patterns
+                </div>
+                <p class="mt-2 text-meta text-text-mid max-w-md mx-auto">
+                    Not enough patterns yet — this sharpens as you log more flags.
+                </p>
+            </section>
+        @endif
+
         {{-- ===================================================================
              ENGINE CALIBRATION — a separate proof surface, SIBLING to the CLV +
              Streak row above (not a child of that grid, which caused a squashed

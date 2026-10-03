@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Services\FlagService;
+use App\Services\Patterns\PatternMiningService;
 use App\Services\Stats\BankrollTrendService;
 use App\Services\Stats\EngineCalibrationService;
 use Livewire\Attributes\Computed;
@@ -83,6 +84,7 @@ class PersonalStats extends Component
             $this->engineByRank,
             $this->bankroll,
             $this->bankrollTrend,
+            $this->myPatterns,
         );
     }
 
@@ -340,6 +342,23 @@ class PersonalStats extends Component
     public function bankrollTrend(): array
     {
         return app(BankrollTrendService::class)->timeseries(auth()->user(), $this->range);
+    }
+
+    /**
+     * "My Patterns" — factor-combo hit rates mined from the user's own
+     * decided flag log. The strategic moat surface: a Rudebets-style
+     * projection competitor cannot copy this because they have no user
+     * log to mine. Fail-soft via the service.
+     *
+     * @return array{
+     *   hot:  array<int, array{sport:string, combo:array<int, array{factor:string, value:mixed}>, hits:int, decided:int, rate:float}>,
+     *   cold: array<int, array{sport:string, combo:array<int, array{factor:string, value:mixed}>, hits:int, decided:int, rate:float}>
+     * }
+     */
+    #[Computed]
+    public function myPatterns(): array
+    {
+        return app(PatternMiningService::class)->mine(auth()->user(), $this->range);
     }
 
     public function render()

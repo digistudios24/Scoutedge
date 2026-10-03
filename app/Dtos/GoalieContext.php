@@ -21,6 +21,13 @@ use Livewire\Wireable;
  *                       TARGET  : .896 - .905
  *                       NEUTRAL : .906 - .919
  *                       AVOID   : ≥ .920 (elite, bets fade)
+ *   · isBackToBack  — true when this goalie also appeared in a game the
+ *                     prior calendar day. The 2nd-in-2-nights sv% dip is
+ *                     a known, actionable edge the public pool doesn't
+ *                     price in; GoalScoreService nudges the opposing
+ *                     skater +4 and the drawer surfaces a B2B pill.
+ *                     Null when we couldn't check (schedule fetch
+ *                     missed) — treat as "unknown", not false.
  */
 final class GoalieContext implements Wireable
 {
@@ -30,6 +37,7 @@ final class GoalieContext implements Wireable
         public readonly ?float $savePct,
         public readonly ?float $goalsAgainst,
         public readonly string $tag = 'NEUTRAL',
+        public readonly ?bool $isBackToBack = null,
     ) {}
 
     public static function tagFor(?float $savePct): string
@@ -53,6 +61,7 @@ final class GoalieContext implements Wireable
             'savePct'      => $this->savePct,
             'goalsAgainst' => $this->goalsAgainst,
             'tag'          => $this->tag,
+            'isBackToBack' => $this->isBackToBack,
         ];
     }
 
@@ -64,6 +73,7 @@ final class GoalieContext implements Wireable
             savePct:      isset($value['savePct']) ? (float) $value['savePct'] : null,
             goalsAgainst: isset($value['goalsAgainst']) ? (float) $value['goalsAgainst'] : null,
             tag:          (string) ($value['tag'] ?? 'NEUTRAL'),
+            isBackToBack: isset($value['isBackToBack']) ? (bool) $value['isBackToBack'] : null,
         );
     }
 }

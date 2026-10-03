@@ -24,6 +24,11 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v15 — 2026-10-02 · NHL xG context + goalie B2B fatigue flag.
+     *                      SkaterProfile gains xgPerGame / xgPerShot /
+     *                      xgSampleGames; GoalieContext gains
+     *                      isBackToBack. Cached DTOs without those
+     *                      properties would crash on hydrate.
      *   v14 — 2026-10-02 · NflUsageTrend lands; slate payload gains a
      *                      `usage_trend` block per NFL player (snap +
      *                      target share, L3 vs season).
@@ -49,7 +54,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v14';
+    public const VERSION = 'v15';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

@@ -165,7 +165,7 @@
 
             {{-- vs Opposing goalie line --}}
             @if($oppGoalie && ($oppGoalie['name'] ?? null))
-                <div class="mt-2 flex items-center gap-2">
+                <div class="mt-2 flex flex-wrap items-center gap-2">
                     <span class="text-nano uppercase tracking-widest text-text-dim">vs</span>
                     <span class="text-meta text-text-strong truncate">
                         {{ $oppGoalie['name'] }}
@@ -179,6 +179,13 @@
                            : 'text-text-mid border-border-soft bg-slate-mid/60') }}">
                         {{ $oppGoalie['tag'] }}
                     </span>
+                    @if(($oppGoalie['isBackToBack'] ?? null) === true)
+                        <span class="inline-flex items-center px-1.5 rounded-r7 border text-nano font-semibold
+                                     bg-amber/15 text-amber border-amber/40"
+                              title="Opposing goalie started yesterday — fatigued on back-to-back nights">
+                            B2B
+                        </span>
+                    @endif
                 </div>
             @elseif($opponent)
                 <div class="mt-2 flex items-center gap-2">

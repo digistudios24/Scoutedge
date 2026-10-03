@@ -21,6 +21,14 @@ use Livewire\Wireable;
  *   · ppTime       — power-play TOI / game in seconds; derived into a
  *                    ppRole (PP1 / PP2 / none) by the scorer
  *   · gamesPlayed  — denominator for the per-game rates
+ *   · xgPerGame    — rolling expected goals / game (shot quality × volume).
+ *                    Null when NHL StatsAPI doesn't ship xG for this
+ *                    season / player yet — treat as "unknown", not zero.
+ *   · xgPerShot    — xG per shot taken; isolates shot quality from volume.
+ *                    Null when upstream doesn't expose it.
+ *   · xgSampleGames— games counted in the xG rolling window (gate the
+ *                    drawer tiles on >= 5 so single-game noise doesn't
+ *                    leak into the UI).
  */
 final class SkaterProfile implements Wireable
 {
@@ -34,35 +42,44 @@ final class SkaterProfile implements Wireable
         public readonly ?float $ppTime,
         public readonly int $gamesPlayed,
         public readonly ?string $headshot = null,
+        public readonly ?float $xgPerGame = null,
+        public readonly ?float $xgPerShot = null,
+        public readonly ?int $xgSampleGames = null,
     ) {}
 
     public function toLivewire(): array
     {
         return [
-            'nhlId'        => $this->nhlId,
-            'name'         => $this->name,
-            'team'         => $this->team,
-            'position'     => $this->position,
-            'goalsPerGame' => $this->goalsPerGame,
-            'shotsPerGame' => $this->shotsPerGame,
-            'ppTime'       => $this->ppTime,
-            'gamesPlayed'  => $this->gamesPlayed,
-            'headshot'     => $this->headshot,
+            'nhlId'         => $this->nhlId,
+            'name'          => $this->name,
+            'team'          => $this->team,
+            'position'      => $this->position,
+            'goalsPerGame'  => $this->goalsPerGame,
+            'shotsPerGame'  => $this->shotsPerGame,
+            'ppTime'        => $this->ppTime,
+            'gamesPlayed'   => $this->gamesPlayed,
+            'headshot'      => $this->headshot,
+            'xgPerGame'     => $this->xgPerGame,
+            'xgPerShot'     => $this->xgPerShot,
+            'xgSampleGames' => $this->xgSampleGames,
         ];
     }
 
     public static function fromLivewire($value): self
     {
         return new self(
-            nhlId:        (int) ($value['nhlId'] ?? 0),
-            name:         (string) ($value['name'] ?? ''),
-            team:         (string) ($value['team'] ?? ''),
-            position:     (string) ($value['position'] ?? ''),
-            goalsPerGame: isset($value['goalsPerGame']) ? (float) $value['goalsPerGame'] : null,
-            shotsPerGame: isset($value['shotsPerGame']) ? (float) $value['shotsPerGame'] : null,
-            ppTime:       isset($value['ppTime']) ? (float) $value['ppTime'] : null,
-            gamesPlayed:  (int) ($value['gamesPlayed'] ?? 0),
-            headshot:     $value['headshot'] ?? null,
+            nhlId:         (int) ($value['nhlId'] ?? 0),
+            name:          (string) ($value['name'] ?? ''),
+            team:          (string) ($value['team'] ?? ''),
+            position:      (string) ($value['position'] ?? ''),
+            goalsPerGame:  isset($value['goalsPerGame']) ? (float) $value['goalsPerGame'] : null,
+            shotsPerGame:  isset($value['shotsPerGame']) ? (float) $value['shotsPerGame'] : null,
+            ppTime:        isset($value['ppTime']) ? (float) $value['ppTime'] : null,
+            gamesPlayed:   (int) ($value['gamesPlayed'] ?? 0),
+            headshot:      $value['headshot'] ?? null,
+            xgPerGame:     isset($value['xgPerGame']) ? (float) $value['xgPerGame'] : null,
+            xgPerShot:     isset($value['xgPerShot']) ? (float) $value['xgPerShot'] : null,
+            xgSampleGames: isset($value['xgSampleGames']) ? (int) $value['xgSampleGames'] : null,
         );
     }
 }

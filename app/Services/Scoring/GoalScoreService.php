@@ -119,6 +119,40 @@ final class GoalScoreService
                     'delta' => $goalieDelta,
                 ];
             }
+
+            // Goalie B2B fatigue — a goalie on their 2nd game in 2 nights
+            // historically bleeds ~30pp of save%. Public pools don't
+            // price this in, so bump the opposing skater +4.
+            if ($opposingGoalie->isBackToBack === true) {
+                $score += 4;
+                $breakdown[] = [
+                    'label' => 'Goalie fatigue',
+                    'detail' => 'B2B start',
+                    'delta' => 4,
+                ];
+            }
+        }
+
+        // --- xG / game context ---
+        // Rudebets markets expected-goals as a core signal; a skater
+        // generating >= 0.6 xG/g is a shot-quality monster worth +4,
+        // while <= 0.2 is low-danger volume → -3. Null (upstream didn't
+        // ship the field) applies no delta.
+        if ($skater->xgPerGame !== null) {
+            $xgDelta = 0;
+            if ($skater->xgPerGame >= 0.6) {
+                $xgDelta = 4;
+            } elseif ($skater->xgPerGame <= 0.2) {
+                $xgDelta = -3;
+            }
+            if ($xgDelta !== 0) {
+                $score += $xgDelta;
+                $breakdown[] = [
+                    'label'  => 'Expected goals',
+                    'detail' => number_format((float) $skater->xgPerGame, 2).' xG/g',
+                    'delta'  => $xgDelta,
+                ];
+            }
         }
 
         // --- Vegas implied team-goal context ---

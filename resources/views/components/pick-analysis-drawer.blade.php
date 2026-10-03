@@ -384,6 +384,20 @@
                 $ppRole      = $goal['ppRole'] ?? null;
                 $shotsPg     = $goal['shotsPerGame'] ?? null;
                 $recentG     = $goal['recentGoals'] ?? null;
+
+                // xG — service surfaces three fields on the player row; only
+                // render tiles when the sample is large enough to trust
+                // (>= 5 games) and both rate fields present.
+                $xgPerGame     = $item['xg_per_game']     ?? null;
+                $xgPerShot     = $item['xg_per_shot']     ?? null;
+                $xgSampleGames = $item['xg_sample_games'] ?? null;
+                $showXg = is_numeric($xgSampleGames) && (int) $xgSampleGames >= 5
+                       && (is_numeric($xgPerGame) || is_numeric($xgPerShot));
+
+                // B2B — opposing goalie fatigue pill. Read the slate's
+                // isBackToBack flag on the goalie block; null = unknown,
+                // only render the pill on an unambiguous true.
+                $goalieB2B = is_array($oppGoalie) ? ($oppGoalie['isBackToBack'] ?? null) : null;
             @endphp
             @if($oppGoalie || $nhlOpponent)
                 <section class="mb-4">
@@ -405,12 +419,22 @@
                         @if($nhlVenue)
                             <div class="text-meta text-text-mid">{{ $nhlVenue }}</div>
                         @endif
-                        @if($goalieTag !== 'NEUTRAL')
-                            <div>
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
-                                    text-nano uppercase tracking-widest font-semibold {{ $goalieTagClasses }}">
-                                    {{ $goalieTag }} goalie
-                                </span>
+                        @if($goalieTag !== 'NEUTRAL' || $goalieB2B === true)
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if($goalieTag !== 'NEUTRAL')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                        text-nano uppercase tracking-widest font-semibold {{ $goalieTagClasses }}">
+                                        {{ $goalieTag }} goalie
+                                    </span>
+                                @endif
+                                @if($goalieB2B === true)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                        text-nano uppercase tracking-widest font-semibold
+                                        bg-amber/15 text-amber border-amber/40"
+                                        title="Opposing goalie started yesterday — fatigued on back-to-back nights">
+                                        B2B
+                                    </span>
+                                @endif
                             </div>
                         @endif
                         @if($ppRole)
@@ -427,10 +451,18 @@
             @endif
 
             {{-- NHL volume + recent form tiles --}}
-            @if(is_numeric($shotsPg) || $recentG !== null)
+            @if(is_numeric($shotsPg) || $recentG !== null || $showXg)
+                @php
+                    $nhlTileCount = (int) is_numeric($shotsPg)
+                                  + (int) ($recentG !== null)
+                                  + ($showXg ? ((int) is_numeric($xgPerGame) + (int) is_numeric($xgPerShot)) : 0);
+                    // Keep the 2-col layout until we have 3+ tiles, then
+                    // bump to a flexible grid so the row stays balanced.
+                    $nhlTileCols = $nhlTileCount >= 3 ? $nhlTileCount : 2;
+                @endphp
                 <section class="mb-4">
                     <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Volume &amp; Form</div>
-                    <div class="grid gap-2 grid-cols-2">
+                    <div class="grid gap-2" style="grid-template-columns: repeat({{ $nhlTileCols }}, minmax(0, 1fr));">
                         @if(is_numeric($shotsPg))
                             <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
                                 <div class="text-nano uppercase tracking-widest text-text-dim">Shots</div>
@@ -443,6 +475,20 @@
                                 <div class="text-nano uppercase tracking-widest text-text-dim">Recent</div>
                                 <div class="mt-1 font-mono text-mono-lg text-text leading-none">{{ (int) $recentG }} G</div>
                                 <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">L5</div>
+                            </div>
+                        @endif
+                        @if($showXg && is_numeric($xgPerGame))
+                            <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                                <div class="text-nano uppercase tracking-widest text-text-dim">xG</div>
+                                <div class="mt-1 font-mono text-mono-lg text-text leading-none">{{ number_format((float) $xgPerGame, 2) }}</div>
+                                <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">per game</div>
+                            </div>
+                        @endif
+                        @if($showXg && is_numeric($xgPerShot))
+                            <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                                <div class="text-nano uppercase tracking-widest text-text-dim">xG</div>
+                                <div class="mt-1 font-mono text-mono-lg text-text leading-none">{{ number_format((float) $xgPerShot, 3) }}</div>
+                                <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">per shot</div>
                             </div>
                         @endif
                     </div>

@@ -283,11 +283,15 @@
                                     @if ($row->headshot)
                                         <img src="{{ $row->headshot }}"
                                              alt=""
-                                             class="w-7 h-7 rounded-full border border-border-soft bg-slate object-cover"
+                                             width="28"
+                                             height="28"
+                                             style="width:28px;height:28px;flex:none;"
+                                             class="w-7 h-7 rounded-full border border-border-soft bg-slate object-cover shrink-0"
                                              loading="lazy"
                                              aria-hidden="true">
                                     @else
-                                        <div class="w-7 h-7 rounded-full border border-border-soft bg-slate grid place-items-center font-mono text-[10px] text-text-dim"
+                                        <div style="width:28px;height:28px;flex:none;"
+                                             class="w-7 h-7 rounded-full border border-border-soft bg-slate grid place-items-center font-mono text-[10px] text-text-dim shrink-0"
                                              aria-hidden="true">
                                             {{ strtoupper(mb_substr($row->player_name, 0, 1)) }}
                                         </div>

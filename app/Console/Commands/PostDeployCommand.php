@@ -31,6 +31,9 @@ class PostDeployCommand extends Command
 
     public function handle(): int
     {
+        $this->line('→ migrate --force (idempotent; no-op when nothing pending)');
+        $this->safeCall('migrate', ['--force' => true]);
+
         $this->line('→ publish Livewire assets');
         $this->safeCall('vendor:publish', ['--tag' => 'livewire:assets', '--force' => true]);
 

@@ -19,15 +19,25 @@ use Throwable;
  * BUDGET DISCIPLINE
  * =============================================================================
  * The free tier gives us 500 credits per month. After that, every call returns
- * 429. One credit is spent per `markets × regions × events_affected`:
+ * 429. CORRECTED CREDIT MATH (as of 2026-10-03, after a full-budget burn):
  *
- *   · /v4/sports/<key>/events                       1 credit per sport refresh
- *   · /v4/sports/<key>/events/<id>/odds             1 credit per market × event
+ *   · /v4/sports                                        1 credit (one-off)
+ *   · /v4/sports/<key>/events                           1 credit per sport refresh
+ *   · /v4/sports/<key>/events/<id>/odds (game markets)  1 credit per market × event
+ *   · /v4/sports/<key>/events/<id>/odds (player props)  10 credits per market × event
  *
- * At ~20-30 credits per full-slate refresh, two refreshes/day lives under 500.
- * The hard circuit breaker in `isConfigured()` trips when `creditsRemaining()`
- * drops under `odds_api.min_credits_warn * (budget_floor_ratio)` — concretely,
- * 20 credits — so we fail-safe BEFORE a 429 bill.
+ * Our target markets (`player_anytime_td`, `player_goal_scorer_anytime`,
+ * `batter_home_runs`, `player_first_basket_scorer`, `player_points`) are ALL
+ * player props = 10 credits/fetch. A single full-slate warm across 4 sports
+ * with ~50 events total costs ~500 credits — the entire monthly budget in
+ * one run.
+ *
+ * Scheduler runs WEEKLY (not daily) on Saturdays. Budget plan: ~200
+ * credits/month of scheduled warms, ~300 credits/month headroom for manual
+ * owner refreshes. The hard circuit breaker in `isConfigured()` still trips
+ * when `creditsRemaining()` drops below `odds_api.min_credits_warn` — but
+ * one bad batch can still race the breaker (headers only arrive AFTER the
+ * response), so the real safety net is the weekly cadence.
  *
  * =============================================================================
  * CACHING

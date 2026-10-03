@@ -190,14 +190,25 @@ Schedule::command('slate:grade --sport=nba')
     ->onOneServer()
     ->withoutOverlapping();
 
-// Edge Board odds warm — 08:30 ET so the sport slate warms at 08:00 (MLB,
-// NFL on game-day DOWs, NHL) have already fired and the event list for
-// each sport is a known quantity. One pass costs ~20-30 of the 500/month
-// free-tier credits; onFailure never retries (retrying would burn credits
-// on a known-dead endpoint). Any failure just drops the Edge Board back
-// to its "No line" rendering until the next day's warm.
+// Edge Board odds warm — WEEKLY on Saturdays at 08:30 ET.
+//
+// The Odds API free tier gives 500 credits/month. Player prop markets
+// (anytime goal / anytime TD / HR / first basket) cost 10 credits per
+// fetch, NOT 1 — a correction from the initial daily-schedule assumption.
+// A single full-slate warm = ~50 fetches × 10 credits = ~500 credits.
+// Daily = instant monthly burn-out.
+//
+// Weekly on Saturday fits the budget: Sat is the biggest slate day
+// (NFL + NHL + NBA + any remaining MLB postseason), ~50 credits used,
+// ~200 credits/month total — leaves ~300 credits of headroom for
+// occasional manual refreshes via `php artisan odds:warm` when the
+// owner wants fresh prices for a specific night.
+//
+// Between Saturdays the Edge Board renders against the warmed cache
+// (6h odds TTL), then drops back to "No line" for the picks whose
+// cached odds expired. Fine for a review tool.
 Schedule::command('odds:warm')
-    ->dailyAt('08:30')
+    ->weeklyOn(6, '08:30') // 6 = Saturday
     ->timezone(config('scoutedge.timezone'))
     ->onOneServer()
     ->withoutOverlapping()

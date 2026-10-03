@@ -126,6 +126,35 @@ class EdgeBoard extends Component
     #[Computed]
     public function rows(): array
     {
+        // Cache the heavy fan-out (266 picks × 4 slate fetches × fuzzy
+        // odds-match per row) for 60 seconds per user. Filter-chip clicks
+        // trigger a new Livewire request and would otherwise recompute from
+        // scratch every time; this collapses the hot path to a single
+        // Cache::get on every click after the first.
+        $cacheKey = \App\Support\CacheSchema::key(
+            'edge.rows',
+            (int) auth()->id(),
+            now(config('app.timezone'))->format('YmdHi'),
+        );
+
+        $rows = \Illuminate\Support\Facades\Cache::remember(
+            $cacheKey,
+            now()->addSeconds(60),
+            fn () => $this->buildRows(),
+        );
+
+        return is_array($rows) ? $rows : [];
+    }
+
+    /**
+     * The slow path — walks every sport slate + odds resolver. Only runs
+     * through rows() behind a 60-second cache. Separated so a cache-busting
+     * operation (future "refresh odds now" button) can call it directly.
+     *
+     * @return array<int, EdgeRow>
+     */
+    private function buildRows(): array
+    {
         $service  = app(EdgeComputationService::class);
         $lineShop = app(LineShoppingService::class);
 
@@ -147,11 +176,7 @@ class EdgeBoard extends Component
                         $market = $this->marketLabelFor($sport);
                         $book = $lineShop->bestPriceFor($sport, $market, $name, $team);
                     } catch (Throwable $e) {
-                        // LineShoppingService fault → treat as no-line. The
-                        // row still renders; the owner just doesn't get an
-                        // edge calculation for it. Logged below the "fail
-                        // one row, not the page" line.
-                        Log::warning('EdgeBoard::rows bestPriceFor fail-soft', [
+                        Log::warning('EdgeBoard::buildRows bestPriceFor fail-soft', [
                             'sport'  => $sport,
                             'player' => $name,
                             'ex'     => $e::class,
@@ -163,7 +188,7 @@ class EdgeBoard extends Component
                     try {
                         $all[] = $service->compute($sport, $player, $book);
                     } catch (Throwable $e) {
-                        Log::warning('EdgeBoard::rows compute fail-soft', [
+                        Log::warning('EdgeBoard::buildRows compute fail-soft', [
                             'sport'  => $sport,
                             'player' => $name,
                             'ex'     => $e::class,
@@ -175,9 +200,6 @@ class EdgeBoard extends Component
         }
 
         usort($all, function (EdgeRow $a, EdgeRow $b): int {
-            // Rows with an edge first, ordered by edge DESC. No-line rows
-            // sink to the bottom, re-ordered amongst themselves by model
-            // probability DESC so the strongest no-line picks still float.
             $av = $a->edge_percentage_points;
             $bv = $b->edge_percentage_points;
             if ($av === null && $bv === null) {

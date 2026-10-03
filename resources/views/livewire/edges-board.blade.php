@@ -96,8 +96,17 @@
 
     {{-- ====================================================
          Filter chips
+
+         wire:loading.class disables + fades the chip bar while Livewire
+         is refreshing so a quick second click doesn't queue a doubled
+         request. The computed rows() is Cache::remember'd for 60s so
+         after the first click of the session, every subsequent chip
+         press should feel near-instant.
          ==================================================== --}}
-    <div class="flex flex-col gap-3" aria-label="Edge Board filters">
+    <div class="flex flex-col gap-3 transition-opacity"
+         wire:loading.class="opacity-60 pointer-events-none"
+         wire:target="setSportFilter,setEdgeFilter,toggleHideNoLine"
+         aria-label="Edge Board filters">
 
         {{-- Sport chip row --}}
         <div class="flex flex-wrap gap-2" role="tablist" aria-label="Sport filter">
@@ -178,7 +187,19 @@
 
     {{-- ====================================================
          Rows
+
+         Inline loading indicator fires only while a filter chip call is
+         in flight. The visible rows underneath are kept in place and
+         faded; swap-flicker is gone because the row list never unmounts
+         mid-request.
          ==================================================== --}}
+    <div wire:loading.flex
+         wire:target="setSportFilter,setEdgeFilter,toggleHideNoLine"
+         class="hidden items-center gap-2 text-[11px] text-text-mid font-mono tracking-widest uppercase">
+        <div class="w-3 h-3 border-2 border-green border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
+        <span>Filtering…</span>
+    </div>
+
     @php $rows = $this->filteredRows; @endphp
 
     @if ($rows === [])

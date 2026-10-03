@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\Sport;
-use App\Services\Odds\BestPriceResolver;
 
 /**
  * LineShoppingService — quick-links helper for cross-book odds comparison.
@@ -25,7 +24,7 @@ use App\Services\Odds\BestPriceResolver;
  */
 class LineShoppingService
 {
-    public function __construct(private readonly ?BestPriceResolver $resolver = null)
+    public function __construct()
     {
     }
 
@@ -144,22 +143,17 @@ class LineShoppingService
      */
     public function bestPriceFor(string $sport, string $market, string $playerName, string $team): ?array
     {
-        unset($team); // forward-compat; current provider doesn't scope by team.
+        // No odds-feed integration — The Odds API was wired then removed on
+        // 2026-10-03 because its player-prop markets cost 10 credits each
+        // (not 1 as initially assumed), making the free tier unusable for
+        // daily refreshes. All consumers (EdgeBoard, EdgeComputationService)
+        // treat null as "no line available," which is the honest default.
+        //
+        // If a free odds source ever surfaces, re-wire the integration here;
+        // nothing downstream needs to change.
+        unset($sport, $market, $playerName, $team);
 
-        $resolver = $this->resolver;
-        if ($resolver === null || ! $resolver->isConfigured()) {
-            // Missing key / tripped circuit breaker / feature off → "no line"
-            // path (same visible behaviour as before the integration landed).
-            return null;
-        }
-
-        $sportKey = strtoupper(trim($sport));
-        $name = trim($playerName);
-        if ($name === '') {
-            return null;
-        }
-
-        return $resolver->resolve($sportKey, $name, $market);
+        return null;
     }
 
     private function normalizeSport(string $sport): string

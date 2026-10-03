@@ -156,10 +156,10 @@
             <span>Matchups</span>
         </a>
 
-        {{-- Edge Board — rank every pick across the four sports by edge
-             over the market. Sits between Matchups and History because the
-             mental loop is: plan the week (matchups) → find +EV (edges) →
-             review decided (history). Owner-only. --}}
+        {{-- Picks Board — flat cross-sport list of every pick across the four
+             sports, ranked by model probability. Sits between Matchups and
+             History because the mental loop is: plan the week (matchups) →
+             scan today's picks → review decided (history). Owner-only. --}}
         @php $isEdges = request()->routeIs('edges.index'); @endphp
         <a href="{{ route('edges.index') }}" wire:navigate
            @class([
@@ -171,7 +171,7 @@
                 <path d="M3 17l6-6 4 4 8-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                 <path d="M14 7h7v7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span>Edge Board</span>
+            <span>Picks Board</span>
         </a>
 
         {{-- History --}}

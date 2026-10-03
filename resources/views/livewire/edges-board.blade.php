@@ -84,13 +84,13 @@
          ==================================================== --}}
     <header class="flex flex-col gap-2">
         <div class="font-mono text-[10px] text-text-dim tracking-[0.18em] uppercase">
-            The Scouting Log · Edge
+            The Scouting Log · Picks
         </div>
         <h1 class="text-2xl md:text-3xl font-semibold tracking-[-0.015em] text-text">
-            Today's +EV board
+            Today's Picks Board
         </h1>
         <p class="text-text-mid text-sm max-w-xl">
-            Every pick, every sport — ranked by edge over the market.
+            Every pick across every sport, ranked by model probability. Compare to your sportsbook's line manually using each pick's Fair odds.
         </p>
     </header>
 
@@ -105,8 +105,8 @@
          ==================================================== --}}
     <div class="flex flex-col gap-3 transition-opacity"
          wire:loading.class="opacity-60 pointer-events-none"
-         wire:target="setSportFilter,setEdgeFilter,toggleHideNoLine"
-         aria-label="Edge Board filters">
+         wire:target="setSportFilter"
+         aria-label="Picks Board filters">
 
         {{-- Sport chip row --}}
         <div class="flex flex-wrap gap-2" role="tablist" aria-label="Sport filter">
@@ -130,49 +130,6 @@
             @endforeach
         </div>
 
-        {{-- Edge chip row --}}
-        <div class="flex flex-wrap gap-2" role="tablist" aria-label="Edge filter">
-            @foreach ([
-                ['all',       'All edges',           $this->summary['with_line']],
-                ['positive',  'Positive only',       $this->summary['positive']],
-                ['big',       'Big edge (≥3pp)',     $this->summary['big']],
-                ['mispriced', 'Mispricing (≥5pp)',   $this->summary['mispriced']],
-            ] as [$key, $label, $count])
-                @php $active = $edgeFilter === $key; @endphp
-                <button type="button"
-                        wire:click="setEdgeFilter('{{ $key }}')"
-                        role="tab"
-                        aria-selected="{{ $active ? 'true' : 'false' }}"
-                        data-testid="edge-chip-{{ $key }}"
-                        class="{{ $chipClass($active) }}">
-                    {{ $label }}
-                    <span class="ml-1 opacity-70">({{ $count }})</span>
-                </button>
-            @endforeach
-        </div>
-
-        {{-- No-line toggle --}}
-        <div class="flex items-center gap-3">
-            <button type="button"
-                    wire:click="toggleHideNoLine"
-                    data-testid="toggle-noline"
-                    aria-pressed="{{ $hideNoLine ? 'true' : 'false' }}"
-                    @class([
-                        'inline-flex items-center gap-2 px-3 py-1.5 rounded-r7 text-xs font-mono tracking-widest uppercase border transition-colors',
-                        'border-green/60 bg-green/[0.08] text-green'      => $hideNoLine,
-                        'border-border-soft bg-slate/40 text-text-mid hover:text-text hover:border-text-dim/50' => ! $hideNoLine,
-                    ])>
-                <span @class([
-                    'w-3 h-3 rounded-sm border',
-                    'border-green bg-green/70' => $hideNoLine,
-                    'border-text-dim bg-transparent' => ! $hideNoLine,
-                ])></span>
-                Hide "no line" picks
-            </button>
-            <span class="font-mono text-[10px] text-text-dim">
-                {{ $this->summary['no_line'] }} rows have no book price yet
-            </span>
-        </div>
     </div>
 
     {{-- ====================================================
@@ -180,9 +137,9 @@
          ==================================================== --}}
     <div class="rounded-r7 border border-border-soft bg-slate/30 p-3 md:p-4 text-[11.5px] text-text-mid leading-relaxed"
          data-testid="edge-legend">
-        <span class="text-text">Edge %</span> = Model probability − Book implied probability.
-        <span class="text-green">Positive</span> means the model thinks the pick hits more often than the book pays.
-        <span class="text-text">Kelly</span> stake uses quarter-Kelly for noise safety, capped at 5% of bankroll.
+        <span class="text-text">Model %</span> is the probability the model gives each pick to hit.
+        <span class="text-text">Fair odds</span> is what the market would need to post for that probability to break even.
+        If your sportsbook's actual line is longer than Fair, you're getting a +EV price.
     </div>
 
     {{-- ====================================================
@@ -194,7 +151,7 @@
          mid-request.
          ==================================================== --}}
     <div wire:loading.flex
-         wire:target="setSportFilter,setEdgeFilter,toggleHideNoLine"
+         wire:target="setSportFilter"
          class="hidden items-center gap-2 text-[11px] text-text-mid font-mono tracking-widest uppercase">
         <div class="w-3 h-3 border-2 border-green border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
         <span>Filtering…</span>
@@ -211,9 +168,9 @@
                     <path d="M8 12h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                 </svg>
             </div>
-            <div class="text-text font-medium">No picks match these filters</div>
+            <div class="text-text font-medium">No picks on this sport's slate</div>
             <div class="text-text-mid text-sm">
-                Try toggling "Hide no-line picks" off, or widen the edge filter to "All edges".
+                Switch to another sport chip above, or check back once lineups post.
             </div>
         </div>
     @else
@@ -247,24 +204,10 @@
                     </div>
                     <div class="mt-2 grid grid-cols-2 gap-y-1 text-[12px]">
                         <div class="text-text-dim">Model</div>
-                        <div class="text-right font-mono text-text">{{ $fmtProb($row->model_probability) }} <span class="text-text-dim">({{ $row->model_american_odds }})</span></div>
+                        <div class="text-right font-mono text-text">{{ $fmtProb($row->model_probability) }}</div>
 
-                        <div class="text-text-dim">Best book</div>
-                        <div class="text-right font-mono text-text">
-                            @if ($row->hasBookLine())
-                                {{ $row->best_book_name }} {{ $fmtOdds($row->best_book_american_odds) }}
-                            @else
-                                <span class="text-text-dim">No line</span>
-                            @endif
-                        </div>
-
-                        <div class="text-text-dim">Edge</div>
-                        <div class="text-right font-mono font-semibold {{ $edgeClass($row->edge_percentage_points) }}">
-                            {{ $fmtEdge($row->edge_percentage_points) }}
-                        </div>
-
-                        <div class="text-text-dim">Kelly</div>
-                        <div class="text-right font-mono text-text-mid">{{ $fmtKelly($row->kelly_stake_percent) }}</div>
+                        <div class="text-text-dim">Fair odds</div>
+                        <div class="text-right font-mono text-text">{{ $row->model_american_odds }}</div>
                     </div>
                 </article>
             @endforeach
@@ -279,9 +222,7 @@
                         <th class="py-2 pr-3">Player</th>
                         <th class="py-2 pr-3">Market</th>
                         <th class="py-2 pr-3 text-right">Model %</th>
-                        <th class="py-2 pr-3">Best book</th>
-                        <th class="py-2 pr-3 text-right">Edge</th>
-                        <th class="py-2 pr-0 text-right">Kelly</th>
+                        <th class="py-2 pr-0 text-right">Fair odds</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border-soft">
@@ -329,26 +270,8 @@
                                 </div>
                             </td>
                             <td class="py-2 pr-3 text-text-mid">{{ $row->market }}</td>
-                            <td class="py-2 pr-3 text-right">
-                                <div class="font-mono text-text">{{ $fmtProb($row->model_probability) }}</div>
-                                <div class="font-mono text-[10.5px] text-text-dim">{{ $row->model_american_odds }}</div>
-                            </td>
-                            <td class="py-2 pr-3">
-                                @if ($row->hasBookLine())
-                                    <div class="font-mono text-text">{{ $fmtOdds($row->best_book_american_odds) }}</div>
-                                    <div class="font-mono text-[10.5px] text-text-dim">{{ $row->best_book_name }}</div>
-                                @else
-                                    <span class="inline-flex items-center px-2 py-0.5 border rounded-r7 text-[10px] font-mono tracking-widest uppercase bg-slate/40 text-text-dim border-border-soft"
-                                          data-testid="no-line-chip">
-                                        No line
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="py-2 pr-3 text-right font-mono font-semibold {{ $edgeClass($row->edge_percentage_points) }}"
-                                data-testid="edge-cell">
-                                {{ $fmtEdge($row->edge_percentage_points) }}
-                            </td>
-                            <td class="py-2 pr-0 text-right font-mono text-text-mid">{{ $fmtKelly($row->kelly_stake_percent) }}</td>
+                            <td class="py-2 pr-3 text-right font-mono text-text">{{ $fmtProb($row->model_probability) }}</td>
+                            <td class="py-2 pr-0 text-right font-mono text-text-mid">{{ $row->model_american_odds }}</td>
                         </tr>
                     @endforeach
                 </tbody>

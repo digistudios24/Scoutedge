@@ -46,7 +46,7 @@ use Throwable;
  * already uses.
  */
 #[Layout('layouts.owner-desktop')]
-#[Title("Edge Board · ScoutEdge")]
+#[Title("Picks Board · ScoutEdge")]
 class EdgeBoard extends Component
 {
     /**
@@ -57,31 +57,7 @@ class EdgeBoard extends Component
     #[Url(as: 'sport', except: 'all')]
     public string $sportFilter = 'all';
 
-    /**
-     * Edge filter chip. 'all' shows every row, 'positive' only +edge rows,
-     * 'big' only ≥3pp, 'mispriced' only ≥5pp. The default stays 'all' so
-     * a fresh page load shows the whole slate — the owner can narrow.
-     */
-    #[Url(as: 'edge', except: 'all')]
-    public string $edgeFilter = 'all';
-
-    /**
-     * Hide rows that have no book price resolved. Default ON — without a
-     * price the whole point of the board collapses to "same list as /today",
-     * so the user has to opt-IN to see them.
-     */
-    #[Url(as: 'noline', except: true)]
-    public bool $hideNoLine = true;
-
     private const SUPPORTED_SPORT_FILTERS = ['all', 'MLB', 'NFL', 'NHL', 'NBA'];
-
-    private const SUPPORTED_EDGE_FILTERS  = ['all', 'positive', 'big', 'mispriced'];
-
-    /** Big-edge threshold (in percentage points) for the ≥3pp chip. */
-    private const BIG_EDGE_PP = 3.0;
-
-    /** Market-mispricing threshold (in percentage points) for the ≥5pp chip. */
-    private const MISPRICING_PP = 5.0;
 
     public function mount(): void
     {
@@ -95,20 +71,6 @@ class EdgeBoard extends Component
             return;
         }
         $this->sportFilter = $s;
-    }
-
-    public function setEdgeFilter(string $edge): void
-    {
-        $e = strtolower(trim($edge));
-        if (! in_array($e, self::SUPPORTED_EDGE_FILTERS, true)) {
-            return;
-        }
-        $this->edgeFilter = $e;
-    }
-
-    public function toggleHideNoLine(): void
-    {
-        $this->hideNoLine = ! $this->hideNoLine;
     }
 
     /**
@@ -233,70 +195,30 @@ class EdgeBoard extends Component
     {
         $rows = $this->rows;
 
-        if ($this->hideNoLine) {
-            $rows = array_values(array_filter($rows, fn (EdgeRow $r) => $r->hasBookLine()));
-        }
-
         if ($this->sportFilter !== 'all') {
             $target = $this->sportFilter;
             $rows = array_values(array_filter($rows, fn (EdgeRow $r) => $r->sport === $target));
-        }
-
-        if ($this->edgeFilter !== 'all') {
-            $rows = array_values(array_filter($rows, function (EdgeRow $r): bool {
-                $e = $r->edge_percentage_points;
-                if ($e === null) {
-                    return false;
-                }
-                return match ($this->edgeFilter) {
-                    'positive'  => $e > 0.0,
-                    'big'       => $e >= self::BIG_EDGE_PP,
-                    'mispriced' => $e >= self::MISPRICING_PP,
-                    default     => true,
-                };
-            }));
         }
 
         return $rows;
     }
 
     /**
-     * Chip-count summary. Reads the UNFILTERED row list so each count tells
-     * the owner how many picks WOULD show if they clicked that chip —
-     * matching the Matchups board's pattern.
+     * Chip-count summary for the sport-filter row.
      *
-     * @return array{total:int, with_line:int, no_line:int, mlb:int, nfl:int, nhl:int, nba:int, positive:int, big:int, mispriced:int}
+     * @return array{total:int, mlb:int, nfl:int, nhl:int, nba:int}
      */
     #[Computed]
     public function summary(): array
     {
         $counts = [
-            'total' => 0, 'with_line' => 0, 'no_line' => 0,
-            'mlb' => 0, 'nfl' => 0, 'nhl' => 0, 'nba' => 0,
-            'positive' => 0, 'big' => 0, 'mispriced' => 0,
+            'total' => 0, 'mlb' => 0, 'nfl' => 0, 'nhl' => 0, 'nba' => 0,
         ];
         foreach ($this->rows as $r) {
             $counts['total']++;
-            if ($r->hasBookLine()) {
-                $counts['with_line']++;
-            } else {
-                $counts['no_line']++;
-            }
             $sportKey = strtolower($r->sport);
             if (isset($counts[$sportKey])) {
                 $counts[$sportKey]++;
-            }
-            $e = $r->edge_percentage_points;
-            if ($e !== null) {
-                if ($e > 0.0) {
-                    $counts['positive']++;
-                }
-                if ($e >= self::BIG_EDGE_PP) {
-                    $counts['big']++;
-                }
-                if ($e >= self::MISPRICING_PP) {
-                    $counts['mispriced']++;
-                }
             }
         }
         return $counts;

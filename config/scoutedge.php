@@ -57,29 +57,5 @@ return [
         'nba_slate' => filter_var(env('FEATURE_NBA_SLATE', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | The Odds API (free tier) — Edge Board price feed
-    |--------------------------------------------------------------------------
-    | Lights up `LineShoppingService::bestPriceFor()` by pulling player-prop
-    | prices from https://the-odds-api.com. Free tier gives 500 credits/month;
-    | OddsApiClient's circuit breaker stops making calls BEFORE the hard 429.
-    |
-    |   enabled           — kill switch (`ODDS_API_ENABLED=false` for an
-    |                       emergency flip when credits run out or the vendor
-    |                       is misbehaving). Default on.
-    |   base_url          — root URL. Overridable mostly for tests.
-    |   api_key           — Daniel's free-tier key. NEVER logged.
-    |   regions           — Which book regions to pull. `us` is all we have.
-    |   min_credits_warn  — Log level flips from info to warn at or below this
-    |                       value so Daniel sees the budget curve in laravel.log.
-    */
-    'odds_api' => [
-        'enabled'          => filter_var(env('ODDS_API_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
-        'base_url'         => env('ODDS_API_BASE_URL', 'https://api.the-odds-api.com/v4'),
-        'api_key'          => env('THE_ODDS_API_KEY'),
-        'regions'          => env('ODDS_API_REGIONS', 'us'),
-        'min_credits_warn' => (int) env('ODDS_API_MIN_CREDITS_WARN', 50),
-    ],
 
 ];

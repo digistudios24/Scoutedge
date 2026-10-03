@@ -154,10 +154,9 @@ it('includes no-line rows when the hide toggle is turned off', function () {
 
     $this->actingAs(makeEdgeOwner());
 
+    // After the Odds API removal, every row is "no line" and renders without
+    // edge calculations — the board is now a flat cross-sport pick list.
     $t = Livewire::test(EdgeBoard::class);
-    expect($t->get('filteredRows'))->toHaveCount(0);
-
-    $t->call('toggleHideNoLine');
     $rows = $t->get('filteredRows');
     expect($rows)->toHaveCount(1);
     expect($rows[0]->hasBookLine())->toBeFalse();
@@ -187,27 +186,6 @@ it('narrows the list to one sport via setSportFilter', function () {
     expect($rows[0]->sport)->toBe('MLB');
 });
 
-it('narrows the list to positive-edge rows via setEdgeFilter', function () {
-    $slates = [
-        'MLB' => fakeSlateGame('MLB', [
-            fakeSlatePlayer('MLB', 'Over Market', 80),
-            fakeSlatePlayer('MLB', 'Under Market', 80),
-        ]),
-    ];
-    $prices = [
-        'Over Market'  => ['book' => 'FanDuel',    'american_odds' => 600],  // +edge
-        'Under Market' => ['book' => 'DraftKings', 'american_odds' => 200],  // −edge
-    ];
-
-    stubEdgeBoard($slates, $prices);
-
-    $this->actingAs(makeEdgeOwner());
-
-    $t = Livewire::test(EdgeBoard::class)->call('setEdgeFilter', 'positive');
-    $rows = $t->get('filteredRows');
-    expect($rows)->toHaveCount(1);
-    expect($rows[0]->player_name)->toBe('Over Market');
-});
 
 it('fails soft when one of the slate services throws', function () {
     // MLB slate throws; the Edge Board should still render the NFL rows.

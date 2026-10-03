@@ -36,6 +36,15 @@ return [
     */
     'features' => [
         'mlb_umpire_panel' => (bool) env('FEATURE_MLB_UMPIRE', false),
+
+        /*
+         | daily_digest — 09:00 ET morning email with top-3 picks per in-
+         | season sport. Default ON because the whole point is a passive
+         | habit loop; the env override is an emergency kill switch if
+         | SMTP goes sideways or we need to pause the batch (set
+         | FEATURE_DAILY_DIGEST=false and the scheduled command no-ops).
+         */
+        'daily_digest' => filter_var(env('FEATURE_DAILY_DIGEST', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
 ];

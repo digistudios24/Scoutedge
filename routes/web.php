@@ -99,4 +99,25 @@ Route::middleware('auth')->group(function () {
     Route::get('/onboarding', Onboarding::class)->name('onboarding');
 });
 
+// ============================================================
+// Email unsubscribe — one-click, no login.
+// Token is Str::random(32), minted at user creation / first digest
+// send; GET flips `email_opt_in` → false and renders a confirmation
+// screen. Unknown token → 404 (never leak "which users exist").
+// ============================================================
+Route::get('/email/unsubscribe/{token}', function (string $token) {
+    $user = \App\Models\User::query()
+        ->where('email_unsubscribe_token', $token)
+        ->first();
+
+    abort_if($user === null, 404);
+
+    $user->email_opt_in = false;
+    $user->save();
+
+    return response()->view('email-unsubscribed', [
+        'email' => $user->email,
+    ]);
+})->name('email.unsubscribe');
+
 require __DIR__.'/auth.php';

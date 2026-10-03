@@ -35,6 +35,10 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'subscription_started_at' => 'datetime',
+            // Daily digest opt-OUT flag. Nullable in the DB so a legacy
+            // row with NULL still reads as "opted-in" via the accessor
+            // in DailyDigestCommand (NULL === default-true semantics).
+            'email_opt_in' => 'boolean',
         ];
     }
 

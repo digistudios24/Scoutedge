@@ -144,3 +144,16 @@ Schedule::command('slate:grade --sport=nhl')
     ->timezone(config('scoutedge.timezone'))
     ->onOneServer()
     ->withoutOverlapping();
+
+// Daily morning digest — 09:00 ET. Fires AFTER the 08:00 ET warm
+// scheduler (MLB + NHL always, NFL on game-day DOWs) so every slate
+// the digest reads is a cache hit, not a cold several-second fetch.
+// Fail-soft per-user inside the command (one bad SMTP response doesn't
+// blank the batch); onFailure here only trips if the whole process
+// crashes before the first user is handled.
+Schedule::command('scoutedge:digest-daily')
+    ->dailyAt('09:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->onFailure(fn () => \Log::warning('scoutedge:digest-daily failed — morning email batch skipped'));

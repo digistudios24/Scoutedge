@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Services\FlagService;
+use App\Services\Stats\BankrollTrendService;
 use App\Services\Stats\EngineCalibrationService;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -81,6 +82,7 @@ class PersonalStats extends Component
             $this->engineByVegasHeat,
             $this->engineByRank,
             $this->bankroll,
+            $this->bankrollTrend,
         );
     }
 
@@ -319,6 +321,25 @@ class PersonalStats extends Component
             'hot'  => array_slice($all, 0, 5),
             'cold' => array_slice(array_reverse($all), 0, 5),
         ];
+    }
+
+    /**
+     * CLV-overlaid bankroll trend — the proof surface at the top of /stats.
+     *
+     * Returns `['points' => [...], 'kpis' => [...]]`. The blade reads it
+     * once, draws the chart from `points`, and shows the three tiles from
+     * `kpis`. Null `avg_clv` / sub-threshold `flags_with_clv` triggers
+     * the "add close odds on the Decided page" empty state.
+     *
+     * @return array{
+     *   points: array<int, array{date:string, cum_roi:float, rolling_clv:?float}>,
+     *   kpis: array{current_roi: ?float, avg_clv: ?float, flags_graded: int, flags_with_clv: int}
+     * }
+     */
+    #[Computed]
+    public function bankrollTrend(): array
+    {
+        return app(BankrollTrendService::class)->timeseries(auth()->user(), $this->range);
     }
 
     public function render()

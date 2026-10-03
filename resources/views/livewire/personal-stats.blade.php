@@ -108,6 +108,256 @@
     {{-- ============ Screen body ==================================== --}}
     <div class="px-6 md:px-10 pb-10 space-y-5">
 
+        {{-- =============================================================
+             BANKROLL TREND · CLV OVERLAY (feature: 2026-10-02)
+
+             Rudebets sells projections. ScoutEdge sells PROOF the user
+             beats the close. This section is deliberately the top-of-page
+             block above "Where your edge actually is" — it's the single
+             number a sharp bettor looks at first.
+
+             Reads BankrollTrendService (fail-soft, empty on any read
+             error). Below the MIN_CLV_FLAGS threshold we show an
+             onboarding empty state pointing the user at the Decided
+             page's inline close-odds input.
+
+             Chart is handrolled inline SVG — two polylines (ROI green,
+             CLV amber), dotted zero reference, dual y-axis labels. No
+             new JS dependency.
+             ============================================================= --}}
+        @php
+            $trendData   = $this->bankrollTrend;
+            $trendPoints = $trendData['points'] ?? [];
+            $trendKpis   = $trendData['kpis']   ?? [
+                'current_roi'    => null,
+                'avg_clv'        => null,
+                'flags_graded'   => 0,
+                'flags_with_clv' => 0,
+            ];
+            $trendReady  = $trendKpis['flags_with_clv'] >= \App\Services\Stats\BankrollTrendService::MIN_CLV_FLAGS;
+
+            // Chart geometry — SVG viewBox is a logical coord space; the
+            // outer wrapper handles responsive sizing via width:100%.
+            $chartW   = 720;
+            $chartH   = 220;
+            $padL     = 44;   // room for ROI axis labels (left)
+            $padR     = 44;   // room for CLV axis labels (right)
+            $padT     = 16;
+            $padB     = 28;
+            $plotW    = $chartW - $padL - $padR;
+            $plotH    = $chartH - $padT - $padB;
+
+            // Compute ROI / CLV bounds. Pad symmetrically around zero so
+            // the dotted zero reference line is actually visible in the
+            // middle rather than mashed against an axis.
+            $roiVals = array_map(fn ($p) => (float) $p['cum_roi'], $trendPoints);
+            $clvVals = array_filter(array_map(fn ($p) => $p['rolling_clv'], $trendPoints), fn ($v) => $v !== null);
+
+            $roiAbs = $roiVals === [] ? 10.0 : max(array_map('abs', $roiVals));
+            $clvAbs = $clvVals === [] ? 5.0  : max(array_map('abs', $clvVals));
+            // Nudge to a minimum so flat early series don't collapse to zero.
+            $roiAbs = max($roiAbs, 5.0);
+            $clvAbs = max($clvAbs, 2.0);
+
+            $n = count($trendPoints);
+
+            $xOf = function (int $i) use ($n, $padL, $plotW) {
+                if ($n <= 1) return $padL + $plotW / 2;
+                return $padL + ($i / ($n - 1)) * $plotW;
+            };
+            $yRoi = function (float $v) use ($roiAbs, $padT, $plotH) {
+                // Map [-roiAbs, +roiAbs] → [plotBottom, plotTop]
+                $norm = ($v + $roiAbs) / (2 * $roiAbs);
+                return $padT + (1 - $norm) * $plotH;
+            };
+            $yClv = function (float $v) use ($clvAbs, $padT, $plotH) {
+                $norm = ($v + $clvAbs) / (2 * $clvAbs);
+                return $padT + (1 - $norm) * $plotH;
+            };
+
+            $roiPoly = '';
+            $clvPoly = '';
+            foreach ($trendPoints as $i => $p) {
+                $roiPoly .= sprintf('%s,%s ', number_format($xOf($i), 2, '.', ''), number_format($yRoi((float) $p['cum_roi']), 2, '.', ''));
+                if ($p['rolling_clv'] !== null) {
+                    $clvPoly .= sprintf('%s,%s ', number_format($xOf($i), 2, '.', ''), number_format($yClv((float) $p['rolling_clv']), 2, '.', ''));
+                }
+            }
+            $roiPoly = trim($roiPoly);
+            $clvPoly = trim($clvPoly);
+
+            $zeroY = $padT + $plotH / 2;
+
+            // X-axis endpoint labels — human dates.
+            $firstDate = $trendPoints[0]['date']            ?? null;
+            $lastDate  = $trendPoints[$n - 1]['date'] ?? null;
+            $firstLbl  = $firstDate ? \Illuminate\Support\Carbon::parse($firstDate)->isoFormat('MMM D') : '';
+            $lastLbl   = $lastDate  ? \Illuminate\Support\Carbon::parse($lastDate)->isoFormat('MMM D')  : '';
+
+            // Verdict copy — plain-language takeaway driven by avg CLV.
+            $avgClv  = $trendKpis['avg_clv'];
+            if ($avgClv === null) {
+                $verdict = null;
+            } elseif ($avgClv > 1.0) {
+                $verdict = "You're beating the market. Keep going.";
+            } elseif ($avgClv >= 0.0) {
+                $verdict = "You're close to even with the market. The pattern work is where edge comes from here.";
+            } else {
+                $verdict = "You're losing to the close. Review which factor combos you overpay on.";
+            }
+
+            $roiKpi = $trendKpis['current_roi'];
+            $roiKpiStr = $roiKpi === null ? '—' : ($roiKpi >= 0 ? '+' : '') . number_format($roiKpi, 1) . '%';
+            $roiKpiColor = $roiKpi === null ? 'text-mid' : ($roiKpi >= 0 ? 'green' : 'red');
+
+            $clvKpiStr = $avgClv === null ? '—' : ($avgClv >= 0 ? '+' : '') . number_format($avgClv, 2) . '%';
+            $clvKpiColor = $avgClv === null ? 'text-mid' : ($avgClv >= 0 ? 'green' : 'red');
+        @endphp
+
+        <section
+            class="rounded-r14 border border-border-soft bg-slate/50 p-5"
+            aria-label="Bankroll trend with closing-line-value overlay"
+        >
+            {{-- Header --}}
+            <div>
+                <div class="font-mono text-[10px] text-text-dim tracking-[0.16em] uppercase">
+                    The Scouting Log · Proof
+                </div>
+                <h2 class="mt-1 text-[19px] md:text-[22px] font-semibold tracking-tight text-text">
+                    Your bankroll
+                </h2>
+                <p class="mt-1 text-meta text-text-mid max-w-md">
+                    ROI vs the closing line, trailing {{ $range }} days.
+                </p>
+            </div>
+
+            {{-- KPI tiles --}}
+            <div class="mt-4 grid grid-cols-3 gap-3 border-t border-border-soft pt-4">
+                <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                    <x-metric-tile
+                        :value="$roiKpiStr"
+                        label="Current ROI"
+                        :color="$roiKpiColor"
+                    />
+                </div>
+                <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                    <x-metric-tile
+                        :value="$clvKpiStr"
+                        label="Avg CLV%"
+                        :color="$clvKpiColor"
+                    />
+                </div>
+                <div class="rounded-r10 border border-border-soft bg-slate-mid/30 p-3">
+                    <x-metric-tile
+                        :value="(string) $trendKpis['flags_graded']"
+                        label="Flags graded"
+                    />
+                </div>
+            </div>
+
+            {{-- Chart / empty state --}}
+            @if ($trendReady && $trendPoints !== [])
+                <div class="mt-4">
+                    <svg
+                        viewBox="0 0 {{ $chartW }} {{ $chartH }}"
+                        preserveAspectRatio="none"
+                        class="w-full h-auto"
+                        role="img"
+                        aria-label="Cumulative ROI (green) and rolling 10-flag CLV percent (amber) over the selected window"
+                    >
+                        {{-- Plot frame --}}
+                        <rect x="{{ $padL }}" y="{{ $padT }}" width="{{ $plotW }}" height="{{ $plotH }}"
+                              fill="none" stroke="rgba(255,255,255,0.04)" />
+
+                        {{-- Zero reference line --}}
+                        <line x1="{{ $padL }}" y1="{{ $zeroY }}" x2="{{ $padL + $plotW }}" y2="{{ $zeroY }}"
+                              stroke="rgba(255,255,255,0.18)" stroke-width="1" stroke-dasharray="3 4" />
+                        <text x="{{ $padL + $plotW + 4 }}" y="{{ $zeroY + 3 }}"
+                              fill="#6B7A99" font-size="9" font-family="monospace">0</text>
+
+                        {{-- Left axis labels (ROI%) --}}
+                        <text x="{{ $padL - 6 }}" y="{{ $padT + 8 }}"
+                              text-anchor="end" fill="#00FF87" font-size="10" font-family="monospace">
+                            +{{ number_format($roiAbs, 0) }}%
+                        </text>
+                        <text x="{{ $padL - 6 }}" y="{{ $padT + $plotH }}"
+                              text-anchor="end" fill="#00FF87" font-size="10" font-family="monospace">
+                            -{{ number_format($roiAbs, 0) }}%
+                        </text>
+                        <text x="{{ $padL - 6 }}" y="{{ $chartH - 6 }}"
+                              text-anchor="end" fill="#4D5568" font-size="9" font-family="monospace">
+                            ROI
+                        </text>
+
+                        {{-- Right axis labels (CLV%) --}}
+                        <text x="{{ $padL + $plotW + 6 }}" y="{{ $padT + 8 }}"
+                              fill="#FFB547" font-size="10" font-family="monospace">
+                            +{{ number_format($clvAbs, 1) }}%
+                        </text>
+                        <text x="{{ $padL + $plotW + 6 }}" y="{{ $padT + $plotH }}"
+                              fill="#FFB547" font-size="10" font-family="monospace">
+                            -{{ number_format($clvAbs, 1) }}%
+                        </text>
+                        <text x="{{ $padL + $plotW + 6 }}" y="{{ $chartH - 6 }}"
+                              fill="#4D5568" font-size="9" font-family="monospace">
+                            CLV
+                        </text>
+
+                        {{-- X-axis endpoint labels --}}
+                        <text x="{{ $padL }}" y="{{ $chartH - 6 }}"
+                              fill="#4D5568" font-size="9" font-family="monospace">{{ $firstLbl }}</text>
+                        <text x="{{ $padL + $plotW }}" y="{{ $chartH - 6 }}"
+                              text-anchor="end" fill="#4D5568" font-size="9" font-family="monospace">{{ $lastLbl }}</text>
+
+                        {{-- ROI polyline --}}
+                        @if ($roiPoly !== '')
+                            <polyline points="{{ $roiPoly }}" fill="none" stroke="#00FF87" stroke-width="2"
+                                      stroke-linejoin="round" stroke-linecap="round" />
+                        @endif
+
+                        {{-- CLV polyline (may be a subset of points — fine, SVG draws what it has) --}}
+                        @if ($clvPoly !== '')
+                            <polyline points="{{ $clvPoly }}" fill="none" stroke="#FFB547" stroke-width="2"
+                                      stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="0" opacity="0.9" />
+                        @endif
+                    </svg>
+
+                    {{-- Legend --}}
+                    <div class="mt-2 flex items-center gap-5 text-nano uppercase tracking-widest text-text-dim">
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="inline-block w-3 h-[2px] rounded-full" style="background:#00FF87"></span>
+                            Cumulative ROI
+                        </span>
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="inline-block w-3 h-[2px] rounded-full" style="background:#FFB547"></span>
+                            Rolling CLV% (last 10)
+                        </span>
+                    </div>
+
+                    @if ($verdict !== null)
+                        <p class="mt-3 text-meta text-text-mid">{{ $verdict }}</p>
+                    @endif
+                </div>
+            @else
+                {{-- Onboarding / empty state. The DecidedFlags page carries
+                     the inline close-odds input the user needs. --}}
+                <div class="mt-4 rounded-r10 border border-dashed border-border-soft bg-slate-mid/20 p-5 text-center">
+                    <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase">
+                        Not enough data yet
+                    </div>
+                    <p class="mt-2 text-meta text-text-mid max-w-md mx-auto">
+                        Log {{ \App\Services\Stats\BankrollTrendService::MIN_CLV_FLAGS }} graded flags with closing odds and
+                        your bankroll + CLV trend will light up here. Add close odds on the
+                        <a href="{{ \Illuminate\Support\Facades\Route::has('flags.history') ? route('flags.history') : '#' }}" class="text-green hover:underline">Decided</a>
+                        page: each row has an inline input next to the result.
+                    </p>
+                    <p class="mt-2 text-nano uppercase tracking-widest text-text-dim">
+                        {{ $trendKpis['flags_with_clv'] }} of {{ \App\Services\Stats\BankrollTrendService::MIN_CLV_FLAGS }} with close odds · {{ $trendKpis['flags_graded'] }} graded
+                    </p>
+                </div>
+            @endif
+        </section>
+
         {{-- Row 1 (desktop 2-col): Headline card | Sparkline ---------- --}}
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4">
             <x-stats-headline-card

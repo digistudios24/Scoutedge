@@ -584,6 +584,102 @@
             </section>
         @endif
 
+        {{-- Usage Trend — NFL. Two mini horizontal bars (snap share, target
+             share) with a trend arrow comparing the rolling L3 average
+             against the season baseline. Snap share is the strongest
+             single predictor of prop opportunity; target share tells us
+             how much of the passing pie the player actually sees. Both
+             fields are proxies derived from the gamelog — see
+             NflUsageTrendService for the data-honesty caveats.
+
+             The section only renders when the service returned a usable
+             DTO AND we have at least a snap number for the current
+             window. Target share drops out silently for QBs / rush-only
+             RBs (whose feed carries no target column). --}}
+        @php
+            $usageTrend     = is_array($item['usage_trend'] ?? null) ? $item['usage_trend'] : null;
+            $snapL3         = is_array($usageTrend) ? ($usageTrend['snap_share_l3']     ?? null) : null;
+            $snapSeason     = is_array($usageTrend) ? ($usageTrend['snap_share_season'] ?? null) : null;
+            $tgtL3          = is_array($usageTrend) ? ($usageTrend['target_share_l3']     ?? null) : null;
+            $tgtSeason      = is_array($usageTrend) ? ($usageTrend['target_share_season'] ?? null) : null;
+            $usageGames     = is_array($usageTrend) ? ($usageTrend['games_sample']       ?? null) : null;
+
+            // Trend arrow helper: >= +2pp = up, <= -2pp = down, else flat.
+            // 2 percentage points is the smallest shift worth flagging —
+            // tighter and the arrow flips on normal week-to-week noise.
+            $usageArrow = function ($recent, $base): array {
+                if (! is_numeric($recent) || ! is_numeric($base)) {
+                    return ['glyph' => '', 'tone' => 'text-text-mid', 'delta' => null];
+                }
+                $delta = (float) $recent - (float) $base;
+                if ($delta >= 0.02) {
+                    return ['glyph' => '▲', 'tone' => 'text-green', 'delta' => $delta];
+                }
+                if ($delta <= -0.02) {
+                    return ['glyph' => '▼', 'tone' => 'text-red', 'delta' => $delta];
+                }
+                return ['glyph' => '●', 'tone' => 'text-text-mid', 'delta' => $delta];
+            };
+        @endphp
+        @if($isNfl && is_numeric($snapL3) && is_numeric($snapSeason))
+            @php
+                $snapArrow = $usageArrow($snapL3, $snapSeason);
+                $tgtArrow  = (is_numeric($tgtL3) && is_numeric($tgtSeason))
+                    ? $usageArrow($tgtL3, $tgtSeason)
+                    : null;
+            @endphp
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
+                    Usage Trend
+                    <span class="ml-1 text-text-dim normal-case tracking-normal" title="ESPN's public feed does not expose true snap counts; this is a position-weighted proxy derived from gamelog touches (attempts, carries, receptions, targets).">
+                        · proxy
+                    </span>
+                </div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 space-y-3">
+
+                    {{-- Snap share row ---------------------------------- --}}
+                    <div>
+                        <div class="flex items-baseline justify-between gap-2">
+                            <span class="text-meta text-text-strong">Snap Share · L3</span>
+                            <span class="font-mono text-mono-sm text-text">
+                                {{ number_format((float) $snapL3 * 100, 0) }}%
+                                <span class="{{ $snapArrow['tone'] }}">{{ $snapArrow['glyph'] }}</span>
+                                <span class="text-text-mid">{{ number_format((float) $snapSeason * 100, 0) }}% szn</span>
+                            </span>
+                        </div>
+                        <div class="mt-1.5 h-1.5 rounded-full bg-slate-mid/60 overflow-hidden" aria-hidden="true">
+                            <div class="h-full rounded-full {{ (float) $snapL3 >= 0.6 ? 'bg-green' : ((float) $snapL3 >= 0.3 ? 'bg-amber' : 'bg-slate-mid') }} transition-[width] duration-500"
+                                 style="width: {{ number_format(max(0.02, (float) $snapL3) * 100, 0) }}%"></div>
+                        </div>
+                    </div>
+
+                    {{-- Target share row (nullable) ----------------------- --}}
+                    @if($tgtArrow !== null)
+                        <div>
+                            <div class="flex items-baseline justify-between gap-2">
+                                <span class="text-meta text-text-strong">Target Share · L3</span>
+                                <span class="font-mono text-mono-sm text-text">
+                                    {{ number_format((float) $tgtL3 * 100, 0) }}%
+                                    <span class="{{ $tgtArrow['tone'] }}">{{ $tgtArrow['glyph'] }}</span>
+                                    <span class="text-text-mid">{{ number_format((float) $tgtSeason * 100, 0) }}% szn</span>
+                                </span>
+                            </div>
+                            <div class="mt-1.5 h-1.5 rounded-full bg-slate-mid/60 overflow-hidden" aria-hidden="true">
+                                <div class="h-full rounded-full {{ (float) $tgtL3 >= 0.22 ? 'bg-green' : ((float) $tgtL3 >= 0.14 ? 'bg-amber' : 'bg-slate-mid') }} transition-[width] duration-500"
+                                     style="width: {{ number_format(max(0.02, (float) $tgtL3) * 100, 0) }}%"></div>
+                            </div>
+                        </div>
+                    @endif
+
+                    @if(is_numeric($usageGames))
+                        <div class="text-nano text-text-dim">
+                            Sample · {{ (int) $usageGames }} game{{ (int) $usageGames === 1 ? '' : 's' }} · proxy from gamelog touches
+                        </div>
+                    @endif
+                </div>
+            </section>
+        @endif
+
         {{-- Recent form — NFL branch. Two flat @if statements instead of
              an @if/@else pair so Livewire's blade compiler doesn't split
              the matching PHP if/else across marker-wrapped scopes. --}}

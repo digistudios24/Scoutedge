@@ -24,6 +24,9 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v14 — 2026-10-02 · NflUsageTrend lands; slate payload gains a
+     *                      `usage_trend` block per NFL player (snap +
+     *                      target share, L3 vs season).
      *   v10 — 2026-09-23 · Vegas implied run/point totals (slate payload
      *                      gains vegas_total / spread / home_implied /
      *                      away_implied at game level and team_implied +
@@ -46,7 +49,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v13';
+    public const VERSION = 'v14';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

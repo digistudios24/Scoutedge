@@ -11,6 +11,7 @@ use App\Services\Betting\VegasImpliedService;
 use App\Services\NflDefenseService;
 use App\Services\NflInactivesService;
 use App\Services\NflInjuryReportService;
+use App\Services\Nfl\NflUsageTrendService;
 use App\Services\NflRecentFormService;
 use App\Services\NflRedZoneService;
 use App\Services\Scoring\TdScoreService;
@@ -130,6 +131,7 @@ class NflTodaySlateService
         private readonly NflInjuryReportService $injuries,
         private readonly NflInactivesService $inactives,
         private readonly VegasImpliedService $vegas,
+        private readonly NflUsageTrendService $usageTrend,
     ) {
     }
 
@@ -620,15 +622,36 @@ class NflTodaySlateService
             'carry_share'      => $redZoneProfile?->rzCarriesPerGame,
         ];
 
+        // Season / rolling snap + target share — cached per (player, pos,
+        // year) 6h. The service fails soft to null on any upstream issue
+        // so the drawer silently drops the Usage Trend section when the
+        // feed is misbehaving.
+        $usageTrendDto = null;
+        if ($espnId > 0) {
+            try {
+                $usageTrendDto = $this->usageTrend->fetch($espnId, $position);
+            } catch (Throwable $e) {
+                $usageTrendDto = null;
+            }
+        }
+        $usageTrendPayload = $usageTrendDto === null ? null : [
+            'snap_share_l3'       => $usageTrendDto->snapShareL3,
+            'snap_share_season'   => $usageTrendDto->snapShareSeason,
+            'target_share_l3'     => $usageTrendDto->targetShareL3,
+            'target_share_season' => $usageTrendDto->targetShareSeason,
+            'games_sample'        => $usageTrendDto->gamesSample,
+        ];
+
         return [
-            'name'     => $name,
-            'espn_id'  => $espnId > 0 ? $espnId : null,
-            'team'     => $team,
-            'position' => $position,
-            'opponent' => $opponent,
-            'is_home'  => $isHome,
-            'tdScore'  => $this->tdScorePayload($tdScore),
-            'redzone'  => $redZonePayload,
+            'name'         => $name,
+            'espn_id'      => $espnId > 0 ? $espnId : null,
+            'team'         => $team,
+            'position'     => $position,
+            'opponent'     => $opponent,
+            'is_home'      => $isHome,
+            'tdScore'      => $this->tdScorePayload($tdScore),
+            'redzone'      => $redZonePayload,
+            'usage_trend'  => $usageTrendPayload,
         ];
     }
 

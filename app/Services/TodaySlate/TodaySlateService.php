@@ -13,6 +13,7 @@ use App\Services\BatterSplitsService;
 use App\Services\Betting\VegasImpliedService;
 use App\Services\FlagService;
 use App\Services\Matchup\MlbMatchupService;
+use App\Services\Mlb\UmpireProfileService;
 use App\Services\MlbActiveRosterService;
 use App\Services\MlbLineupService;
 use App\Services\PitcherArsenalService;
@@ -110,6 +111,7 @@ class TodaySlateService
         private readonly MlbActiveRosterService $activeRoster,
         private readonly MlbLineupService $lineupService,
         private readonly VegasImpliedService $vegas,
+        private readonly UmpireProfileService $umpire,
     ) {
     }
 
@@ -264,6 +266,21 @@ class TodaySlateService
             $awayPitcherCtx = $this->fetchMatchupContext($homeAbbr, $dateStr); // pitcher facing home = away starter
             $homePitcherCtx = $this->fetchMatchupContext($awayAbbr, $dateStr); // pitcher facing away = home starter
 
+            // Home-plate umpire tendency — dark-shippable behind
+            // `features.mlb_umpire_panel`. Flag off → service short-circuits
+            // to null with no HTTP calls, so this costs nothing until the
+            // opening-day env flip. Null-safe downstream: both the drawer
+            // section and the HrScore nudge gate on a non-null DTO.
+            $umpireProfile = null;
+            try {
+                $gamePk = $game['game_pk'] ?? null;
+                if (is_numeric($gamePk)) {
+                    $umpireProfile = $this->umpire->forGame((int) $gamePk);
+                }
+            } catch (Throwable $e) {
+                $umpireProfile = null;
+            }
+
             // Score home hitters vs AWAY starter, then away hitters vs HOME
             // starter — same helper, different pitcher context per side.
             $homeScored = $this->scoreHittersVsPitcher(
@@ -275,6 +292,7 @@ class TodaySlateService
                 windOut:       $windOut,
                 tempFav:       $tempFav,
                 lineupSpots:   $homeSpots,
+                umpire:        $umpireProfile,
             );
             $awayScored = $this->scoreHittersVsPitcher(
                 players:       $awayPlayers,
@@ -285,6 +303,7 @@ class TodaySlateService
                 windOut:       $windOut,
                 tempFav:       $tempFav,
                 lineupSpots:   $awaySpots,
+                umpire:        $umpireProfile,
             );
 
             // Stamp per-player team_implied so the pick card can render
@@ -348,6 +367,11 @@ class TodaySlateService
                 'vegas_spread_home'     => $vegas?->spread_home,
                 'vegas_home_implied'    => $vegas?->home_implied,
                 'vegas_away_implied'    => $vegas?->away_implied,
+                // Flag-gated inside the service — null here when
+                // `features.mlb_umpire_panel` is off, so the drawer's
+                // guard skips rendering the section with no further flag
+                // check needed at the view layer.
+                'umpire'                => $umpireProfile?->toLivewire(),
                 'players'               => $scored,
             ];
         }
@@ -814,6 +838,7 @@ class TodaySlateService
      */
     /**
      * @param  array<int, int>  $lineupSpots  mlbId → 1-9, empty when lineup unavailable
+     * @param  ?\App\Dtos\UmpireProfile  $umpire  shared umpire profile for the game, null when the flag is off or lookup missed
      */
     private function scoreHittersVsPitcher(
         array $players,
@@ -824,6 +849,7 @@ class TodaySlateService
         bool $windOut,
         bool $tempFav,
         array $lineupSpots = [],
+        ?\App\Dtos\UmpireProfile $umpire = null,
     ): array {
         $pitcherHr9Fav = false;
         $pitcherFbFav  = false;
@@ -891,6 +917,7 @@ class TodaySlateService
                         $pitcherHrPer9,
                         in_array($pitcherHand, ['L', 'R'], true) ? $pitcherHand : 'U',
                         $batterProfile?->bats ?? 'R',
+                        $umpire,
                     );
                 } catch (Throwable $e) {
                     $hrScore = null;

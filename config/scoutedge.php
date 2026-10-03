@@ -21,4 +21,21 @@ return [
     */
     'timezone' => env('APP_TIMEZONE', 'America/New_York'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Dark-shippable feature flags
+    |--------------------------------------------------------------------------
+    | Features that ship behind a flag so prod stays dark until the flip. See
+    | each service's `isEnabled()` for the exact gate. Flipping these on at
+    | runtime also requires `php artisan config:cache` if the app is cached.
+    |
+    |   mlb_umpire_panel — MLB "Home Plate Umpire" drawer section + the HR
+    |                       score ±2 nudge. OFF between seasons so winter
+    |                       dev stays invisible; FEATURE_MLB_UMPIRE=true on
+    |                       the MLB opening-day env flip lights it up.
+    */
+    'features' => [
+        'mlb_umpire_panel' => (bool) env('FEATURE_MLB_UMPIRE', false),
+    ],
+
 ];

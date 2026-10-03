@@ -24,6 +24,15 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v18 — 2026-10-02 · UmpireProfile DTO lands behind the
+     *                      `features.mlb_umpire_panel` flag. MLB slate
+     *                      games gain an `umpire` block (name, K%/BB%/
+     *                      BABIP, tendency tag, verdict) and HrScore's
+     *                      breakdown may carry a ±2 "Umpire tendency"
+     *                      row. Cached pre-v18 slates would miss the key
+     *                      on the drawer's umpire-section guard and the
+     *                      rehydrated HrScore would reconcile to the
+     *                      wrong total.
      *   v17 — 2026-10-02 · NhlLineChemistry lands; slate payload gains a
      *                      `line_chemistry` block per NHL player (linemates
      *                      label, shared proxy xG/60, chemistry tag).
@@ -70,7 +79,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v17';
+    public const VERSION = 'v18';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

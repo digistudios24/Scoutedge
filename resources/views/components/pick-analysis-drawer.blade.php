@@ -667,6 +667,38 @@
             @endif
         @endif
 
+        {{-- Home Plate Umpire — MLB branch. Dark-shippable: the service
+             returns null when the `features.mlb_umpire_panel` flag is OFF,
+             and the slate payload carries `umpire: null`, so this entire
+             section vanishes until opening day flips the flag. Rendered
+             AFTER the Matchup block and BEFORE the Baseline Profile block
+             (which is NFL-only today, so effectively "at the bottom of
+             the MLB panel"). --}}
+        @php
+            $umpire = (! $isNfl && ! $isNhl && is_array($game['umpire'] ?? null))
+                ? $game['umpire']
+                : null;
+            $umpireFlagEnabled = (bool) config('scoutedge.features.mlb_umpire_panel', false);
+            $showUmpire = $umpireFlagEnabled && is_array($umpire);
+            $umpireTag  = $showUmpire ? (string) ($umpire['tendencyTag'] ?? 'NEUTRAL') : 'NEUTRAL';
+            $umpireTagClasses = match($umpireTag) {
+                'PITCHER_FRIENDLY' => 'bg-red/15 text-red border-red/40',
+                'HITTER_FRIENDLY'  => 'bg-green/15 text-green border-green/40',
+                default            => 'bg-slate-mid/60 text-text-mid border-border-soft',
+            };
+            // Rate-shape helper: 0.246 → "24.6%".
+            $fmtPct = function ($v): string {
+                if (! is_numeric($v)) return '—';
+                return number_format(((float) $v) * 100.0, 1).'%';
+            };
+            // Baseball rate — three decimals, no leading zero. ".292".
+            $fmtBabip = function ($v): string {
+                if (! is_numeric($v)) return '—';
+                $s = number_format((float) $v, 3, '.', '');
+                return ($s !== '' && $s[0] === '0') ? substr($s, 1) : $s;
+            };
+        @endphp
+
         {{-- Matchup — MLB branch. --}}
         @if(! $isNfl && ! $isNhl)
             @if($oppPitcher || $awayTeam !== '' || $weather)
@@ -721,6 +753,61 @@
                     </div>
                 </section>
             @endif
+        @endif
+
+        {{-- Home Plate Umpire — MLB branch. Gated by BOTH the config flag
+             AND a non-null DTO on the payload (defense-in-depth: a stale
+             pre-v18 slate cache that lacks the key still renders cleanly).
+             The three rate tiles echo season-level tendencies; the pill +
+             verdict call the matchup edge out loud. --}}
+        @if($showUmpire)
+            <section class="mb-4">
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
+                    Home Plate Umpire
+                </div>
+                <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 space-y-2.5">
+                    <div class="text-card text-text truncate">
+                        {{ (string) ($umpire['name'] ?? 'Unknown') }}
+                    </div>
+
+                    {{-- Three inline rate tiles ---------------------------- --}}
+                    <div class="flex items-stretch gap-2">
+                        <div class="flex-1 rounded-r7 border border-border-soft bg-slate/30 px-2 py-1.5 text-center">
+                            <div class="text-nano uppercase tracking-widest text-text-dim">K%</div>
+                            <div class="font-mono text-mono-sm text-text">{{ $fmtPct($umpire['kRate'] ?? null) }}</div>
+                        </div>
+                        <div class="flex-1 rounded-r7 border border-border-soft bg-slate/30 px-2 py-1.5 text-center">
+                            <div class="text-nano uppercase tracking-widest text-text-dim">BB%</div>
+                            <div class="font-mono text-mono-sm text-text">{{ $fmtPct($umpire['bbRate'] ?? null) }}</div>
+                        </div>
+                        <div class="flex-1 rounded-r7 border border-border-soft bg-slate/30 px-2 py-1.5 text-center">
+                            <div class="text-nano uppercase tracking-widest text-text-dim">BABIP</div>
+                            <div class="font-mono text-mono-sm text-text">{{ $fmtBabip($umpire['babipAllowed'] ?? null) }}</div>
+                        </div>
+                    </div>
+
+                    {{-- Tendency pill ------------------------------------- --}}
+                    <div>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                            text-nano uppercase tracking-widest font-semibold {{ $umpireTagClasses }}">
+                            {{ str_replace('_', ' ', $umpireTag) }}
+                        </span>
+                    </div>
+
+                    @if(is_string($umpire['verdict'] ?? null) && $umpire['verdict'] !== '')
+                        <div class="text-meta text-text-strong">{{ $umpire['verdict'] }}</div>
+                    @endif
+
+                    @if(is_numeric($umpire['gamesSample'] ?? null))
+                        <div class="text-nano text-text-dim">
+                            Sample · {{ (int) $umpire['gamesSample'] }} game{{ (int) $umpire['gamesSample'] === 1 ? '' : 's' }}
+                            @if(! empty($umpire['sourceLabel']))
+                                · {{ $umpire['sourceLabel'] }}
+                            @endif
+                        </div>
+                    @endif
+                </div>
+            </section>
         @endif
 
         {{-- Score breakdown --------------------------------------------- --}}

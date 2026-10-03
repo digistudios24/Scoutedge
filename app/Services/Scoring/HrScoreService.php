@@ -6,6 +6,7 @@ use App\Dtos\BatterSplits;
 use App\Dtos\HrScore;
 use App\Dtos\ProbabilityResult;
 use App\Dtos\RecentForm;
+use App\Dtos\UmpireProfile;
 
 /**
  * HrScoreService — assemble the propalytics-style composite HR score for
@@ -72,6 +73,9 @@ class HrScoreService
      * @param  ?float             $pitcherHrPer9 opposing pitcher's HR/9, null if unknown
      * @param  string             $pitcherHand   'L' | 'R' | 'U' (unknown)
      * @param  string             $batterHand    'L' | 'R' | 'S' (switch)
+     * @param  ?UmpireProfile     $umpire        home-plate umpire tendency,
+     *                                           null if the flag is off or
+     *                                           the DTO is unavailable
      */
     public function compute(
         ProbabilityResult $probability,
@@ -80,6 +84,7 @@ class HrScoreService
         ?float $pitcherHrPer9,
         string $pitcherHand,
         string $batterHand,
+        ?UmpireProfile $umpire = null,
     ): HrScore {
         // 1. Base — scale the engine's 0..1 output to 0..100. A null score
         //    (unsupported sport) is treated as 0 so the DTO invariant holds.
@@ -120,13 +125,28 @@ class HrScoreService
             $score += $splitDelta;
         }
 
-        // 4. Clamp.
+        // 4. Umpire tendency nudge — ±2 pre-clamp so the breakdown rows
+        //    still sum to the final displayed score. HITTER_FRIENDLY umps
+        //    tighten the zone and give walks + loud contact more room;
+        //    PITCHER_FRIENDLY umps punch out hitters on the margins and
+        //    suppress the barrel. NEUTRAL / null → no-op (no row either),
+        //    matching the Recent-form convention above.
+        $umpireDelta = $this->umpireDelta($umpire);
+        if ($umpireDelta !== 0 && $umpire !== null) {
+            $score += $umpireDelta;
+            $breakdown[] = [
+                'label' => "Umpire tendency ({$umpire->tendencyTag})",
+                'delta' => (float) $umpireDelta,
+            ];
+        }
+
+        // 5. Clamp.
         $score = max(0, min(100, $score));
 
-        // 5. Tier from final score.
+        // 6. Tier from final score.
         $tier = $this->tierFor($score);
 
-        // 6. Pitcher tag from HR/9.
+        // 7. Pitcher tag from HR/9.
         $pitcherTag = $this->pitcherTagFor($pitcherHrPer9);
 
         return new HrScore(
@@ -179,6 +199,22 @@ class HrScoreService
             return -3;
         }
         return 0;
+    }
+
+    /**
+     * Umpire tendency score delta. Null DTO (flag off / lookup miss) or
+     * NEUTRAL tag → no signal.
+     */
+    private function umpireDelta(?UmpireProfile $umpire): int
+    {
+        if ($umpire === null) {
+            return 0;
+        }
+        return match ($umpire->tendencyTag) {
+            UmpireProfile::TAG_HITTER_FRIENDLY  => 2,
+            UmpireProfile::TAG_PITCHER_FRIENDLY => -2,
+            default                             => 0,
+        };
     }
 
     /**

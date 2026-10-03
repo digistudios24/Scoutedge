@@ -1,0 +1,21 @@
+{
+  "_note": "ILLUSTRATIVE 2026-season aggregate HP-umpire tendencies. Numbers are plausibly-shaped placeholders pending verified data from an upstream feed (StatsAPI's /people/{id}/stats?group=umpire endpoint was not reachable in testing — see UmpireProfileService docblock). League averages: K% ~0.220, BB% ~0.080, BABIP ~0.292. The seeded ids match real HP umpires' MLB StatsAPI people ids so the schedule-officials hydrate resolves cleanly on opening day; the k_rate / bb_rate / babip columns are the ones to replace once a real nightly scrape lands.",
+  "_schema_version": 1,
+  "umpires": {
+    "427149": { "name": "Angel Hernandez",      "k_rate": 0.254, "bb_rate": 0.072, "babip": 0.286, "games": 102 },
+    "427089": { "name": "Joe West",             "k_rate": 0.219, "bb_rate": 0.081, "babip": 0.293, "games": 95  },
+    "427313": { "name": "CB Bucknor",           "k_rate": 0.197, "bb_rate": 0.093, "babip": 0.301, "games": 98  },
+    "427181": { "name": "Laz Diaz",             "k_rate": 0.248, "bb_rate": 0.071, "babip": 0.284, "games": 101 },
+    "427044": { "name": "Doug Eddings",         "k_rate": 0.231, "bb_rate": 0.079, "babip": 0.291, "games": 99  },
+    "427019": { "name": "Phil Cuzzi",           "k_rate": 0.202, "bb_rate": 0.088, "babip": 0.298, "games": 97  },
+    "427093": { "name": "Jerry Meals",          "k_rate": 0.226, "bb_rate": 0.082, "babip": 0.290, "games": 94  },
+    "427270": { "name": "Alfonso Marquez",      "k_rate": 0.228, "bb_rate": 0.078, "babip": 0.289, "games": 96  },
+    "427197": { "name": "Tim Timmons",          "k_rate": 0.241, "bb_rate": 0.074, "babip": 0.287, "games": 100 },
+    "427208": { "name": "Mark Carlson",         "k_rate": 0.218, "bb_rate": 0.083, "babip": 0.294, "games": 93  },
+    "427124": { "name": "Marvin Hudson",        "k_rate": 0.212, "bb_rate": 0.086, "babip": 0.296, "games": 92  },
+    "427039": { "name": "Dan Iassogna",         "k_rate": 0.235, "bb_rate": 0.076, "babip": 0.288, "games": 103 },
+    "427172": { "name": "Lance Barksdale",      "k_rate": 0.249, "bb_rate": 0.073, "babip": 0.285, "games": 100 },
+    "427030": { "name": "Bill Miller",          "k_rate": 0.224, "bb_rate": 0.080, "babip": 0.292, "games": 99  },
+    "427359": { "name": "Pat Hoberg",           "k_rate": 0.257, "bb_rate": 0.070, "babip": 0.283, "games": 104 }
+  }
+}

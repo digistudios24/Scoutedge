@@ -52,7 +52,7 @@ class Onboarding extends Component
     public function toggleSport(string $sport): void
     {
         $sport = strtoupper($sport);
-        if (! in_array($sport, ['MLB', 'NBA', 'NFL'], true)) {
+        if (! in_array($sport, ['MLB', 'NBA', 'NFL', 'NHL'], true)) {
             return;
         }
         if (($idx = array_search($sport, $this->sports, true)) !== false) {

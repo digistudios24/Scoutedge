@@ -346,6 +346,13 @@ class FlagLog extends Component
                 ['key' => 'game_script_favorable',       'label' => 'Game script fits',    'hint' => 'Expected pass-heavy or run-heavy matches your player'],
                 ['key' => 'share_trend_favorable',       'label' => 'Bigger role',         'hint' => 'Target share (WR) or carries (RB) trending up'],
             ],
+            Sport::NHL => [
+                ['key' => 'opp_goalie_weak',             'label' => 'Weak goalie',         'hint' => "Opposing starter's sv% ≤ .905"],
+                ['key' => 'pp_role_favorable',           'label' => 'Power-play role',     'hint' => 'PP1 or PP2 unit — more scoring chances'],
+                ['key' => 'line_promotion',              'label' => 'Line promotion',      'hint' => 'Moved up a line / bigger minutes recently'],
+                ['key' => 'shots_trend_favorable',       'label' => 'Shots trending up',   'hint' => 'Shots/game rising last 5 games'],
+                ['key' => 'home_ice_favorable',          'label' => 'Home ice',            'hint' => 'Last change, familiar sightlines'],
+            ],
         };
     }
 
@@ -693,11 +700,20 @@ class FlagLog extends Component
         // Sport-dispatched. Each service is only instantiated when the
         // sport asks for it, so a sibling agent's not-yet-landed class
         // only surfaces when the user actually flips to that sport.
+        // NHL arm returns null — no matchup service exists yet; the
+        // probability engine already runs above, and the drawer/panel
+        // falls back gracefully when the service isn't bound.
         $matchupClass = match ($sport) {
             Sport::MLB => \App\Services\Matchup\MlbMatchupService::class,
             Sport::NBA => \App\Services\Matchup\NbaMatchupService::class,
             Sport::NFL => \App\Services\Matchup\NflMatchupService::class,
+            Sport::NHL => null,
         };
+
+        if ($matchupClass === null) {
+            $this->matchupContext = null;
+            return;
+        }
 
         if (class_exists($matchupClass)) {
             try {

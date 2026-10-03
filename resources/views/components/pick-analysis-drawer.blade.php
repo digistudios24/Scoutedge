@@ -10,9 +10,11 @@
     // the current Livewire sport prop when it's readable, else prefer
     // tdScore (the newer surface).
     // ---------------------------------------------------------------------
-    $hasTd = is_array($item['tdScore'] ?? null);
-    $hasHr = is_array($item['hrScore'] ?? null);
-    $isNfl = $hasTd && ! $hasHr;
+    $hasTd   = is_array($item['tdScore'] ?? null);
+    $hasHr   = is_array($item['hrScore'] ?? null);
+    $hasGoal = is_array($item['goalScore'] ?? null);
+    $isNhl   = $hasGoal && ! $hasTd && ! $hasHr;
+    $isNfl   = $hasTd && ! $hasHr && ! $hasGoal;
     if ($hasTd && $hasHr) {
         // Both present — resolve by pick position (NFL rows never have
         // mlb_id, MLB rows always do).
@@ -33,7 +35,18 @@
     $espnId   = $item['espn_id'] ?? null;
     $espnIdInt = is_numeric($espnId) ? (int) $espnId : null;
 
-    if ($isNfl) {
+    $nhlId    = $item['nhl_id'] ?? null;
+    $nhlIdInt = is_numeric($nhlId) ? (int) $nhlId : null;
+
+    if ($isNhl) {
+        // NHL headshot — slate service sets 'headshot'; fall back to the
+        // NHL assets CDN mug URL when absent.
+        $headshot = (string) ($item['headshot'] ?? '');
+        if ($headshot === '' && $nhlIdInt !== null) {
+            $headshot = 'https://assets.nhle.com/mugs/nhl/latest/'.$nhlIdInt.'.png';
+        }
+        $initials = strtoupper(mb_substr($name, 0, 1));
+    } elseif ($isNfl) {
         $headshot = \App\Support\NflAssets::headshot($espnIdInt);
         $initials = \App\Support\NflAssets::initials($name);
     } else {
@@ -44,7 +57,8 @@
     // Sport-agnostic score DTO used for tier / medal / breakdown / score.
     $hr        = is_array($item['hrScore'] ?? null) ? $item['hrScore'] : [];
     $td        = is_array($item['tdScore'] ?? null) ? $item['tdScore'] : [];
-    $scoreDto  = $isNfl ? $td : $hr;
+    $goal      = is_array($item['goalScore'] ?? null) ? $item['goalScore'] : [];
+    $scoreDto  = $isNhl ? $goal : ($isNfl ? $td : $hr);
 
     $score     = $scoreDto['score']     ?? null;
     $tier      = $scoreDto['tier']      ?? null;
@@ -181,6 +195,14 @@
         if ($espnIdInt !== null && $espnIdInt > 0) {
             $flagQuery['espn_id'] = $espnIdInt;
         }
+    } elseif ($isNhl) {
+        $flagQuery['sport'] = 'NHL';
+        if ($position) {
+            $flagQuery['position'] = $position;
+        }
+        if ($nhlIdInt !== null && $nhlIdInt > 0) {
+            $flagQuery['nhl_id'] = $nhlIdInt;
+        }
     } else {
         if ($mlbIdInt !== null && $mlbIdInt > 0) {
             $flagQuery['mlb_id'] = $mlbIdInt;
@@ -275,7 +297,7 @@
                     {{ strtoupper($name) }}
                 </h2>
                 <div class="mt-0.5 text-eyebrow uppercase text-text-mid tracking-widest">
-                    {{ $team }}@if($position) · {{ $position }}@endif@if(! $isNfl && $batterHand) · {{ $batterHand }}HB @endif
+                    {{ $team }}@if($position) · {{ $position }}@endif@if(! $isNfl && ! $isNhl && $batterHand) · {{ $batterHand }}HB @endif
                 </div>
                 @if($medalGlyph && $medalBadge)
                     <span class="mt-2 inline-flex items-center px-2 py-0.5 rounded-r7
@@ -345,8 +367,114 @@
             </section>
         @endif
 
+        {{-- Matchup — NHL branch. --}}
+        @if($isNhl)
+            @php
+                $nhlIsHome = (bool) ($item['is_home'] ?? false);
+                $oppGoalie = $nhlIsHome ? ($game['away_goalie'] ?? null) : ($game['home_goalie'] ?? null);
+                $goalieTag = (string) ($goal['goalieTag'] ?? 'NEUTRAL');
+                $goalieTagClasses = match($goalieTag) {
+                    'ATTACK' => 'bg-green/15 text-green border-green/40',
+                    'TARGET' => 'bg-amber/15 text-amber border-amber/40',
+                    'AVOID'  => 'bg-red/15 text-red border-red/40',
+                    default  => 'bg-slate-mid/60 text-text-mid border-border-soft',
+                };
+                $nhlOpponent = $nhlIsHome ? ($game['away_team'] ?? null) : ($game['home_team'] ?? null);
+                $nhlVenue    = $game['venue'] ?? null;
+                $ppRole      = $goal['ppRole'] ?? null;
+                $shotsPg     = $goal['shotsPerGame'] ?? null;
+                $recentG     = $goal['recentGoals'] ?? null;
+            @endphp
+            @if($oppGoalie || $nhlOpponent)
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Matchup</div>
+                    <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-2.5 space-y-1.5">
+                        @if(is_array($oppGoalie) && ! empty($oppGoalie['name']))
+                            <div class="text-card text-text truncate">
+                                vs {{ $oppGoalie['name'] }}
+                                @if(! empty($oppGoalie['savePct']))
+                                    <span class="text-text-mid font-mono">· {{ number_format((float) $oppGoalie['savePct'], 3) }}</span>
+                                @endif
+                                @if($nhlOpponent) · <span class="text-text-mid font-mono">{{ $nhlOpponent }}</span>@endif
+                            </div>
+                        @elseif($nhlOpponent)
+                            <div class="text-card text-text truncate">
+                                vs <span class="font-mono">{{ $nhlOpponent }}</span>
+                            </div>
+                        @endif
+                        @if($nhlVenue)
+                            <div class="text-meta text-text-mid">{{ $nhlVenue }}</div>
+                        @endif
+                        @if($goalieTag !== 'NEUTRAL')
+                            <div>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                    text-nano uppercase tracking-widest font-semibold {{ $goalieTagClasses }}">
+                                    {{ $goalieTag }} goalie
+                                </span>
+                            </div>
+                        @endif
+                        @if($ppRole)
+                            <div>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                    text-nano uppercase tracking-widest font-semibold
+                                    bg-green/15 text-green border-green/30">
+                                    Power play · {{ $ppRole }}
+                                </span>
+                            </div>
+                        @endif
+                    </div>
+                </section>
+            @endif
+
+            {{-- NHL volume + recent form tiles --}}
+            @if(is_numeric($shotsPg) || $recentG !== null)
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Volume &amp; Form</div>
+                    <div class="grid gap-2 grid-cols-2">
+                        @if(is_numeric($shotsPg))
+                            <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                                <div class="text-nano uppercase tracking-widest text-text-dim">Shots</div>
+                                <div class="mt-1 font-mono text-mono-lg text-text leading-none">{{ number_format((float) $shotsPg, 1) }}</div>
+                                <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">per game</div>
+                            </div>
+                        @endif
+                        @if($recentG !== null)
+                            <div class="rounded-r10 border border-border-soft bg-slate-mid/40 px-2.5 py-2 text-center">
+                                <div class="text-nano uppercase tracking-widest text-text-dim">Recent</div>
+                                <div class="mt-1 font-mono text-mono-lg text-text leading-none">{{ (int) $recentG }} G</div>
+                                <div class="mt-1 text-nano uppercase tracking-widest text-text-dim">L5</div>
+                            </div>
+                        @endif
+                    </div>
+                </section>
+            @endif
+
+            {{-- Breakdown --}}
+            @if($breakdown !== [])
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Breakdown</div>
+                    <ul class="rounded-r10 border border-border-soft bg-slate/40 divide-y divide-border-soft">
+                        @foreach($breakdown as $row)
+                            @php
+                                $label = is_array($row) ? (string) ($row['label'] ?? '') : '';
+                                $delta = is_array($row) ? ($row['delta'] ?? null) : null;
+                            @endphp
+                            @if($label !== '')
+                                <li class="flex items-center justify-between px-3 py-2">
+                                    <span class="text-meta text-text-strong">{{ $label }}</span>
+                                    <span class="font-mono text-mono-sm {{ is_numeric($delta) && (float) $delta > 0 ? 'text-green' : ((float) ($delta ?? 0) < 0 ? 'text-red' : 'text-text-mid') }}">
+                                        {{ $fmtDelta($delta) }}
+                                    </span>
+                                </li>
+                            @endif
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+        @endif
+
         {{-- Matchup — MLB branch. --}}
-        @if(! $isNfl)
+        @if(! $isNfl && ! $isNhl)
             @if($oppPitcher || $awayTeam !== '' || $weather)
                 <section class="mb-4">
                     <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Matchup</div>
@@ -431,7 +559,7 @@
 
         {{-- Pitcher arsenal (MLB only — NFL has no analogue with the
              current NflTodaySlateService payload; skip entirely for NFL). --}}
-        @if(! $isNfl && $arsenalPitches !== [])
+        @if(! $isNfl && ! $isNhl && $arsenalPitches !== [])
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
                     Pitcher Arsenal
@@ -559,7 +687,7 @@
         @endif
 
         {{-- Recent form — MLB branch. --}}
-        @if(! $isNfl && $recentHr !== null)
+        @if(! $isNfl && ! $isNhl && $recentHr !== null)
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form — Last 10 Games</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3">
@@ -582,7 +710,7 @@
         {{-- Splits — MLB only. TdScore doesn't carry per-position
              TDs-allowed detail today (aggregate rank renders in the matchup
              pill), so the NFL branch omits this section entirely. --}}
-        @if(! $isNfl && $splitOps !== null)
+        @if(! $isNfl && ! $isNhl && $splitOps !== null)
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Splits — This Season</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 font-mono text-meta text-text">

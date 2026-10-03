@@ -11,7 +11,7 @@
 
     {{-- Sport toggle --}}
     <div class="mt-4 inline-flex items-center gap-1 rounded-r10 bg-slate-mid/60 border border-border-soft p-1">
-        @foreach(['mlb' => 'MLB', 'nfl' => 'NFL'] as $key => $label)
+        @foreach(['mlb' => 'MLB', 'nfl' => 'NFL', 'nhl' => 'NHL'] as $key => $label)
             <button
                 type="button"
                 wire:click="setSport('{{ $key }}')"
@@ -86,6 +86,9 @@
                 } elseif ($sport === 'nfl' && $isHit) {
                     $tds = (int) ($extra['tds'] ?? 0);
                     $statLine = $tds > 1 ? "{$tds} TD" : '1 TD';
+                } elseif ($sport === 'nhl' && $isHit) {
+                    $goals = (int) ($extra['goals'] ?? 0);
+                    $statLine = $goals > 1 ? "{$goals} G" : '1 G';
                 }
             @endphp
 

@@ -54,7 +54,7 @@ class DecidedFlags extends Component
     public string $search = '';
 
     private const VERDICTS = ['all', 'hit', 'miss', 'expired'];
-    private const SPORTS   = ['all', 'MLB', 'NFL'];
+    private const SPORTS   = ['all', 'MLB', 'NFL', 'NHL'];
     private const TIERS    = ['all', 'high', 'medium', 'watch'];
 
     /** Hard cap on list length — the review pass is a scan, not a scroll. */
@@ -273,7 +273,16 @@ class DecidedFlags extends Component
             return;
         }
 
-        $n = (int) $trimmed;
+        // Strict integer: must be the whole string, with an optional sign.
+        // Rejects "123abc", "12.5", "+-5", etc. (int) cast would silently
+        // truncate those.
+        $raw = (string) $trimmed;
+        if (! preg_match('/^[+-]?\d+$/', $raw)) {
+            session()->flash('close-odds-error', 'Odds must be a non-zero integer between -30000 and 30000.');
+            return;
+        }
+
+        $n = (int) $raw;
         if ($n === 0 || $n < -30000 || $n > 30000) {
             session()->flash('close-odds-error', 'Odds must be a non-zero integer between -30000 and 30000.');
             return;

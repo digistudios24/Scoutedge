@@ -72,7 +72,7 @@
         <div class="min-w-0">
             <x-desktop-topbar />
 
-            <main class="pb-24 max-w-2xl mx-auto md:max-w-[1400px] md:pb-16 md:px-10 md:py-8">
+            <main class="pt-14 pb-24 max-w-2xl mx-auto md:pt-0 md:max-w-[1400px] md:pb-16 md:px-10 md:py-8">
                 {{ $slot }}
             </main>
 

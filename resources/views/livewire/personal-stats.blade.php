@@ -332,15 +332,15 @@
                         </div>
                         @forelse($byPlayer['hot'] as $row)
                             <div class="flex items-center gap-2 py-1.5">
-                                <span class="flex-1 text-meta text-text truncate">{{ $row['name'] }}</span>
-                                <div class="h-1.5 w-20 rounded-full bg-slate-mid overflow-hidden" aria-hidden="true">
+                                <span class="flex-1 min-w-0 text-meta text-text truncate">{{ $row['name'] }}</span>
+                                <div class="hidden sm:block h-1.5 w-20 rounded-full bg-slate-mid overflow-hidden" aria-hidden="true">
                                     <div class="h-full rounded-full bg-green"
                                          style="width: {{ max(4, min(100, $row['rate'] * 100)) }}%"></div>
                                 </div>
-                                <span class="font-mono text-mono-sm text-green w-12 text-right">
+                                <span class="font-mono text-mono-sm text-green w-11 text-right">
                                     {{ number_format($row['rate'] * 100, 0) }}%
                                 </span>
-                                <span class="font-mono text-nano text-text-dim w-14 text-right">
+                                <span class="font-mono text-nano text-text-dim w-12 text-right tabular-nums">
                                     {{ $row['hits'] }}/{{ $row['decided'] }}
                                 </span>
                             </div>
@@ -358,15 +358,15 @@
                         </div>
                         @forelse($byPlayer['cold'] as $row)
                             <div class="flex items-center gap-2 py-1.5">
-                                <span class="flex-1 text-meta text-text truncate">{{ $row['name'] }}</span>
-                                <div class="h-1.5 w-20 rounded-full bg-slate-mid overflow-hidden" aria-hidden="true">
+                                <span class="flex-1 min-w-0 text-meta text-text truncate">{{ $row['name'] }}</span>
+                                <div class="hidden sm:block h-1.5 w-20 rounded-full bg-slate-mid overflow-hidden" aria-hidden="true">
                                     <div class="h-full rounded-full bg-red"
                                          style="width: {{ max(4, min(100, $row['rate'] * 100)) }}%"></div>
                                 </div>
-                                <span class="font-mono text-mono-sm text-red w-12 text-right">
+                                <span class="font-mono text-mono-sm text-red w-11 text-right">
                                     {{ number_format($row['rate'] * 100, 0) }}%
                                 </span>
-                                <span class="font-mono text-nano text-text-dim w-14 text-right">
+                                <span class="font-mono text-nano text-text-dim w-12 text-right tabular-nums">
                                     {{ $row['hits'] }}/{{ $row['decided'] }}
                                 </span>
                             </div>
@@ -433,7 +433,7 @@
 
                     {{-- Sport toggle --}}
                     <div class="inline-flex items-center gap-1 rounded-r10 bg-slate-mid/60 border border-border-soft p-1 shrink-0">
-                        @foreach(['mlb' => 'MLB', 'nfl' => 'NFL'] as $key => $label)
+                        @foreach(['mlb' => 'MLB', 'nfl' => 'NFL', 'nhl' => 'NHL'] as $key => $label)
                             <button
                                 type="button"
                                 wire:click="setCalibrationSport('{{ $key }}')"

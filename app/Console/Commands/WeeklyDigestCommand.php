@@ -63,6 +63,7 @@ class WeeklyDigestCommand extends Command
                 $sent++;
                 $this->info("→ {$user->email} sent");
             } catch (Throwable $e) {
+                report($e);
                 \Log::warning('WeeklyDigestCommand: send failed', [
                     'user_id' => $user->id,
                     'error'   => $e->getMessage(),

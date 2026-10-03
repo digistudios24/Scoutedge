@@ -244,16 +244,32 @@
     <div class="mt-4 flex items-center justify-between gap-2">
         <button
             type="button"
-            wire:click="flagPlayer('{{ addslashes($name) }}', '{{ $team }}', null, 'NHL', '{{ $position }}', {{ is_numeric($nhlId) ? (int) $nhlId : 'null' }})"
-            class="flex-1 inline-flex items-center justify-center gap-1.5
-                   px-3 py-2 rounded-r10
-                   bg-green/15 text-green border border-green/40
-                   text-micro uppercase tracking-widest font-bold
-                   hover:bg-green/25 transition-colors
-                   focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+            wire:click="flagPlayer({{ \Illuminate\Support\Js::from($name) }}, {{ \Illuminate\Support\Js::from($team) }}, null, 'NHL', {{ \Illuminate\Support\Js::from($position) }}, null, {{ is_numeric($nhlId) ? (int) $nhlId : 'null' }})"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
+                text-nano uppercase tracking-widest font-semibold
+                bg-green/10 text-green border border-green/30
+                hover:bg-green/20 hover:border-green/50
+                transition-colors
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+            aria-label="Flag {{ $name }}"
         >
-            <span aria-hidden="true">&plus;</span>
-            Flag
+            <span aria-hidden="true">+</span>
+            <span>Flag</span>
+        </button>
+
+        <button
+            type="button"
+            wire:click="analyze({{ (int) $itemIndex }})"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
+                text-nano uppercase tracking-widest font-semibold
+                bg-transparent text-text-strong border border-border-soft
+                hover:border-border/80 hover:text-text
+                transition-colors
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-mid"
+            aria-label="Analysis for {{ $name }}"
+        >
+            <span aria-hidden="true">&#9432;</span>
+            <span>Analysis</span>
         </button>
     </div>
 </article>

@@ -29,7 +29,7 @@ use Throwable;
 class BackfillSnapshotsCommand extends Command
 {
     protected $signature = 'slate:backfill '
-        .'{--sport=mlb : mlb or nfl} '
+        .'{--sport=mlb : mlb, nfl, or nhl} '
         .'{--days=7 : number of past days to backfill (inclusive of yesterday, excluding today)}';
 
     protected $description = 'Retroactively snapshot + grade the last N days so /yesterday and /stats have real data immediately.';

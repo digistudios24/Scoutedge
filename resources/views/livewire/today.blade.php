@@ -280,7 +280,7 @@
 
 <div>
 <x-desktop-header
-    eyebrow="{{ $isNfl ? 'NFL' : 'MLB' }} slate"
+    :eyebrow="$slateLabel"
     :title="$mobileTitle"
     :desktop-title="$dayTitle"
     accent="slate."

@@ -51,3 +51,6 @@ Thumbs.db
 # --- INTENTIONALLY TRACKED (do NOT ignore these — Hostinger workarounds) ---
 # /vendor         <-- committed on purpose (Hostinger can't reliably composer install)
 # /public/build   <-- committed on purpose (no Node on Hostinger shared)
+
+# --- Claude Code agent worktrees (session-local) ---
+/.claude/worktrees/

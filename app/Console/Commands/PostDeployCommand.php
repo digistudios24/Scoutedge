@@ -49,6 +49,9 @@ class PostDeployCommand extends Command
         $this->line('→ slate:warm (NFL)');
         $this->safeCall('slate:warm', ['--sport' => 'nfl']);
 
+        $this->line('→ slate:warm (NHL)');
+        $this->safeCall('slate:warm', ['--sport' => 'nhl']);
+
         $this->info('Post-deploy sequence complete.');
         return self::SUCCESS;
     }

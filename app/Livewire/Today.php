@@ -231,7 +231,11 @@ class Today extends Component
                 $day = now(config('app.timezone'))->format('Ymd');
                 \Illuminate\Support\Facades\Cache::forget(
                     \App\Support\CacheSchema::key(
-                        $this->sport === 'NFL' ? 'nfl.slate' : 'today_slate.mlb',
+                        match ($this->sport) {
+                            'NFL'   => 'nfl.slate',
+                            'NHL'   => 'nhl.today_slate',
+                            default => 'today_slate.mlb',
+                        },
                         $day,
                     ),
                 );
@@ -453,6 +457,7 @@ class Today extends Component
         ?string $sport = null,
         ?string $position = null,
         ?int $espnId = null,
+        ?int $nhlId = null,
     ): void {
         $params = [
             'player' => $playerName,
@@ -469,6 +474,9 @@ class Today extends Component
         }
         if ($espnId !== null && $espnId > 0) {
             $params['espn_id'] = $espnId;
+        }
+        if ($nhlId !== null && $nhlId > 0) {
+            $params['nhl_id'] = $nhlId;
         }
 
         $this->redirectRoute('flags.new', $params, navigate: true);
@@ -574,7 +582,7 @@ class Today extends Component
         $seen  = [];
         $dedup = [];
         foreach ($all as $p) {
-            $id = (int) ($p['mlb_id'] ?? $p['espn_id'] ?? 0);
+            $id = (int) ($p['mlb_id'] ?? $p['espn_id'] ?? $p['nhl_id'] ?? 0);
             if ($id > 0) {
                 if (isset($seen[$id])) {
                     continue;

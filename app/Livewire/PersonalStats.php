@@ -32,7 +32,7 @@ class PersonalStats extends Component
 
     public function setCalibrationSport(string $sport): void
     {
-        $this->calibrationSport = in_array($sport, ['mlb', 'nfl'], true) ? $sport : 'mlb';
+        $this->calibrationSport = in_array($sport, ['mlb', 'nfl', 'nhl'], true) ? $sport : 'mlb';
         unset($this->engineOverall, $this->engineByTier, $this->engineByVegasHeat, $this->engineByRank);
     }
 

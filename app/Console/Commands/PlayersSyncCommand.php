@@ -23,14 +23,14 @@ use Illuminate\Support\Facades\Http;
  */
 class PlayersSyncCommand extends Command
 {
-    protected $signature = 'players:sync {sport? : mlb, nba, nfl, or omit for all}';
+    protected $signature = 'players:sync {sport? : mlb, nba, nfl, nhl, or omit for all}';
 
     protected $description = 'Sync active player rosters from official APIs into public/players/*.json';
 
     public function handle(): int
     {
         $sport = strtolower((string) $this->argument('sport')) ?: 'all';
-        $sports = $sport === 'all' ? ['mlb', 'nba', 'nfl'] : [$sport];
+        $sports = $sport === 'all' ? ['mlb', 'nba', 'nfl', 'nhl'] : [$sport];
 
         $exitOk = true;
         foreach ($sports as $s) {
@@ -39,6 +39,7 @@ class PlayersSyncCommand extends Command
                     'mlb'   => $this->fetchMlb(),
                     'nba'   => $this->fetchEspn('basketball', 'nba'),
                     'nfl'   => $this->fetchEspn('football', 'nfl'),
+                    'nhl'   => $this->fetchNhl(),
                     default => throw new \InvalidArgumentException("Unknown sport: {$s}"),
                 };
                 $this->writeJson($s, $players);
@@ -172,6 +173,70 @@ class PlayersSyncCommand extends Command
         return $this->uniqueSorted($out);
     }
 
+    // ---------- NHL ------------------------------------------------------
+
+    /**
+     * api-web.nhle.com `standings/now` returns every active NHL club's
+     * tri-code; `roster/{abbr}/current` returns that club's active skater
+     * + goalie list. Position comes from a two-letter code (C/L/R/D/G);
+     * normalise to one-letter so the autocomplete UI reads it the same
+     * way MLB/NFL rosters do.
+     *
+     * @return array<int, array{name:string, team:string, pos:string, mlb_id:?int, nhl_id?:?int}>
+     */
+    protected function fetchNhl(): array
+    {
+        $standings = Http::timeout(30)
+            ->get('https://api-web.nhle.com/v1/standings/now')
+            ->throw()
+            ->json('standings', []);
+
+        $teams = [];
+        foreach ($standings as $row) {
+            $abbr = trim((string) ($row['teamAbbrev']['default'] ?? ''));
+            if ($abbr !== '') {
+                $teams[$abbr] = true;
+            }
+        }
+
+        $out = [];
+        foreach (array_keys($teams) as $abbr) {
+            try {
+                $roster = Http::timeout(30)
+                    ->get("https://api-web.nhle.com/v1/roster/{$abbr}/current")
+                    ->throw()
+                    ->json();
+            } catch (\Throwable $e) {
+                $this->warn("  {$abbr} roster fetch failed — skipped ({$e->getMessage()})");
+                continue;
+            }
+
+            foreach (['forwards', 'defensemen', 'goalies'] as $group) {
+                $skaters = is_array($roster[$group] ?? null) ? $roster[$group] : [];
+                foreach ($skaters as $s) {
+                    $first = trim((string) ($s['firstName']['default'] ?? ''));
+                    $last  = trim((string) ($s['lastName']['default']  ?? ''));
+                    $name  = trim($first.' '.$last);
+                    if ($name === '') {
+                        continue;
+                    }
+                    $pos = trim((string) ($s['positionCode'] ?? ''));
+                    $nhlId = isset($s['id']) && is_numeric($s['id']) ? (int) $s['id'] : null;
+
+                    $out[] = [
+                        'name'   => $name,
+                        'team'   => $abbr,
+                        'pos'    => $pos,
+                        'mlb_id' => null,
+                        'nhl_id' => $nhlId,
+                    ];
+                }
+            }
+        }
+
+        return $this->uniqueSorted($out);
+    }
+
     // ---------- writer ---------------------------------------------------
 
     /**
@@ -183,9 +248,11 @@ class PlayersSyncCommand extends Command
             '_meta' => [
                 'sport'      => strtoupper($sport),
                 'seeded_on'  => date('Y-m-d'),
-                'source'     => $sport === 'mlb'
-                    ? 'MLB StatsAPI (statsapi.mlb.com)'
-                    : 'ESPN public roster feed (site.api.espn.com)',
+                'source'     => match ($sport) {
+                    'mlb'   => 'MLB StatsAPI (statsapi.mlb.com)',
+                    'nhl'   => 'NHL StatsAPI (api-web.nhle.com)',
+                    default => 'ESPN public roster feed (site.api.espn.com)',
+                },
                 'note'       => 'Auto-synced by `php artisan players:sync '.$sport
                     .'`. Runs daily at 05:00 America/New_York via the scheduler.',
             ],

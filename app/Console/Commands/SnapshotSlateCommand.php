@@ -46,6 +46,7 @@ class SnapshotSlateCommand extends Command
         try {
             $slate = match ($sport) {
                 'nfl'   => app(NflTodaySlateService::class)->slateFor($target),
+                'nhl'   => app(\App\Services\NhlTodaySlate\NhlTodaySlateService::class)->slateFor($target),
                 default => app(TodaySlateService::class)->slateFor($target),
             };
         } catch (Throwable $e) {
@@ -115,7 +116,11 @@ class SnapshotSlateCommand extends Command
 
     private function scoreOf(array $player, string $sport): ?int
     {
-        $node = $sport === 'nfl' ? ($player['tdScore'] ?? null) : ($player['hrScore'] ?? null);
+        $node = match ($sport) {
+            'nfl'   => $player['tdScore']   ?? null,
+            'nhl'   => $player['goalScore'] ?? null,
+            default => $player['hrScore']   ?? null,
+        };
         if (! is_array($node)) {
             return null;
         }
@@ -138,6 +143,25 @@ class SnapshotSlateCommand extends Command
                 'team'         => (string) ($p['team'] ?? '') ?: null,
                 'position'     => (string) ($p['position'] ?? '') ?: null,
                 'player_id'    => isset($p['espn_id']) ? (int) $p['espn_id'] : null,
+                'score'        => isset($scoreNode['score']) ? (int) $scoreNode['score'] : null,
+                'tier'         => $scoreNode['tier'] ?? null,
+                'medal'        => $scoreNode['medal'] ?? null,
+                'team_implied' => isset($p['team_implied']) ? (float) $p['team_implied'] : null,
+                'matchup'      => $matchup,
+            ];
+        }
+
+        if ($sport === 'nhl') {
+            $scoreNode = is_array($p['goalScore'] ?? null) ? $p['goalScore'] : [];
+            // Matchup for NHL = opposing goalie name, when known.
+            $isHome = (bool) ($p['is_home'] ?? false);
+            $oppGoalie = $isHome ? ($game['away_goalie'] ?? null) : ($game['home_goalie'] ?? null);
+            $matchup = is_array($oppGoalie) ? ('vs '.(string) ($oppGoalie['name'] ?? '')) : null;
+            return [
+                'name'         => (string) ($p['name'] ?? ''),
+                'team'         => (string) ($p['team'] ?? '') ?: null,
+                'position'     => (string) ($p['position'] ?? '') ?: null,
+                'player_id'    => isset($p['nhl_id']) ? (int) $p['nhl_id'] : null,
                 'score'        => isset($scoreNode['score']) ? (int) $scoreNode['score'] : null,
                 'tier'         => $scoreNode['tier'] ?? null,
                 'medal'        => $scoreNode['medal'] ?? null,

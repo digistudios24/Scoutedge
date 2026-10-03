@@ -332,11 +332,11 @@ class NhlTodaySlateService
 
         $scored = [];
         foreach ($homeRoster['skaters'] as $sk) {
-            $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true);
+            $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true, $awayCode);
             if ($row !== null) { $scored[] = $row; }
         }
         foreach ($awayRoster['skaters'] as $sk) {
-            $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false);
+            $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false, $homeCode);
             if ($row !== null) { $scored[] = $row; }
         }
 
@@ -379,6 +379,7 @@ class NhlTodaySlateService
         ?GoalieContext $opposingGoalie,
         ?float $teamImplied,
         bool $isHome,
+        string $opponentCode,
     ): ?array {
         $id = (int) $sk['nhl_id'];
         $profile = $profiles[$id] ?? null;
@@ -408,7 +409,7 @@ class NhlTodaySlateService
             'team'       => (string) $sk['team'],
             'position'   => (string) $sk['position'],
             'is_home'    => $isHome,
-            'opponent'   => $isHome ? null : null,
+            'opponent'   => $opponentCode,
             'headshot'   => $profile->headshot,
             'goalScore'  => [
                 'score'        => $score->score,

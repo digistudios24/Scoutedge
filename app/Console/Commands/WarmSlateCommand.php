@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\NflTodaySlate\NflTodaySlateService;
+use App\Services\NhlTodaySlate\NhlTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
 use Illuminate\Console\Command;
 use Throwable;
@@ -41,6 +42,7 @@ class WarmSlateCommand extends Command
             // dependency graph doesn't sink an NFL warm (and vice versa).
             $result = match ($sport) {
                 'nfl'   => app(NflTodaySlateService::class)->slateFor(),
+                'nhl'   => app(NhlTodaySlateService::class)->slateFor(),
                 default => app(TodaySlateService::class)->slateFor(),
             };
 

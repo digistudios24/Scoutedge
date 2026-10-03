@@ -66,9 +66,11 @@ class GradeSlateCommand extends Command
         }
 
         try {
-            $resultMap = $sport === 'nfl'
-                ? $this->fetchNflTdSet($target)
-                : $this->fetchMlbHrMap($target);
+            $resultMap = match ($sport) {
+                'nfl'   => $this->fetchNflTdSet($target),
+                'nhl'   => $this->fetchNhlGoalSet($target),
+                default => $this->fetchMlbHrMap($target),
+            };
         } catch (Throwable $e) {
             $this->error('Grade lookup failed: '.$e->getMessage());
             report($e);
@@ -154,6 +156,84 @@ class GradeSlateCommand extends Command
      *
      * @return array<int, array<string, mixed>> espnAthleteId → summary
      */
+    /**
+     * NHL goal scorers for the given date via api-web.nhle.com. Returns
+     * nhlId → ['goals' => N, 'name' => string]. Any goal scored (not
+     * assist, not shot) counts for the anytime-goal prop.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchNhlGoalSet(CarbonImmutable $date): array
+    {
+        try {
+            $schedule = Http::timeout(self::TIMEOUT_SECONDS)
+                ->acceptJson()
+                ->get('https://api-web.nhle.com/v1/schedule/'.$date->toDateString());
+        } catch (Throwable) {
+            return [];
+        }
+        if (! $schedule->successful()) {
+            return [];
+        }
+        $body = $schedule->json();
+        if (! is_array($body)) {
+            return [];
+        }
+
+        $gameIds = [];
+        foreach ($body['gameWeek'] ?? [] as $day) {
+            if (($day['date'] ?? null) !== $date->toDateString()) {
+                continue;
+            }
+            foreach ($day['games'] ?? [] as $g) {
+                if (! isset($g['id'])) continue;
+                $gameIds[] = (int) $g['id'];
+            }
+            break;
+        }
+
+        $out = [];
+        foreach ($gameIds as $gid) {
+            try {
+                $resp = Http::timeout(self::TIMEOUT_SECONDS)
+                    ->acceptJson()
+                    ->get('https://api-web.nhle.com/v1/gamecenter/'.$gid.'/boxscore');
+            } catch (Throwable) {
+                continue;
+            }
+            if (! $resp->successful()) {
+                continue;
+            }
+            $box = $resp->json();
+            if (! is_array($box)) {
+                continue;
+            }
+
+            // Walk both teams' players; sum goals field.
+            foreach (['awayTeam', 'homeTeam'] as $side) {
+                $forwards = $box['playerByGameStats'][$side]['forwards'] ?? [];
+                $defense  = $box['playerByGameStats'][$side]['defense']  ?? [];
+                foreach (array_merge($forwards, $defense) as $p) {
+                    $pid = (int) ($p['playerId'] ?? 0);
+                    $g = (int) ($p['goals'] ?? 0);
+                    if ($pid <= 0 || $g <= 0) {
+                        continue;
+                    }
+                    if (isset($out[$pid])) {
+                        $out[$pid]['goals'] += $g;
+                    } else {
+                        $out[$pid] = [
+                            'goals' => $g,
+                            'name'  => trim((string) ($p['name']['default'] ?? '')),
+                        ];
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
     private function fetchNflTdSet(CarbonImmutable $date): array
     {
         $scoreboard = Http::timeout(self::TIMEOUT_SECONDS)

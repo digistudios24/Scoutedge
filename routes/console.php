@@ -13,14 +13,16 @@ Artisan::command('inspire', function () {
 // to 'expired' at the first tick of 2026-09-08 ET. See QUERY-PATTERNS.md §11.
 Schedule::command('flags:expire')
     ->dailyAt('00:05')
-    ->timezone(config('scoutedge.timezone'));
+    ->timezone(config('scoutedge.timezone'))
+    ->onFailure(fn () => \Log::warning('flags:expire failed — stale actives may linger until the next run'));
 
 // Nightly verdict-reminder nudge. Runs at 20:00 ET — early enough that the
 // owner still has evening screen time before the 00:05 expiry sweep silently
 // flips their unresolved flags to 'expired' and drops them from hit-rate.
 Schedule::command('flags:remind')
     ->dailyAt('20:00')
-    ->timezone(config('scoutedge.timezone'));
+    ->timezone(config('scoutedge.timezone'))
+    ->onFailure(fn () => \Log::warning('flags:remind failed — owner may miss tonight nudge'));
 
 // Player-roster refresh. Fetches MLB (StatsAPI), NBA + NFL (ESPN) and writes
 // public/players/*.json. Runs before the day's slate so the autocomplete
@@ -109,6 +111,36 @@ foreach (['fridays', 'mondays', 'tuesdays'] as $day) {
 Schedule::command('flags:weekly-digest')
     ->sundays()
     ->at('08:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
+// NHL slate warm — hockey plays Oct-June with games most nights (not
+// every one). Warm every day at 08:00 ET; off-season dates fetch an
+// empty schedule and cache that in ~1s so there's no cost. Game-day
+// visitors never pay the cold-fetch tax.
+Schedule::command('slate:warm --sport=nhl')
+    ->dailyAt('08:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+// NHL nightly snapshot — 00:30 ET so the previous day's late West
+// Coast games (first puck ~22:30 ET + 2.5h) have fully finalized
+// before we freeze the podium.
+Schedule::command('slate:snapshot --sport=nhl')
+    ->dailyAt('00:30')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
+// NHL morning grading at 07:00 ET. Reads yesterday's snapshots and
+// hits the gamecenter boxscore for every game on that date to find
+// goal scorers; flips hit true/false and populates extra_json with
+// the goal count.
+Schedule::command('slate:grade --sport=nhl')
+    ->dailyAt('07:00')
     ->timezone(config('scoutedge.timezone'))
     ->onOneServer()
     ->withoutOverlapping();

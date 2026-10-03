@@ -152,8 +152,21 @@ final class GoalScoreService
             ];
         }
 
-        // Clamp 0-100 and derive tier.
+        // Clamp 0-100 and derive tier. Record the clamp in the breakdown so
+        // the audit lines sum to the final displayed score — otherwise the
+        // user sees breakdown deltas totaling e.g. 106 while the score tile
+        // reads 100.
+        $rawScore = $score;
         $score = max(0, min(100, $score));
+        $clampDelta = $score - $rawScore;
+        if ($clampDelta !== 0) {
+            $breakdown[] = [
+                'label'  => 'Score cap',
+                'detail' => $clampDelta > 0 ? 'Floored at 0' : 'Capped at 100',
+                'delta'  => $clampDelta,
+            ];
+        }
+
         $tier = match (true) {
             $score >= self::ELITE   => 'elite',
             $score >= self::TARGET  => 'target',

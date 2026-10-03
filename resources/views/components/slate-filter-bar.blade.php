@@ -1,5 +1,5 @@
 @props([
-    'sport'     => 'MLB',     // current Livewire sport prop (MLB | NFL)
+    'sport'     => 'MLB',     // current Livewire sport prop (MLB | NFL | NHL)
     'gameCount' => 0,         // game count for the ACTIVE sport
     'minScore'  => 0,         // current Livewire minScore prop
     'sortBy'    => 'score',   // current Livewire sortBy prop
@@ -83,6 +83,9 @@
                     @if($sport === 'NFL')
                         <option value="recentHr">Recent TDs (high &rarr; low)</option>
                         <option value="splitOps" title="Opponent's defensive rank vs this position — worst defenses first">Opponent D rank (worst &rarr; best)</option>
+                    @elseif($sport === 'NHL')
+                        <option value="recentHr">Recent Goals (high &rarr; low)</option>
+                        <option value="splitOps" title="Shots per game — higher means more goal-scoring volume">Shots per game (high &rarr; low)</option>
                     @else
                         <option value="recentHr">Recent HRs (high &rarr; low)</option>
                         <option value="splitOps" title="On-base Plus Slugging (OPS) vs the opposing pitcher's hand — higher is better">Batter OPS split (high &rarr; low)</option>

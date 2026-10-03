@@ -138,6 +138,24 @@
             <span>Parlay Builder</span>
         </a>
 
+        {{-- Matchups — weekly NFL difficulty board. Sits between Parlay
+             Builder and History because the mental loop is: plan the week
+             (matchups) → draft tickets (parlay) → review decided (history).
+             Owner-only; route middleware + mount() guard both. --}}
+        @php $isMatch = request()->routeIs('matchups.index'); @endphp
+        <a href="{{ route('matchups.index') }}" wire:navigate
+           @class([
+               'flex items-center gap-3 px-3 py-2.5 rounded-r7 text-[13.5px] transition-colors',
+               'text-text bg-gradient-to-r from-green/[0.08] to-green/[0.02] shadow-[inset_2px_0_0_#00FF87,0_0_20px_-8px_rgba(0,255,135,0.4)]' => $isMatch,
+               'text-text-mid hover:text-text hover:bg-white/[0.02]' => ! $isMatch,
+           ])>
+            <svg viewBox="0 0 24 24" fill="none" class="w-4 h-4 shrink-0" aria-hidden="true">
+                <path d="M4 6h7v12H4zM13 6h7v12h-7z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M11 12h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span>Matchups</span>
+        </a>
+
         {{-- History --}}
         @php $isHist = request()->routeIs('flags.history'); @endphp
         <a href="{{ route('flags.history') }}" wire:navigate

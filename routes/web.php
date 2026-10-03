@@ -4,6 +4,7 @@ use App\Http\Controllers\HealthController;
 use App\Livewire\ActiveFlags;
 use App\Livewire\DecidedFlags;
 use App\Livewire\FlagLog;
+use App\Livewire\MatchupsBoard;
 use App\Livewire\Onboarding;
 use App\Livewire\ParlayBuilder;
 use App\Livewire\PersonalStats;
@@ -80,6 +81,11 @@ Route::middleware(['auth', 'owner'])->group(function () {
     // Parlay builder — three-leg ticket assembly against today's slate
     // under one of four pre-set strategies.
     Route::get('/parlay-builder', ParlayBuilder::class)->name('parlay.builder');
+
+    // Weekly NFL matchup difficulty board — EASY/NEUTRAL/TOUGH/BRUTAL per
+    // position across every game in the next 7 days. View-only reuse of the
+    // NflDefenseEpaService pool /today already warms.
+    Route::get('/matchups', MatchupsBoard::class)->name('matchups.index');
 });
 
 // ============================================================

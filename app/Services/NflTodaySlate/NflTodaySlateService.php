@@ -167,6 +167,57 @@ class NflTodaySlateService
     }
 
     /**
+     * Return a shallow schedule (teams + kickoff + venue + game-script hint,
+     * no roster / scoring / weather fetches) for every NFL game whose kickoff
+     * date falls inside the inclusive [$start, $end] window. Reuses the exact
+     * ESPN scoreboard parser `slateFor()` uses so a card on /matchups shows
+     * the same AWAY @ HOME + kickoff triple as the matching /today card.
+     *
+     * Fail-soft: a day whose scoreboard HTTP call blows up contributes zero
+     * games — never throws upward. Per-date responses ride the normal
+     * fetchScheduleFor path, and the aggregated result is memoized under
+     * nfl.schedule.v1 for 30 minutes so repeated /matchups loads inside the
+     * same half-hour avoid re-hitting ESPN.
+     *
+     * @return array<int, array<string, mixed>>  one entry per game, in call order
+     */
+    public function scheduleFor(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        if ($end->lt($start)) {
+            return [];
+        }
+
+        $startDay = $start->startOfDay();
+        $endDay   = $end->startOfDay();
+
+        $cacheKey = \App\Support\CacheSchema::key(
+            'nfl.schedule.v1',
+            $startDay->format('Ymd'),
+            $endDay->format('Ymd'),
+        );
+
+        return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($startDay, $endDay) {
+            $out = [];
+            // Walk the window day-by-day. ESPN's scoreboard endpoint is per
+            // date; a 7-day window is at most 7 HTTP calls, which the shared
+            // 30-minute cache amortizes across every /matchups visit.
+            for ($day = $startDay; $day->lte($endDay); $day = $day->addDay()) {
+                try {
+                    foreach ($this->fetchScheduleFor($day) as $game) {
+                        $out[] = $game;
+                    }
+                } catch (Throwable $e) {
+                    Log::warning('NflTodaySlateService::scheduleFor: per-date fetch threw', [
+                        'date'  => $day->toDateString(),
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+            return $out;
+        });
+    }
+
+    /**
      * Day-of-week routing.
      *
      *   Thu           → TNF only (today)

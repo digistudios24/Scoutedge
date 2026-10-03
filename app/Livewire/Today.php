@@ -7,6 +7,7 @@ use App\Services\NbaTodaySlate\NbaTodaySlateService;
 use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\NhlTodaySlate\NhlTodaySlateService;
 use App\Services\TodaySlate\TodaySlateService;
+use App\Services\Watchlist\WatchlistService;
 use Carbon\CarbonImmutable;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -540,6 +541,73 @@ class Today extends Component
     }
 
     /**
+     * Toggle the Watchlist star on the pick at (gameIdx, playerIdx) in the
+     * current (post-filter, post-sort) slate. Resolves the pick from the
+     * same `slate` array the view renders so the pointer always matches
+     * what the user is clicking on, then hands off to WatchlistService
+     * which does the add-or-remove.
+     *
+     * Clearing the `watchedKeys` computed below the call ensures the
+     * star glyph on EVERY card re-renders with its new filled / outline
+     * state on the next Livewire render — the set the view diffs against
+     * is rebuilt from the fresh DB rows.
+     */
+    public function toggleWatch(int $gameIdx, int $playerIdx): void
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return;
+        }
+
+        $slate = $this->slate;
+        $game  = $slate[$gameIdx] ?? null;
+        if (! is_array($game)) {
+            return;
+        }
+        // When the view uses playersForCurrentMarket (NFL market tab)
+        // the on-page index is the post-filter index. Re-apply the
+        // same transform so the index aligns with what the user saw.
+        $players = $this->playersForCurrentMarket(
+            is_array($game['players'] ?? null) ? $game['players'] : []
+        );
+        $pick = $players[$playerIdx] ?? null;
+        if (! is_array($pick) || ! isset($pick['name']) || $pick['name'] === '') {
+            return;
+        }
+
+        app(WatchlistService::class)->toggle($user, $pick, $this->sport);
+
+        // Invalidate the computed so the star glyphs re-render.
+        unset($this->watchedKeys);
+
+        // Soft signal for anything else on the page listening for a
+        // watchlist change (e.g. a future "N on watch" badge).
+        $this->dispatch('watchlist-updated');
+    }
+
+    /**
+     * Set of "SPORT|player_name" strings currently on the user's
+     * today-watchlist. The pick card's star-icon reads this via
+     * in_array() to decide filled vs outline. Lives behind a #[Computed]
+     * so it's hit once per render, not once per card.
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function watchedKeys(): array
+    {
+        $user = auth()->user();
+        if ($user === null) {
+            return [];
+        }
+        return app(WatchlistService::class)
+            ->entriesForToday($user)
+            ->map(fn ($e) => strtoupper((string) $e->sport) . '|' . (string) $e->player_name)
+            ->values()
+            ->all();
+    }
+
+    /**
      * The N highest-scored picks across the ENTIRE slate — cross-game
      * leaderboard for the "Tonight's Top Flags" section at the top of
      * /today. Each pick carries a `_flatIndex` matching its position in
@@ -565,8 +633,21 @@ class Today extends Component
         $flat  = 0;
         $all   = [];
 
-        foreach ($this->slate as $game) {
+        foreach ($this->slate as $gameIdx => $game) {
             $players = is_array($game['players'] ?? null) ? $game['players'] : [];
+            // Build a parallel post-filter list so top-picks cards can
+            // call toggleWatch(gameIdx, filteredPlayerIdx) and have the
+            // SERVER resolve the same pick the user clicked on. This
+            // matches what today.blade.php renders in the game-grouped
+            // section below.
+            $filtered = $this->playersForCurrentMarket($players);
+            $filteredIdxByName = [];
+            foreach ($filtered as $fi => $fp) {
+                if (is_array($fp) && isset($fp['name'])) {
+                    $filteredIdxByName[(string) $fp['name']] = $fi;
+                }
+            }
+
             foreach ($players as $player) {
                 if (! is_array($player)) {
                     $flat++;
@@ -579,9 +660,13 @@ class Today extends Component
                     $flat++;
                     continue;
                 }
-                $player['_flatIndex'] = $flat;
-                $player['_game']      = $game;
-                $all[]                = $player;
+                $player['_flatIndex']       = $flat;
+                $player['_game']            = $game;
+                $player['_gameIndex']       = $gameIdx;
+                // Index into the SAME post-filter list the game-grouped
+                // render uses, so toggleWatch resolves the exact pick.
+                $player['_watchPlayerIndex'] = $filteredIdxByName[(string) ($player['name'] ?? '')] ?? null;
+                $all[]                      = $player;
                 $flat++;
             }
         }

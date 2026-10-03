@@ -11,6 +11,7 @@ use App\Livewire\ParlayBuilder;
 use App\Livewire\PersonalStats;
 use App\Livewire\PickCard;
 use App\Livewire\Today;
+use App\Livewire\WatchlistPage;
 use Illuminate\Support\Facades\Route;
 
 // ============================================================
@@ -78,6 +79,11 @@ Route::middleware(['auth', 'owner'])->group(function () {
     // Yesterday's snapshot — the scoring log. Reads slate_snapshots
     // populated nightly by slate:snapshot and graded by slate:grade.
     Route::get('/yesterday', \App\Livewire\Yesterday::class)->name('yesterday');
+
+    // Watchlist — today's starred picks across every sport. Nightly
+    // `watchlist:cleanup` empties entries with watched_on < today so
+    // this is a TODAY-only surface, same lifecycle as /today itself.
+    Route::get('/watchlist', WatchlistPage::class)->name('watchlist');
 
     // Parlay builder — three-leg ticket assembly against today's slate
     // under one of four pre-set strategies.

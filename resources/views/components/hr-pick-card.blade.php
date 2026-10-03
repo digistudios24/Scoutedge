@@ -1,7 +1,11 @@
 @props([
-    'item'      => [],   // slate player row (see TodaySlateService docblock + Agent 1 hrScore)
-    'game'      => [],   // enclosing game context (starter_away, starter_away_mlb_id, etc.)
-    'itemIndex' => 0,    // stable index used to key the ANALYSIS drawer (Agent 3)
+    'item'        => [],   // slate player row (see TodaySlateService docblock + Agent 1 hrScore)
+    'game'        => [],   // enclosing game context (starter_away, starter_away_mlb_id, etc.)
+    'itemIndex'   => 0,    // stable index used to key the ANALYSIS drawer (Agent 3)
+    'sport'       => 'MLB',// sport code — needed to key the watchlist set
+    'watchedKeys' => [],   // array<"SPORT|player_name"> of today's starred picks
+    'gameIndex'   => null, // optional — game index for toggleWatch
+    'playerIndex' => null, // optional — post-filter player index within the game
 ])
 
 @php
@@ -407,19 +411,49 @@
             <span>Flag</span>
         </button>
 
-        <button
-            type="button"
-            wire:click="analyze({{ (int) $itemIndex }})"
-            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
-                text-nano uppercase tracking-widest font-semibold
-                bg-transparent text-text-strong border border-border-soft
-                hover:border-border/80 hover:text-text
-                transition-colors
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-mid"
-            aria-label="Analysis for {{ $name }}"
-        >
-            <span aria-hidden="true">&#9432;</span>
-            <span>Analysis</span>
-        </button>
+        <div class="flex items-center gap-2">
+            {{-- Watchlist star — one-click save to /watchlist. Filled green
+                 when the pick is on today's watchlist, outline otherwise.
+                 Defensively falls back to the outline state when the
+                 parent view hasn't passed `gameIndex` / `playerIndex`
+                 (card rendered outside Today). --}}
+            @php
+                $watchKey = strtoupper((string) $sport).'|'.$name;
+                $isWatched = in_array($watchKey, is_array($watchedKeys) ? $watchedKeys : [], true);
+                $canToggle = $gameIndex !== null && $playerIndex !== null;
+            @endphp
+            <button
+                type="button"
+                @if($canToggle) wire:click="toggleWatch({{ (int) $gameIndex }}, {{ (int) $playerIndex }})" @else disabled @endif
+                aria-label="{{ $isWatched ? 'Remove '.$name.' from watchlist' : 'Add '.$name.' to watchlist' }}"
+                aria-pressed="{{ $isWatched ? 'true' : 'false' }}"
+                class="inline-flex items-center justify-center w-9 h-9 rounded-r7 border transition-colors
+                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green
+                    {{ $isWatched
+                        ? 'border-green/50 bg-green/10 text-green hover:bg-green/15'
+                        : 'border-border-soft bg-slate/40 text-text-mid hover:text-text hover:border-text-dim/50' }}
+                    {{ $canToggle ? '' : 'opacity-50 cursor-not-allowed' }}"
+                title="{{ $isWatched ? 'On your watchlist today' : 'Save to today\'s watchlist' }}"
+            >
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01z"/>
+                </svg>
+            </button>
+
+            <button
+                type="button"
+                wire:click="analyze({{ (int) $itemIndex }})"
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-r7
+                    text-nano uppercase tracking-widest font-semibold
+                    bg-transparent text-text-strong border border-border-soft
+                    hover:border-border/80 hover:text-text
+                    transition-colors
+                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-text-mid"
+                aria-label="Analysis for {{ $name }}"
+            >
+                <span aria-hidden="true">&#9432;</span>
+                <span>Analysis</span>
+            </button>
+        </div>
     </div>
 </article>

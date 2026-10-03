@@ -223,6 +223,12 @@
     // per pick (game × player position) that survives the sport toggle.
     $flatIndex = 0;
 
+    // Set of sport|player_name keys currently on today's watchlist. Read
+    // once per render; the pick-card uses it to decide the star glyph's
+    // filled / outline state. Defensive array cast so a view rendered
+    // outside Today (unlikely) still gets a safe default.
+    $watchedKeys = is_array($this->watchedKeys ?? null) ? $this->watchedKeys : [];
+
     // -----------------------------------------------------------------
     // KPI-strip inputs — computed by walking the slate once so we don't
     // hit any service twice. All null-safe (empty slate → "—" tiles).
@@ -623,30 +629,38 @@
                                  gradient border so the podium leader visually pulls
                                  the eye. Silver / bronze / green ranks render the
                                  card directly without the ring wrapper. --}}
+                            @php
+                                // Game index + post-filter player index are
+                                // pre-stamped by Today::topPicks so the star
+                                // button can call toggleWatch(gameIdx, playerIdx)
+                                // against the SAME pick the user sees.
+                                $topGameIdx   = $topPick['_gameIndex']        ?? null;
+                                $topPlayerIdx = $topPick['_watchPlayerIndex'] ?? null;
+                            @endphp
                             <div class="flex-1 min-w-0">
                                 @if($medalType === 'gold')
                                     <div class="top-pick-ring">
                                         <div class="top-pick-ring-inner">
                                             @if($isNfl)
-                                                <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                                <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                             @elseif($isNhl)
-                                                <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                                <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                             @elseif($isNba)
-                                                <x-nba-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                                <x-nba-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                             @else
-                                                <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                                <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                             @endif
                                         </div>
                                     </div>
                                 @else
                                     @if($isNfl)
-                                        <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                        <x-td-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                     @elseif($isNhl)
-                                        <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                        <x-nhl-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                     @elseif($isNba)
-                                        <x-nba-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                        <x-nba-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                     @else
-                                        <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" />
+                                        <x-hr-pick-card :item="$topPick" :game="$topGame" :item-index="$flatIdx" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$topGameIdx" :player-index="$topPlayerIdx" />
                                     @endif
                                 @endif
                             </div>
@@ -717,16 +731,24 @@
                     @else
                         <div class="p-3 space-y-3">
                             @foreach ($players as $player)
-                                @php $playerKey = 'pick-'.$sport.'-'.$flatIndex.'-'.($player['name'] ?? ''); @endphp
+                                @php
+                                    $playerKey = 'pick-'.$sport.'-'.$flatIndex.'-'.($player['name'] ?? '');
+                                    // $loop->parent references the outer games
+                                    // loop; $loop->index is the post-filter
+                                    // player index inside this game. Both are
+                                    // the shape toggleWatch resolves against.
+                                    $watchGameIdx   = $loop->parent->index;
+                                    $watchPlayerIdx = $loop->index;
+                                @endphp
                                 <div wire:key="{{ $playerKey }}">
                                     @if($isNfl)
-                                        <x-td-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
+                                        <x-td-pick-card :item="$player" :game="$game" :item-index="$flatIndex" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$watchGameIdx" :player-index="$watchPlayerIdx" />
                                     @elseif($isNhl)
-                                        <x-nhl-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
+                                        <x-nhl-pick-card :item="$player" :game="$game" :item-index="$flatIndex" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$watchGameIdx" :player-index="$watchPlayerIdx" />
                                     @elseif($isNba)
-                                        <x-nba-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
+                                        <x-nba-pick-card :item="$player" :game="$game" :item-index="$flatIndex" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$watchGameIdx" :player-index="$watchPlayerIdx" />
                                     @else
-                                        <x-hr-pick-card :item="$player" :game="$game" :item-index="$flatIndex" />
+                                        <x-hr-pick-card :item="$player" :game="$game" :item-index="$flatIndex" :sport="$sport" :watched-keys="$watchedKeys" :game-index="$watchGameIdx" :player-index="$watchPlayerIdx" />
                                     @endif
                                 </div>
                                 @php $flatIndex++; @endphp

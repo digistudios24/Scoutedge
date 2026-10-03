@@ -190,7 +190,19 @@ Schedule::command('slate:grade --sport=nba')
     ->onOneServer()
     ->withoutOverlapping();
 
+// Watchlist nightly cleanup — 03:00 ET. The latest Pacific-time game
+// window closes by 01:30 ET; sweeping at 03:00 leaves a 90-minute buffer
+// and still runs well before the 08:00 slate warm. Fail-soft inside the
+// command — a DB error logs and exits SUCCESS so the scheduler doesn't
+// retry and double-sweep.
+Schedule::command('watchlist:cleanup')
+    ->dailyAt('03:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->onFailure(fn () => \Log::warning('watchlist:cleanup failed — stale entries will linger until the next run'));
+
 // Odds API integration removed 2026-10-03 — player-prop credit cost (10/fetch)
-// made the free tier unsustainable. Edge Board now renders as a cross-sport
+// made the free tier unsustainable. Picks Board now renders as a cross-sport
 // model-probability ranking without edge calculation. See LineShoppingService
 // ::bestPriceFor() docblock for re-wiring notes if a free odds source lands.

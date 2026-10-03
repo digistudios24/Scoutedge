@@ -123,6 +123,25 @@
             <span>Yesterday</span>
         </a>
 
+        {{-- Watchlist — today's starred picks. Sits between Yesterday
+             and Parlay Builder because the mental loop is: see what hit
+             (yesterday) → park today's maybes (watchlist) → commit to a
+             ticket (parlay). Owner-only; route middleware + mount()
+             both guard. --}}
+        @php $isWatch = request()->routeIs('watchlist'); @endphp
+        <a href="{{ route('watchlist') }}" wire:navigate
+           @class([
+               'flex items-center gap-3 px-3 py-2.5 rounded-r7 text-[13.5px] transition-colors',
+               'text-text bg-gradient-to-r from-green/[0.08] to-green/[0.02] shadow-[inset_2px_0_0_#00FF87,0_0_20px_-8px_rgba(0,255,135,0.4)]' => $isWatch,
+               'text-text-mid hover:text-text hover:bg-white/[0.02]' => ! $isWatch,
+           ])>
+            <svg viewBox="0 0 24 24" fill="none" class="w-4 h-4 shrink-0" aria-hidden="true">
+                <path d="M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4 7.2 17.9l.9-5.4L4.2 8.7l5.4-.8L12 3z"
+                      stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span>Watchlist</span>
+        </a>
+
         {{-- Parlay Builder --}}
         @php $isParlay = request()->routeIs('parlay.builder'); @endphp
         <a href="{{ route('parlay.builder') }}" wire:navigate

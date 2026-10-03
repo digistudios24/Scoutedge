@@ -50,6 +50,19 @@ class User extends Authenticatable
         return $this->hasMany(Flag::class);
     }
 
+    /**
+     * The owner's starred picks on /today. Daily lifecycle: the nightly
+     * `watchlist:cleanup` command deletes anything with watched_on < today
+     * so the set only ever reflects what's live right now. See
+     * app/Services/Watchlist/WatchlistService.php.
+     *
+     * @return HasMany<WatchlistEntry>
+     */
+    public function watchlistEntries(): HasMany
+    {
+        return $this->hasMany(WatchlistEntry::class);
+    }
+
     // -----------------------------------------------------------------
     // Role / subscription accessors
     // -----------------------------------------------------------------

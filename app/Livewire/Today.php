@@ -179,6 +179,17 @@ class Today extends Component
     public function mount(): void
     {
         abort_unless(auth()->user()?->role === 'owner', 403);
+
+        // Deep-link support: /today?sport=NFL lands on the NFL slate instead
+        // of the saved default. Clamped to SUPPORTED_SPORTS so a crafted
+        // query string can't drive the component into an invalid state.
+        $queried = request()->query('sport');
+        if (is_string($queried) && $queried !== '') {
+            $candidate = strtoupper(trim($queried));
+            if (in_array($candidate, self::SUPPORTED_SPORTS, true)) {
+                $this->sport = $candidate;
+            }
+        }
     }
 
     /**

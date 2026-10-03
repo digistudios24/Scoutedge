@@ -114,6 +114,37 @@ class LineShoppingService
         ];
     }
 
+    /**
+     * Best current book price for one player's market, or null when no
+     * live-odds feed is wired up.
+     *
+     * This method is the single hook EdgeComputationService / /edges query
+     * for a price. Today it returns null for every call — we don't carry a
+     * paid odds API and the four quick-link endpoints linksFor() returns
+     * are deep-links, not price feeds. When an odds integration lands,
+     * this method is where the lookup goes; nothing in EdgeComputationService
+     * or EdgeBoard has to change.
+     *
+     * Contract on success:
+     *   [
+     *     'book'          => 'DraftKings' | 'FanDuel' | 'BetMGM' | …,
+     *     'american_odds' => int (positive for underdogs, negative for favs),
+     *   ]
+     *
+     * @param  string  $sport      MLB | NBA | NFL | NHL (case-insensitive).
+     * @param  string  $market     Human market label, e.g. "Anytime HR".
+     * @param  string  $playerName Player's display name.
+     * @param  string  $team       Team code, used by sources that scope by team.
+     * @return array{book: string, american_odds: int}|null
+     */
+    public function bestPriceFor(string $sport, string $market, string $playerName, string $team): ?array
+    {
+        // No live-odds integration yet. Returning null is the first-class
+        // "no book line" signal; EdgeComputationService handles it gracefully.
+        unset($sport, $market, $playerName, $team);
+        return null;
+    }
+
     private function normalizeSport(string $sport): string
     {
         $upper = strtoupper(trim($sport));

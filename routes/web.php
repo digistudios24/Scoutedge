@@ -3,6 +3,7 @@
 use App\Http\Controllers\HealthController;
 use App\Livewire\ActiveFlags;
 use App\Livewire\DecidedFlags;
+use App\Livewire\EdgeBoard;
 use App\Livewire\FlagLog;
 use App\Livewire\MatchupsBoard;
 use App\Livewire\Onboarding;
@@ -86,6 +87,11 @@ Route::middleware(['auth', 'owner'])->group(function () {
     // position across every game in the next 7 days. View-only reuse of the
     // NflDefenseEpaService pool /today already warms.
     Route::get('/matchups', MatchupsBoard::class)->name('matchups.index');
+
+    // Edge Board — rank every pick on today's slate across all four sports
+    // by edge over the market (model probability − book implied probability).
+    // Reuses the four TodaySlate* caches + LineShoppingService; no new HTTP.
+    Route::get('/edges', EdgeBoard::class)->name('edges.index');
 });
 
 // ============================================================

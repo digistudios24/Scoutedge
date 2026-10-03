@@ -156,6 +156,24 @@
             <span>Matchups</span>
         </a>
 
+        {{-- Edge Board — rank every pick across the four sports by edge
+             over the market. Sits between Matchups and History because the
+             mental loop is: plan the week (matchups) → find +EV (edges) →
+             review decided (history). Owner-only. --}}
+        @php $isEdges = request()->routeIs('edges.index'); @endphp
+        <a href="{{ route('edges.index') }}" wire:navigate
+           @class([
+               'flex items-center gap-3 px-3 py-2.5 rounded-r7 text-[13.5px] transition-colors',
+               'text-text bg-gradient-to-r from-green/[0.08] to-green/[0.02] shadow-[inset_2px_0_0_#00FF87,0_0_20px_-8px_rgba(0,255,135,0.4)]' => $isEdges,
+               'text-text-mid hover:text-text hover:bg-white/[0.02]' => ! $isEdges,
+           ])>
+            <svg viewBox="0 0 24 24" fill="none" class="w-4 h-4 shrink-0" aria-hidden="true">
+                <path d="M3 17l6-6 4 4 8-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14 7h7v7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Edge Board</span>
+        </a>
+
         {{-- History --}}
         @php $isHist = request()->routeIs('flags.history'); @endphp
         <a href="{{ route('flags.history') }}" wire:navigate

@@ -24,6 +24,16 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v19 — 2026-10-03 · NhlPowerPlayUnits DTO lands; NHL slate payload
+     *                      gains a `pp_units` block per game ({home, away}
+     *                      each either an NhlPowerPlayUnits DTO or null)
+     *                      with PP1 / PP2 rosters, proxy xG/60, and a
+     *                      HOT / NEUTRAL / COLD tag per unit. Cached pre-
+     *                      v19 slates would lack the key on the view's
+     *                      pp-units-strip guard, and the slate service
+     *                      pre-warm would hydrate a legacy per-team cache
+     *                      shape that doesn't match the DTO — so a stale
+     *                      cache would crash on the strip's unit render.
      *   v18 — 2026-10-02 · UmpireProfile DTO lands behind the
      *                      `features.mlb_umpire_panel` flag. MLB slate
      *                      games gain an `umpire` block (name, K%/BB%/
@@ -79,7 +89,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v18';
+    public const VERSION = 'v19';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

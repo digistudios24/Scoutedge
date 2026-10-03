@@ -674,6 +674,16 @@
                         <x-game-header-card :game="$game" />
                     @endif
 
+                    {{-- NHL Power-Play Units strip — surfaces PP1/PP2 units
+                         + proxy xG/60 per team between the game header and
+                         the players list. Null units hide silently.
+                         See NhlPowerPlayUnitsService for the proxy note. --}}
+                    @if($isNhl && is_array($game['pp_units'] ?? null))
+                        <x-nhl-pp-units-strip :units="$game['pp_units']"
+                                              :home-team="$game['home_team'] ?? ''"
+                                              :away-team="$game['away_team'] ?? ''" />
+                    @endif
+
                     @if(empty($players))
                         <div class="px-4 py-6 text-center">
                             <div class="text-eyebrow uppercase text-text-dim tracking-widest">

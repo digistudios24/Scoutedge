@@ -6,10 +6,12 @@ namespace App\Services\NhlTodaySlate;
 
 use App\Dtos\GoalieContext;
 use App\Dtos\NhlLineChemistry;
+use App\Dtos\NhlPowerPlayUnits;
 use App\Dtos\SkaterProfile;
 use App\Dtos\VegasImplied;
 use App\Services\Betting\VegasImpliedService;
 use App\Services\Nhl\NhlLineChemistryService;
+use App\Services\Nhl\NhlPowerPlayUnitsService;
 use App\Services\NhlRecentFormService;
 use App\Services\Scoring\GoalScoreService;
 use App\Support\CacheSchema;
@@ -76,6 +78,7 @@ class NhlTodaySlateService
         private readonly VegasImpliedService $vegas,
         private readonly NhlRecentFormService $recentForm,
         private readonly NhlLineChemistryService $lineChemistry,
+        private readonly NhlPowerPlayUnitsService $powerPlayUnits,
     ) {}
 
     /**
@@ -430,6 +433,20 @@ class NhlTodaySlateService
             }
         }
 
+        // Pre-warm the PP-units cache for both sides. The service reads
+        // through the same shared roster + skater-profile caches we just
+        // populated above, so this is effectively a free cached-DTO
+        // assembly — no new HTTP. Fails soft; a null unit side just
+        // hides that half of the strip in the view.
+        $ppUnitsByTeam = [];
+        try {
+            $ppUnitsByTeam = $this->powerPlayUnits->fetchMany([$homeCode, $awayCode]);
+        } catch (Throwable $e) {
+            Log::warning('NhlTodaySlate: pp-units pool failed, falling back to null', [
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         $scored = [];
         foreach ($homeRoster['skaters'] as $sk) {
             $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true, $awayCode, $homeCode);
@@ -466,6 +483,10 @@ class NhlTodaySlateService
             'vegas_total'        => $vegas?->total,
             'vegas_home_implied' => $homeImplied,
             'vegas_away_implied' => $awayImplied,
+            'pp_units'           => [
+                'home' => $ppUnitsByTeam[strtoupper($homeCode)] ?? null,
+                'away' => $ppUnitsByTeam[strtoupper($awayCode)] ?? null,
+            ],
             'players'            => $players,
         ];
     }

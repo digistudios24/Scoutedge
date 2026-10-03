@@ -5,8 +5,14 @@
      tightened to px-2 to give 5 slots room without the labels crowding. --}}
 <nav
     aria-label="Primary"
-    class="md:hidden fixed bottom-0 left-0 right-0 flex justify-around items-center px-2 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))] border-t border-border backdrop-blur-nav"
-    style="background: rgba(10,14,26,0.85);"
+    class="md:hidden fixed bottom-0 left-0 right-0 flex justify-around items-center px-2 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))] border-t border-border backdrop-blur-nav z-50"
+    style="
+        background: rgba(10,14,26,0.85);
+        transform: translateZ(0);
+        -webkit-transform: translateZ(0);
+        will-change: transform;
+        -webkit-backface-visibility: hidden;
+    "
 >
     {{-- Board --}}
     <a

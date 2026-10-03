@@ -14,7 +14,10 @@ declare(strict_types=1);
  *   - A failing send on one address does not abort the batch.
  */
 
+use App\Enums\Sport;
+use App\Enums\Verdict;
 use App\Mail\DailyDigestMail;
+use App\Models\Flag;
 use App\Models\User;
 use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\NhlTodaySlate\NhlTodaySlateService;
@@ -224,6 +227,190 @@ it('iterates every opted-in user in the batch', function () {
         collect($mail->to)->pluck('address')->contains('first@example.com'));
     Mail::assertSent(DailyDigestMail::class, fn ($mail) =>
         collect($mail->to)->pluck('address')->contains('second@example.com'));
+});
+
+/**
+ * Helper — persist N decided flags whose sport_data carries the given
+ * true-factor set. All flags land inside the 60d mining window.
+ *
+ * @param  array<string, bool>  $factors
+ */
+function dailyDigestFlag(User $user, string $sport, array $factors, string $verdict, int $count, int $daysAgoBase = 1): void
+{
+    for ($i = 0; $i < $count; $i++) {
+        Flag::factory()
+            ->for($user)
+            ->forSport($sport)
+            ->state([
+                'sport_data'   => $factors,
+                'verdict'      => $verdict,
+                'verdict_date' => Carbon::now()->subDays($daysAgoBase + $i)->toDateString(),
+            ])
+            ->create();
+    }
+}
+
+it('renders two above-threshold hot patterns in the email', function () {
+    Mail::fake();
+
+    // Force a slate so the email actually sends (hot patterns alone must
+    // not trigger a send — that would break the "never spam empty inbox"
+    // invariant covered by its own test).
+    $this->instance(NhlTodaySlateService::class, new class {
+        public function slateFor($date = null): array {
+            return dailyDigestFakeSlate('goalScore', ['McDavid' => 71]);
+        }
+    });
+
+    $user = User::factory()->create([
+        'role' => 'owner',
+        'subscription_status' => 'none',
+        'email_opt_in' => true,
+        'email_unsubscribe_token' => str_repeat('p', 32),
+    ]);
+
+    // Combo A: wind_out + warm_weather — 5 flags, 5 hits → 100 %.
+    dailyDigestFlag($user, Sport::MLB->value, [
+        'wind_out' => true,
+        'temperature_favorable' => true,
+    ], Verdict::Hit->value, count: 5, daysAgoBase: 1);
+
+    // Combo B: platoon_advantage + bullpen_favorable — 5 flags, 4 hits + 1 miss → 80 %.
+    dailyDigestFlag($user, Sport::MLB->value, [
+        'platoon_advantage' => true,
+        'bullpen_favorable' => true,
+    ], Verdict::Hit->value, count: 4, daysAgoBase: 10);
+    dailyDigestFlag($user, Sport::MLB->value, [
+        'platoon_advantage' => true,
+        'bullpen_favorable' => true,
+    ], Verdict::Miss->value, count: 1, daysAgoBase: 20);
+
+    $this->artisan('scoutedge:digest-daily')->assertSuccessful();
+
+    Mail::assertSent(DailyDigestMail::class, function (DailyDigestMail $mail) {
+        $hot = $mail->summary['hot_patterns'] ?? [];
+        if (count($hot) !== 2) {
+            return false;
+        }
+
+        // Both rows carry rate >= 0.60 and sample >= 5.
+        foreach ($hot as $row) {
+            if ($row['rate'] < 0.60 || $row['sample'] < 5 || $row['label'] === '') {
+                return false;
+            }
+        }
+
+        // Hot sorts by rate DESC — the 100 % combo appears first.
+        if (abs($hot[0]['rate'] - 1.0) > 0.0001) {
+            return false;
+        }
+
+        // Email body includes the readable combo label and the %.
+        $body = (string) $mail->render();
+        return str_contains($body, 'Your hot patterns')
+            && str_contains($body, '100% hits')
+            && str_contains($body, '80% hits');
+    });
+});
+
+it('omits the hot-patterns section when the only pattern is below the 60% threshold', function () {
+    Mail::fake();
+
+    $this->instance(NhlTodaySlateService::class, new class {
+        public function slateFor($date = null): array {
+            return dailyDigestFakeSlate('goalScore', ['McDavid' => 71]);
+        }
+    });
+
+    $user = User::factory()->create([
+        'role' => 'owner',
+        'subscription_status' => 'none',
+        'email_opt_in' => true,
+        'email_unsubscribe_token' => str_repeat('q', 32),
+    ]);
+
+    // 5 flags, 2 hits + 3 misses → 40 % hit rate — min sample met, rate below threshold.
+    dailyDigestFlag($user, Sport::MLB->value, [
+        'wind_out' => true,
+        'temperature_favorable' => true,
+    ], Verdict::Hit->value, count: 2, daysAgoBase: 1);
+    dailyDigestFlag($user, Sport::MLB->value, [
+        'wind_out' => true,
+        'temperature_favorable' => true,
+    ], Verdict::Miss->value, count: 3, daysAgoBase: 10);
+
+    $this->artisan('scoutedge:digest-daily')->assertSuccessful();
+
+    Mail::assertSent(DailyDigestMail::class, function (DailyDigestMail $mail) {
+        $body = (string) $mail->render();
+        return ($mail->summary['hot_patterns'] ?? null) === []
+            && ! str_contains($body, 'Your hot patterns');
+    });
+});
+
+it('omits the hot-patterns section when the user has no decided flags', function () {
+    Mail::fake();
+
+    $this->instance(NhlTodaySlateService::class, new class {
+        public function slateFor($date = null): array {
+            return dailyDigestFakeSlate('goalScore', ['McDavid' => 71]);
+        }
+    });
+
+    User::factory()->create([
+        'role' => 'owner',
+        'subscription_status' => 'none',
+        'email_opt_in' => true,
+        'email_unsubscribe_token' => str_repeat('r', 32),
+    ]);
+
+    $this->artisan('scoutedge:digest-daily')->assertSuccessful();
+
+    Mail::assertSent(DailyDigestMail::class, function (DailyDigestMail $mail) {
+        $body = (string) $mail->render();
+        return ($mail->summary['hot_patterns'] ?? null) === []
+            && ! str_contains($body, 'Your hot patterns');
+    });
+});
+
+it('hot patterns never affect the subject line or sport-picks sections', function () {
+    Mail::fake();
+
+    $this->instance(NhlTodaySlateService::class, new class {
+        public function slateFor($date = null): array {
+            return dailyDigestFakeSlate('goalScore', ['McDavid' => 71, 'Draisaitl' => 65, 'Pastrnak' => 62]);
+        }
+    });
+
+    $user = User::factory()->create([
+        'role' => 'owner',
+        'subscription_status' => 'none',
+        'email_opt_in' => true,
+        'email_unsubscribe_token' => str_repeat('s', 32),
+    ]);
+
+    // One strong hot combo.
+    dailyDigestFlag($user, Sport::MLB->value, [
+        'wind_out' => true,
+        'temperature_favorable' => true,
+    ], Verdict::Hit->value, count: 5, daysAgoBase: 1);
+
+    $this->artisan('scoutedge:digest-daily')->assertSuccessful();
+
+    Mail::assertSent(DailyDigestMail::class, function (DailyDigestMail $mail) {
+        // Subject unchanged — driven by picks/sports counts only.
+        $expectedSubject = "Your ScoutEdge morning — {$mail->summary['total_picks']} picks across {$mail->summary['sport_count']} sports";
+        if ($mail->envelope()->subject !== $expectedSubject) {
+            return false;
+        }
+
+        // Sport block intact — 1 NHL section with 3 picks top-ranked by score.
+        if ($mail->summary['sport_count'] !== 1 || count($mail->summary['sports'][0]['picks']) !== 3) {
+            return false;
+        }
+
+        return ! empty($mail->summary['hot_patterns']);
+    });
 });
 
 it('respects the daily_digest feature flag kill switch', function () {

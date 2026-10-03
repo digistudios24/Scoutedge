@@ -10,6 +10,7 @@ use App\Models\Flag;
 use App\Models\User;
 use App\Services\NflTodaySlate\NflTodaySlateService;
 use App\Services\NhlTodaySlate\NhlTodaySlateService;
+use App\Services\Patterns\PatternMiningService;
 use App\Services\TodaySlate\TodaySlateService;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -48,6 +49,20 @@ class DailyDigestCommand extends Command
         {--user= : optional user id to target just one recipient}';
 
     protected $description = 'Sends the 09:00 ET morning digest (top-3 picks per in-season sport + yesterday chip).';
+
+    /** Hot-pattern window for the "Your Hot Patterns" email section. */
+    private const HOT_PATTERNS_WINDOW_DAYS = 60;
+
+    /** Minimum hit rate for a mined combo to qualify as "hot" in the email. */
+    private const HOT_PATTERNS_MIN_RATE = 0.60;
+
+    /** Max combos shown in the email so the digest stays terse. */
+    private const HOT_PATTERNS_MAX_ROWS = 2;
+
+    public function __construct(private readonly PatternMiningService $patterns)
+    {
+        parent::__construct();
+    }
 
     /** @var array<string, array{emoji: string, label: string, service: class-string, score_key: string}> */
     private const SPORTS = [
@@ -217,7 +232,8 @@ class DailyDigestCommand extends Command
             $totalPicks += count($picks);
         }
 
-        $yesterday = $this->yesterdayChipFor($user, $yesterdayStr);
+        $yesterday    = $this->yesterdayChipFor($user, $yesterdayStr);
+        $hotPatterns  = $this->hotPatternsFor($user);
 
         return [
             'subject_date'    => $now->format('l, M j'),  // e.g. "Tuesday, Oct 7"
@@ -226,8 +242,75 @@ class DailyDigestCommand extends Command
             'total_picks'     => $totalPicks,
             'sports'          => $sports,
             'yesterday'       => $yesterday,
+            'hot_patterns'    => $hotPatterns,
+            'window_days'     => self::HOT_PATTERNS_WINDOW_DAYS,
             'unsubscribe_url' => $this->unsubscribeUrlFor($user),
         ];
+    }
+
+    /**
+     * Pre-formatted top-N hot factor combos from the user's own flag log.
+     *
+     * Returns rows sorted by rate DESC (already sorted by the service) and
+     * filtered to rate >= HOT_PATTERNS_MIN_RATE so a 50 %-ish combo never
+     * masquerades as "hot" in the email. The service already enforces the
+     * 5-flag MIN_SAMPLE floor and already fails-soft on DB trouble; a
+     * second belt-and-braces try/catch here guarantees that even a
+     * surprise throw (future refactor, serializer edge) never blocks the
+     * morning send — the user still gets their picks, just without the
+     * pattern block.
+     *
+     * Returns an array shaped for the view:
+     *   [['label' => string, 'rate' => 0..1, 'sample' => int], ...]
+     *
+     * @return array<int, array{label:string, rate:float, sample:int}>
+     */
+    private function hotPatternsFor(User $user): array
+    {
+        try {
+            $mined = $this->patterns->mine($user, self::HOT_PATTERNS_WINDOW_DAYS);
+        } catch (Throwable $e) {
+            report($e);
+            return [];
+        }
+
+        $hot = $mined['hot'] ?? [];
+        if ($hot === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($hot as $row) {
+            $rate    = (float) ($row['rate'] ?? 0.0);
+            $decided = (int) ($row['decided'] ?? 0);
+            if ($rate < self::HOT_PATTERNS_MIN_RATE) {
+                continue;
+            }
+
+            $labels = [];
+            foreach (($row['combo'] ?? []) as $entry) {
+                $factor = (string) ($entry['factor'] ?? '');
+                if ($factor === '') {
+                    continue;
+                }
+                $labels[] = PatternMiningService::labelFor($factor);
+            }
+            if ($labels === []) {
+                continue;
+            }
+
+            $out[] = [
+                'label'  => implode(' + ', $labels),
+                'rate'   => $rate,
+                'sample' => $decided,
+            ];
+
+            if (count($out) >= self::HOT_PATTERNS_MAX_ROWS) {
+                break;
+            }
+        }
+
+        return $out;
     }
 
     /**

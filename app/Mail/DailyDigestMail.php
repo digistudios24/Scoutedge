@@ -34,6 +34,11 @@ use Illuminate\Queue\SerializesModels;
  *       }>,
  *     ]
  *   yesterday      — null OR ['flags'=>int, 'hits'=>int, 'misses'=>int, 'rate'=>?float]
+ *   hot_patterns   — array of ['label'=>string, 'rate'=>0..1, 'sample'=>int]
+ *                    rows from PatternMiningService, already filtered to
+ *                    rate >= 0.60 and capped at 2 entries. [] when the user
+ *                    has no qualifying combos — the view omits the section.
+ *   window_days    — int window used to mine hot_patterns (shown in copy)
  *   total_picks    — summed count across sports (drives subject copy)
  *   unsubscribe_url — pre-signed URL from the user's token
  */
@@ -52,6 +57,8 @@ final class DailyDigestMail extends Mailable
      *     picks: array<int, array{rank:int, name:string, team:string, opponent:?string, score:int, tier:?string, context:?string}>,
      *   }>,
      *   yesterday: ?array{flags:int, hits:int, misses:int, rate:?float},
+     *   hot_patterns: array<int, array{label:string, rate:float, sample:int}>,
+     *   window_days: int,
      *   unsubscribe_url: string,
      * } $summary
      */

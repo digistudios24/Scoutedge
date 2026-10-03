@@ -19,6 +19,15 @@ You logged **{{ $summary['yesterday']['flags'] }}** flags · **{{ $summary['yest
 @endif
 @endif
 
+@if(!empty($summary['hot_patterns']))
+### 🧠 Your hot patterns
+<small>Patterns from your logged flags · last {{ $summary['window_days'] ?? 60 }} days</small>
+
+@foreach($summary['hot_patterns'] as $pattern)
+- When you flag **{{ $pattern['label'] }}**: **{{ number_format($pattern['rate'] * 100, 0) }}%** hits · <small>{{ $pattern['sample'] }} samples</small>
+@endforeach
+@endif
+
 @foreach($summary['sports'] as $sport)
 ### {{ $sport['emoji'] }} {{ $sport['label'] }}
 @foreach($sport['picks'] as $pick)

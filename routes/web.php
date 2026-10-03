@@ -5,6 +5,7 @@ use App\Livewire\ActiveFlags;
 use App\Livewire\DecidedFlags;
 use App\Livewire\FlagLog;
 use App\Livewire\Onboarding;
+use App\Livewire\ParlayBuilder;
 use App\Livewire\PersonalStats;
 use App\Livewire\PickCard;
 use App\Livewire\Today;
@@ -75,6 +76,10 @@ Route::middleware(['auth', 'owner'])->group(function () {
     // Yesterday's snapshot — the scoring log. Reads slate_snapshots
     // populated nightly by slate:snapshot and graded by slate:grade.
     Route::get('/yesterday', \App\Livewire\Yesterday::class)->name('yesterday');
+
+    // Parlay builder — three-leg ticket assembly against today's slate
+    // under one of four pre-set strategies.
+    Route::get('/parlay-builder', ParlayBuilder::class)->name('parlay.builder');
 });
 
 // ============================================================

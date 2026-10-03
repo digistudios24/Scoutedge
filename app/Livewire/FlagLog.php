@@ -9,17 +9,20 @@ use App\Dtos\WeatherReading;
 use App\Enums\ConfidenceTier;
 use App\Enums\Sport;
 use App\Models\Flag;
+use App\Services\BetslipOcrService;
 use App\Services\FlagService;
 use App\Services\HistoricalBaselineService;
 use App\Services\PlayerStatsService;
 use App\Services\Probability\ProbabilityEngine;
 use App\Services\WeatherService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * FlagLog — the 30-second flag entry form.
@@ -49,6 +52,8 @@ use Livewire\Component;
 #[Title('New flag · ScoutEdge')]
 class FlagLog extends Component
 {
+    use WithFileUploads;
+
     // ---- mode ---------------------------------------------------------
 
     /** Edit-mode flag id (null in create mode). */
@@ -145,6 +150,30 @@ class FlagLog extends Component
      * sport isn't MLB.
      */
     public ?PlayerStats $playerStats = null;
+
+    // ---- betslip OCR -------------------------------------------------
+
+    /**
+     * Livewire WithFileUploads binding. The user drops a sportsbook
+     * screenshot here; updatedBetslipImage() hands it to BetslipOcrService
+     * and then deletes the temp file. Never persisted — only lives for the
+     * ~1s it takes Claude's vision API to reply.
+     */
+    public $betslipImage = null;
+
+    /**
+     * One-line status chip rendered under the drop zone after a parse.
+     * e.g. "Parsed from FanDuel · HR · high confidence". Null when no
+     * attempt has been made yet.
+     */
+    public ?string $betslipStatus = null;
+
+    /**
+     * Confidence returned by the last OCR attempt — one of {high, medium,
+     * low}. Null when no attempt has been made yet. The view tints the
+     * chip amber when this is "low" so the user re-reads before saving.
+     */
+    public ?string $betslipConfidence = null;
 
     // ---- analytics (probability / matchup / baseline) ---------------
 
@@ -667,6 +696,179 @@ class FlagLog extends Component
         $this->dispatch('weather-loaded', reading: $this->weather);
     }
 
+    // ---- betslip OCR hook --------------------------------------------
+
+    /**
+     * Livewire fires this the moment the user drops a file into the
+     * drop-zone. We rate-limit, validate size/mime, stash the file to a
+     * private temp path, hand it to BetslipOcrService, apply any extracted
+     * fields to the form state, and delete the temp file no matter what.
+     *
+     * Fail-soft everywhere: the user can always type manually.
+     */
+    public function updatedBetslipImage(?BetslipOcrService $ocr = null): void
+    {
+        // Reset any prior chip up-front — a fresh drop should never show
+        // last attempt's status.
+        $this->betslipStatus = null;
+        $this->betslipConfidence = null;
+
+        if ($this->betslipImage === null) {
+            return;
+        }
+
+        // Validate size + mime through Livewire's own validator so a 20MB
+        // image or a .pdf masquerading as .png bounces before we spend an
+        // API call on it.
+        try {
+            $this->validateOnly('betslipImage');
+        } catch (\Throwable $e) {
+            // Validator throws; the Livewire error bag already carries the
+            // message. Clear the file and bail — the UI will show it.
+            $this->betslipImage = null;
+            $this->betslipStatus = 'Could not read that image. Please drop a PNG, JPG, or WEBP under 5 MB.';
+            $this->betslipConfidence = 'low';
+            return;
+        }
+
+        // Per-user rate limit: 1 call per 5 seconds. Guards against the
+        // double-upload fat-finger and the "paste then nudge" pattern that
+        // would double our API spend.
+        $userId = (int) (auth()->id() ?? 0);
+        $limiterKey = 'betslip-ocr:' . ($userId > 0 ? $userId : request()->ip() ?? 'anon');
+        if (RateLimiter::tooManyAttempts($limiterKey, 1)) {
+            $this->betslipImage = null;
+            $this->betslipStatus = 'Slow down a touch — try that again in a few seconds.';
+            $this->betslipConfidence = 'low';
+            return;
+        }
+        RateLimiter::hit($limiterKey, 5);
+
+        $ocr ??= app(BetslipOcrService::class);
+
+        $tempPath = null;
+        try {
+            // Livewire's TemporaryUploadedFile::store() takes a disk-relative
+            // path. We write under `betslips/` on the private disk; this
+            // lands at storage/app/private/betslips/{random}.{ext} because
+            // Laravel 12's "local" disk is private by default.
+            $disk = 'local';
+            $storedRelative = $this->betslipImage->store('betslips', $disk);
+            if (! is_string($storedRelative) || $storedRelative === '') {
+                $this->betslipStatus = 'Could not save that image for parsing.';
+                $this->betslipConfidence = 'low';
+                return;
+            }
+            $tempPath = \Illuminate\Support\Facades\Storage::disk($disk)->path($storedRelative);
+            $mime = (string) ($this->betslipImage->getMimeType() ?? 'image/png');
+
+            $extraction = $ocr->parse($tempPath, $mime);
+            if ($extraction === null) {
+                $this->betslipStatus = (string) (config('services.anthropic.api_key') ?? '') === ''
+                    ? 'Betslip OCR not configured yet, type manually.'
+                    : 'Could not read that slip. Type manually.';
+                $this->betslipConfidence = 'low';
+                return;
+            }
+
+            $this->applyExtraction($extraction);
+        } finally {
+            // Guardrail: delete the temp file ALWAYS — happy path, failure,
+            // thrown exception. Nothing of the user's image sits around.
+            if ($tempPath !== null && is_file($tempPath)) {
+                @unlink($tempPath);
+            }
+            // Null the Livewire binding so a stale TemporaryUploadedFile
+            // reference can't be reused.
+            $this->betslipImage = null;
+        }
+    }
+
+    /**
+     * Apply a BetslipExtraction to the form's state. Each field only lands
+     * if (a) the extractor returned something and (b) the user hasn't
+     * already typed over that field — we never trample explicit input.
+     */
+    private function applyExtraction(\App\Dtos\BetslipExtraction $x): void
+    {
+        // Sport first — switching sport resets the factor map, so any
+        // factor-dependent fields have to come after.
+        if ($x->sport !== null && in_array($x->sport, Sport::values(), true)) {
+            $incoming = Sport::from($x->sport);
+            if ($incoming !== $this->sport) {
+                $this->sport = $incoming;
+                $this->sport_data = $this->emptyFactorMap($incoming);
+                $this->factorsTouchedByUser = [];
+            }
+        }
+
+        if ($x->player_name !== null && trim($this->player_name) === '') {
+            $this->player_name = $x->player_name;
+        }
+        if ($x->team !== null && trim($this->team) === '') {
+            $this->team = $x->team;
+            // Fire the same side-effect fetch the manual input hook does
+            // — weather for MLB, probability refresh for everything.
+            try {
+                $this->updatedTeam($this->team);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        if ($x->position !== null && ($this->position === null || trim($this->position) === '')) {
+            $this->position = strtoupper($x->position);
+        }
+        if ($x->odds_american !== null && $this->odds_at_flag === null) {
+            $this->odds_at_flag = (string) $x->odds_american;
+        }
+
+        // Prime the observation note with the market when the user hasn't
+        // written anything yet — gives them a running start.
+        if ($x->market !== null && trim($this->observation_note) === '') {
+            $marketNote = 'Market: ' . $x->market;
+            $this->observation_note = mb_substr($marketNote, 0, 200);
+        }
+
+        $this->betslipConfidence = $x->confidence;
+        $this->betslipStatus = $this->buildStatusChip($x);
+
+        $this->recomputeAnalytics();
+    }
+
+    /**
+     * One-liner for the status chip under the drop zone.
+     */
+    private function buildStatusChip(\App\Dtos\BetslipExtraction $x): string
+    {
+        if ($x->notes !== null && str_contains(strtolower($x->notes), 'not a betslip')) {
+            return 'That did not look like a betslip. Type manually.';
+        }
+
+        $book = $x->sportsbook ?? 'screenshot';
+        $pieces = [];
+        if ($x->player_name !== null) {
+            $pieces[] = $x->player_name;
+        }
+        if ($x->market !== null) {
+            $pieces[] = $x->market;
+        }
+        if ($x->odds_american !== null) {
+            $pieces[] = ($x->odds_american > 0 ? '+' : '') . $x->odds_american;
+        }
+        $summary = empty($pieces) ? 'details' : implode(' · ', $pieces);
+
+        return "Parsed from {$book} · {$summary} · {$x->confidence} confidence";
+    }
+
+    /**
+     * Dismiss the betslip status chip (× button in the UI).
+     */
+    public function dismissBetslipStatus(): void
+    {
+        $this->betslipStatus = null;
+        $this->betslipConfidence = null;
+    }
+
     // ---- analytics ---------------------------------------------------
 
     /**
@@ -819,6 +1021,10 @@ class FlagLog extends Component
             'units_staked' => ['nullable', 'numeric', 'gt:0', 'lte:100'],
             // sport_data is a shape we control; the FlagService also validates.
             'sport_data' => ['array'],
+            // Betslip screenshot upload — never persisted. Nullable because
+            // it's an optional convenience; the real validation happens in
+            // updatedBetslipImage() where we fail-soft on anything invalid.
+            'betslipImage' => ['nullable', 'image', 'max:5120', 'mimes:png,jpg,jpeg,webp'],
         ];
     }
 

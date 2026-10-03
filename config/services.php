@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Anthropic (Claude) API. Currently used by BetslipOcrService to parse
+    // sportsbook screenshots on /flags/new. Missing key = feature disabled,
+    // never fatal — the form still accepts manual entry.
+    'anthropic' => [
+        'api_key' => env('ANTHROPIC_API_KEY'),
+    ],
+
 ];

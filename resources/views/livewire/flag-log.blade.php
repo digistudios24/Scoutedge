@@ -352,6 +352,115 @@
             </div>
         @endif
 
+        {{-- 2c. Betslip screenshot auto-fill (vision OCR via Claude) ---
+             Drop-zone + inline status chip. Fail-soft: a parse error, a
+             missing API key, or a low-confidence read never blocks manual
+             entry — the chip just colors amber and nudges verification. --}}
+        <div
+            x-data="{
+                dragging: false,
+                onDrop(event) {
+                    event.preventDefault();
+                    this.dragging = false;
+                    const files = event.dataTransfer?.files;
+                    if (files && files.length > 0) {
+                        $refs.betslipFile.files = files;
+                        $refs.betslipFile.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                },
+            }"
+            wire:key="betslip-drop-zone"
+        >
+            <x-eyebrow class="mb-2.5">Betslip auto-fill</x-eyebrow>
+
+            <label
+                for="betslip-image"
+                @dragover.prevent="dragging = true"
+                @dragleave.prevent="dragging = false"
+                @drop="onDrop($event)"
+                :class="dragging ? 'border-green bg-green/[0.06]' : 'border-border-soft bg-slate'"
+                class="relative flex items-center justify-between gap-3 px-4 py-3
+                    rounded-r10 border-2 border-dashed cursor-pointer
+                    transition-colors duration-150"
+            >
+                <div class="flex items-center gap-3 min-w-0">
+                    <span
+                        aria-hidden="true"
+                        class="flex-none w-8 h-8 rounded-r8 bg-slate border border-border-soft
+                            flex items-center justify-center text-text-mid"
+                    >
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M8 10V2M8 2L5 5M8 2l3 3" stroke="currentColor" stroke-width="1.5"
+                                stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M2 10v2.5A1.5 1.5 0 0 0 3.5 14h9a1.5 1.5 0 0 0 1.5-1.5V10"
+                                stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <div class="min-w-0">
+                        <div class="text-[13px] font-medium text-text leading-tight">
+                            Drop a betslip screenshot to auto-fill
+                        </div>
+                        <div class="text-nano uppercase tracking-widest text-text-dim mt-0.5">
+                            FanDuel · DraftKings · BetMGM · Caesars
+                        </div>
+                    </div>
+                </div>
+
+                <span
+                    wire:loading
+                    wire:target="betslipImage,updatedBetslipImage"
+                    class="flex-none font-mono text-mono-xs uppercase tracking-widest text-green"
+                >
+                    Reading the slip...
+                </span>
+
+                <input
+                    id="betslip-image"
+                    x-ref="betslipFile"
+                    type="file"
+                    accept="image/png,image/jpeg,image/jpg,image/webp"
+                    wire:model="betslipImage"
+                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    aria-label="Upload a betslip screenshot"
+                />
+            </label>
+
+            @error('betslipImage')
+                <p class="mt-2 text-meta text-red">{{ $message }}</p>
+            @enderror
+
+            {{-- Status chip — only shown after an attempt. Amber tint for
+                 low-confidence reads so the user re-checks the fields. --}}
+            @if ($this->betslipStatus !== null)
+                @php
+                    $isLow = ($this->betslipConfidence ?? 'low') === 'low';
+                @endphp
+                <div
+                    role="status"
+                    wire:key="betslip-status-{{ md5((string) $this->betslipStatus) }}"
+                    class="mt-2 flex items-center justify-between gap-2 px-3 py-2 rounded-r10 border
+                        @if($isLow) border-amber/60 bg-amber/[0.08] text-amber
+                        @else border-green/60 bg-green/[0.08] text-green
+                        @endif"
+                >
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span aria-hidden="true" class="flex-none text-[11px] font-bold">
+                            @if($isLow) ! @else &check; @endif
+                        </span>
+                        <span class="text-[12px] leading-tight truncate">
+                            {{ $this->betslipStatus }}@if($isLow) · verify before saving@endif
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="dismissBetslipStatus"
+                        class="flex-none text-current/70 hover:text-current text-base leading-none"
+                        aria-label="Dismiss"
+                    >&times;</button>
+                </div>
+            @endif
+        </div>
+
         {{-- 3. Player name (with Alpine client-side autocomplete) ------ --}}
         <div
             x-data="playerAutocomplete()"

@@ -383,6 +383,30 @@ class NflTodaySlateService
         $homePool = $this->depthFilterFor($homeRoster);
         $awayPool = $this->depthFilterFor($awayRoster);
 
+        // Pre-warm the usage-trend cache in one pooled round-trip for every
+        // skater on this game. Without this, the per-player serial fetch
+        // inside scorePlayerFull would fire ~10 serial ESPN gamelog calls per
+        // game, stalling a cold NFL slate past the HTTP timeout. The pool
+        // mutates the cache; the subsequent single-fetch inside scorePlayerFull
+        // then hits the warm value instantly.
+        $usagePositionMap = [];
+        foreach (array_merge($homePool, $awayPool) as $p) {
+            $id  = (int) ($p['espn_id'] ?? 0);
+            $pos = strtoupper((string) ($p['position'] ?? ''));
+            if ($id > 0 && $pos !== '') {
+                $usagePositionMap[$id] = $pos;
+            }
+        }
+        if ($usagePositionMap !== []) {
+            try {
+                $this->usageTrend->fetchMany($usagePositionMap);
+            } catch (Throwable $e) {
+                Log::warning('NflTodaySlate: usage-trend pool failed, falling back to serial', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
         // Pre-fetch this game's per-team status data so we can filter + tag
         // in one pass instead of hitting each service N-times inline. Every
         // call is wrap-safe — a single service failure can't blank the slate.

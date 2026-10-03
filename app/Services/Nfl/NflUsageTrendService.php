@@ -129,6 +129,118 @@ class NflUsageTrendService
     }
 
     /**
+     * Pooled batch fetch — hands the whole slate's player set to Http::pool so
+     * a cold NFL slate warms in one concurrent round-trip instead of N serial
+     * requests. Cache hits are returned instantly; only the misses hit ESPN.
+     *
+     * Essential for /today performance: a 15-game NFL slate at ~5 skaters per
+     * game = ~75 players; serial fetch at 1-2s each would stall the slate for
+     * 2+ minutes on a cold cache.
+     *
+     * @param  array<int, string>  $positionByEspnId  [espn_id => position]
+     * @return array<int, ?NflUsageTrend>              [espn_id => trend|null]
+     */
+    public function fetchMany(array $positionByEspnId): array
+    {
+        $out = [];
+        $toFetch = []; // [espn_id => position] for cache misses only
+        $year = $this->currentYear();
+
+        foreach ($positionByEspnId as $espnId => $position) {
+            $espnId = (int) $espnId;
+            if ($espnId <= 0) {
+                continue;
+            }
+            $pos = strtoupper(trim((string) $position));
+            if (! isset(self::POSITION_SNAP_CEILING[$pos])) {
+                $out[$espnId] = null;
+                continue;
+            }
+
+            $key = \App\Support\CacheSchema::key('nfl.usage.trend', $espnId, $pos, $year);
+            $cached = Cache::get($key);
+            if ($cached instanceof NflUsageTrend || $cached === null && Cache::has($key)) {
+                // Cache::has guards the "cached null" case so a known-null
+                // doesn't re-fetch every slate build. $cached is literal null.
+                $out[$espnId] = $cached instanceof NflUsageTrend ? $cached : null;
+                continue;
+            }
+            $toFetch[$espnId] = $pos;
+        }
+
+        if ($toFetch === []) {
+            return $out;
+        }
+
+        // Chunk the pool — ESPN rate-limits aggressive bursts, and a 75-wide
+        // pool can trip connection ceilings on shared hosting. 12 at a time
+        // is well inside Guzzle's default + Hostinger's PHP-FPM worker budget
+        // while still giving us ~6x speedup over serial.
+        $chunks = array_chunk($toFetch, 12, true);
+        foreach ($chunks as $chunk) {
+            $ids = array_keys($chunk);
+            try {
+                $responses = Http::pool(fn ($pool) => array_map(
+                    fn ($id) => $pool
+                        ->as((string) $id)
+                        ->timeout(self::TIMEOUT_SECONDS)
+                        ->acceptJson()
+                        ->get(self::GAMELOG_API_BASE."/{$id}/gamelog"),
+                    $ids,
+                ));
+            } catch (Throwable $e) {
+                Log::warning('NflUsageTrendService: pool failed', [
+                    'ids'   => $ids,
+                    'error' => $e->getMessage(),
+                ]);
+                foreach ($ids as $id) {
+                    $out[$id] = null;
+                }
+                continue;
+            }
+
+            foreach ($chunk as $espnId => $pos) {
+                $response = $responses[(string) $espnId] ?? null;
+                $trend = $this->parseResponse($response, $pos, $espnId);
+                $out[$espnId] = $trend;
+
+                // Persist to cache under the same key the single fetch uses so
+                // a subsequent fetch($id, $pos) hits the warm value without a
+                // second request.
+                $key = \App\Support\CacheSchema::key('nfl.usage.trend', $espnId, $pos, $year);
+                Cache::put($key, $trend, self::CACHE_TTL_SECONDS);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Shared post-fetch parse used by both the serial `fetch` path (via
+     * `fetchTrend`) and the pooled `fetchMany` path.
+     */
+    private function parseResponse(mixed $response, string $position, int $espnId): ?NflUsageTrend
+    {
+        if (! $response instanceof Response || ! $response->successful()) {
+            return null;
+        }
+        $body = $response->json();
+        if (! is_array($body)) {
+            return null;
+        }
+        try {
+            return $this->parseGamelog($body, $position);
+        } catch (Throwable $e) {
+            Log::warning('NflUsageTrendService: parse failed', [
+                'espn_id' => $espnId,
+                'pos'     => $position,
+                'error'   => $e->getMessage(),
+            ]);
+            return null;
+        }
+    }
+
+    /**
      * Current season year for the cache key. Reads the harness clock so
      * tests can freeze CarbonImmutable::setTestNow() for deterministic
      * keys.

@@ -571,6 +571,78 @@
                 </section>
             @endif
 
+            {{-- Line Chemistry — NHL only. Rudebets projects skaters
+                 independently; who they skate with largely drives their
+                 anytime-goal upside. Null (defensemen, data gap, rookie
+                 call-up with no shared sample) hides the whole section.
+                 See NhlLineChemistryService for the proxy honesty note. --}}
+            @php
+                $chem = is_array($item['line_chemistry'] ?? null) ? $item['line_chemistry'] : null;
+                $chemTag       = is_array($chem) ? (string) ($chem['chemistry_tag']    ?? '') : '';
+                $chemLabel     = is_array($chem) ? (string) ($chem['linemates_label']  ?? '') : '';
+                $chemXg60      = is_array($chem) ? ($chem['shared_xg_per_60']        ?? null) : null;
+                $chemGames     = is_array($chem) ? ($chem['games_together']          ?? null) : null;
+                $chemSource    = is_array($chem) ? (string) ($chem['source_label']     ?? '') : '';
+                $chemIsProxy   = $chemSource !== '' && str_starts_with(strtolower($chemSource), 'proxy');
+
+                $chemTagClasses = match($chemTag) {
+                    'ELITE'   => 'bg-green/15 text-green border-green/40',
+                    'STRONG'  => 'bg-green/10 text-green border-green/25',
+                    'COLD'    => 'bg-red/15 text-red border-red/40',
+                    'NEUTRAL' => 'bg-slate-mid/60 text-text-mid border-border-soft',
+                    default   => 'bg-slate-mid/60 text-text-mid border-border-soft',
+                };
+                $chemVerdict = match($chemTag) {
+                    'ELITE'   => 'Top line in a scoring spot',
+                    'STRONG'  => 'Positive scoring driver',
+                    'NEUTRAL' => 'Average line output',
+                    'COLD'    => "Line hasn't produced lately — fade or wait",
+                    default   => null,
+                };
+            @endphp
+            @if(is_array($chem) && $chemTag !== '')
+                <section class="mb-4">
+                    <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
+                        Line Chemistry
+                        @if($chemIsProxy)
+                            <span class="ml-1 text-text-dim normal-case tracking-normal"
+                                  title="NHL's public feed doesn't ship true on-ice xG for trios; this is a per-game xG mean of the current linemates scaled to a per-60 estimate.">
+                                · proxy
+                            </span>
+                        @endif
+                    </div>
+                    <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 text-center space-y-2">
+                        @if($chemLabel !== '')
+                            <div>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                             text-nano uppercase tracking-widest font-semibold
+                                             bg-slate-mid/60 text-text-strong border-border-soft">
+                                    {{ $chemLabel }}
+                                </span>
+                            </div>
+                        @endif
+                        @if(is_numeric($chemXg60))
+                            <div class="font-mono text-mono-xl text-text leading-none">
+                                {{ number_format((float) $chemXg60, 1) }}
+                                <span class="text-meta text-text-mid font-mono normal-case">xG/60</span>
+                            </div>
+                        @endif
+                        @if(is_numeric($chemGames))
+                            <div class="text-meta text-text-mid">{{ (int) $chemGames }} games together</div>
+                        @endif
+                        <div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
+                                         text-nano uppercase tracking-widest font-semibold {{ $chemTagClasses }}">
+                                {{ $chemTag }}
+                            </span>
+                        </div>
+                        @if($chemVerdict !== null)
+                            <div class="text-meta text-text-strong">{{ $chemVerdict }}</div>
+                        @endif
+                    </div>
+                </section>
+            @endif
+
             {{-- Breakdown --}}
             @if($breakdown !== [])
                 <section class="mb-4">

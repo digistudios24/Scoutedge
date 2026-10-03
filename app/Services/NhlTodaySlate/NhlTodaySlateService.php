@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services\NhlTodaySlate;
 
 use App\Dtos\GoalieContext;
+use App\Dtos\NhlLineChemistry;
 use App\Dtos\SkaterProfile;
 use App\Dtos\VegasImplied;
 use App\Services\Betting\VegasImpliedService;
+use App\Services\Nhl\NhlLineChemistryService;
 use App\Services\NhlRecentFormService;
 use App\Services\Scoring\GoalScoreService;
 use App\Support\CacheSchema;
@@ -73,6 +75,7 @@ class NhlTodaySlateService
         private readonly GoalScoreService $goalScore,
         private readonly VegasImpliedService $vegas,
         private readonly NhlRecentFormService $recentForm,
+        private readonly NhlLineChemistryService $lineChemistry,
     ) {}
 
     /**
@@ -394,13 +397,46 @@ class NhlTodaySlateService
         foreach ($awayRoster['skaters'] as $s) { $allSkaterIds[] = (int) $s['nhl_id']; }
         $profiles = $this->fetchSkaterProfilesBatch($allSkaterIds);
 
+        // Pre-warm the line-chemistry cache for every skater on this
+        // game. Each per-player resolve costs 2-3 HTTP calls (schedule
+        // → boxscore → pooled landings); without this pool the per-row
+        // serial fetch stalls a cold NHL slate past the HTTP timeout.
+        // The pool mutates the cache; the subsequent per-row fetch in
+        // scoreSkater then hits the warm value instantly. Fails soft —
+        // on pool failure, scoreSkater just serial-fetches each skater
+        // (same fallback pattern as the NFL usage-trend pool).
+        $chemistryPairs = [];
+        foreach ($homeRoster['skaters'] as $sk) {
+            // Only forwards get a chemistry row; defensive pairs read
+            // differently and this feature targets anytime-goal scoring,
+            // which is forward-weighted. Defensemen fall through to a
+            // null row and the drawer silently hides the section.
+            if (($sk['position'] ?? '') !== 'D') {
+                $chemistryPairs[] = ['nhl_id' => (int) $sk['nhl_id'], 'team' => $homeCode];
+            }
+        }
+        foreach ($awayRoster['skaters'] as $sk) {
+            if (($sk['position'] ?? '') !== 'D') {
+                $chemistryPairs[] = ['nhl_id' => (int) $sk['nhl_id'], 'team' => $awayCode];
+            }
+        }
+        if ($chemistryPairs !== []) {
+            try {
+                $this->lineChemistry->fetchMany($chemistryPairs);
+            } catch (Throwable $e) {
+                Log::warning('NhlTodaySlate: line-chemistry pool failed, falling back to serial', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
         $scored = [];
         foreach ($homeRoster['skaters'] as $sk) {
-            $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true, $awayCode);
+            $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true, $awayCode, $homeCode);
             if ($row !== null) { $scored[] = $row; }
         }
         foreach ($awayRoster['skaters'] as $sk) {
-            $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false, $homeCode);
+            $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false, $homeCode, $awayCode);
             if ($row !== null) { $scored[] = $row; }
         }
 
@@ -444,6 +480,7 @@ class NhlTodaySlateService
         ?float $teamImplied,
         bool $isHome,
         string $opponentCode,
+        string $teamCode = '',
     ): ?array {
         $id = (int) $sk['nhl_id'];
         $profile = $profiles[$id] ?? null;
@@ -459,13 +496,36 @@ class NhlTodaySlateService
         // null as "no recent-form bump" rather than an error.
         $recentL5 = $this->recentForm->last5Goals($id);
 
+        // Line chemistry — pre-warmed by the pool at the top of
+        // buildGame so this is a cache hit for forwards. Null for
+        // defensemen (we don't pool them) and for anyone whose linemates
+        // couldn't be resolved; the scorer and drawer both no-op on null.
+        $chemistryDto = null;
+        $teamForChem = $teamCode !== '' ? $teamCode : (string) ($sk['team'] ?? '');
+        if ($teamForChem !== '' && ($sk['position'] ?? '') !== 'D') {
+            try {
+                $chemistryDto = $this->lineChemistry->fetchFor($id, $teamForChem);
+            } catch (Throwable $e) {
+                $chemistryDto = null;
+            }
+        }
+
         $score = $this->goalScore->compute(
             skater:          $profile,
             opposingGoalie:  $opposingGoalie,
             teamImpliedGoals:$teamImplied,
             isHome:          $isHome,
             recentGoalsL5:   $recentL5,
+            lineChemistry:   $chemistryDto,
         );
+
+        $chemistryPayload = $chemistryDto instanceof NhlLineChemistry ? [
+            'linemates_label'  => $chemistryDto->linematesLabel,
+            'shared_xg_per_60' => $chemistryDto->sharedXgPer60,
+            'games_together'   => $chemistryDto->gamesTogether,
+            'chemistry_tag'    => $chemistryDto->chemistryTag,
+            'source_label'     => $chemistryDto->sourceLabel,
+        ] : null;
 
         return [
             'name'       => (string) $sk['name'],
@@ -478,6 +538,7 @@ class NhlTodaySlateService
             'xg_per_game'     => $profile->xgPerGame,
             'xg_per_shot'     => $profile->xgPerShot,
             'xg_sample_games' => $profile->xgSampleGames,
+            'line_chemistry'  => $chemistryPayload,
             'goalScore'  => [
                 'score'        => $score->score,
                 'tier'         => $score->tier,

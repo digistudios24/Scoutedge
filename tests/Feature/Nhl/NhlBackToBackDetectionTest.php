@@ -24,6 +24,7 @@
 
 use App\Dtos\GoalieContext;
 use App\Services\Betting\VegasImpliedService;
+use App\Services\Nhl\NhlLineChemistryService;
 use App\Services\NhlRecentFormService;
 use App\Services\NhlTodaySlate\NhlTodaySlateService;
 use App\Services\Scoring\GoalScoreService;
@@ -64,6 +65,7 @@ function nhlSlateSvc(): NhlTodaySlateService
         new GoalScoreService(),
         app(VegasImpliedService::class),
         app(NhlRecentFormService::class),
+        app(NhlLineChemistryService::class),
     );
 }
 

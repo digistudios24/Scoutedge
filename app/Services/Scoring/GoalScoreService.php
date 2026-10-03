@@ -6,6 +6,7 @@ namespace App\Services\Scoring;
 
 use App\Dtos\GoalieContext;
 use App\Dtos\GoalScore;
+use App\Dtos\NhlLineChemistry;
 use App\Dtos\SkaterProfile;
 
 /**
@@ -53,6 +54,7 @@ final class GoalScoreService
         ?float $teamImpliedGoals,
         bool $isHome,
         ?int $recentGoalsL5 = null,
+        ?NhlLineChemistry $lineChemistry = null,
     ): GoalScore {
         $breakdown = [];
 
@@ -184,6 +186,31 @@ final class GoalScoreService
                 'detail' => $recentGoalsL5.' G in L5',
                 'delta' => $recentDelta,
             ];
+        }
+
+        // --- Line chemistry nudge ---
+        // Rudebets projects each skater independently; a hot top line
+        // moves goal probability for every member before the public
+        // pool reprices. See NhlLineChemistryService for the proxy
+        // provenance. Null (no linemates resolved) is a no-op so a
+        // rookie call-up with no shared sample never gets a false
+        // signal. Applied pre-clamp so the "Score cap" row at the
+        // bottom still reconciles with the final displayed score.
+        if ($lineChemistry instanceof NhlLineChemistry) {
+            $chemDelta = match ($lineChemistry->chemistryTag) {
+                'ELITE'  => 4,
+                'STRONG' => 2,
+                'COLD'   => -3,
+                default  => 0,
+            };
+            if ($chemDelta !== 0) {
+                $score += $chemDelta;
+                $breakdown[] = [
+                    'label'  => 'Line chemistry',
+                    'detail' => $lineChemistry->chemistryTag,
+                    'delta'  => $chemDelta,
+                ];
+            }
         }
 
         // Clamp 0-100 and derive tier. Record the clamp in the breakdown so

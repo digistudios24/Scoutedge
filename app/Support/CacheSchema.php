@@ -24,6 +24,15 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v17 — 2026-10-02 · NhlLineChemistry lands; slate payload gains a
+     *                      `line_chemistry` block per NHL player (linemates
+     *                      label, shared proxy xG/60, chemistry tag).
+     *                      GoalScore breakdown gains an "Line chemistry"
+     *                      row with +4/+2/-3 nudges. Cached pre-v17 slates
+     *                      would lack the key on the drawer and the
+     *                      hydrated GoalScore wouldn't carry the breakdown
+     *                      row, so a stale cache would crash on the
+     *                      drawer's chemistry-section guard.
      *   v16 — 2026-10-02 · NflDefenseEpa lands; slate payload gains a
      *                      `defense_epa` block per NFL player (per-position
      *                      opponent EPA/play allowed, difficulty tag,
@@ -61,7 +70,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v16';
+    public const VERSION = 'v17';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

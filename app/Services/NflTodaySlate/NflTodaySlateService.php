@@ -278,6 +278,10 @@ class NflTodaySlateService
 
         $this->attachReads($assembled);
         $this->assignMedals($assembled);
+        // Historical hit-rate badge — see PickHistoricalRateService
+        // docblock. Picks beyond the top-8 pool silently skip.
+        app(\App\Services\Backtest\PickHistoricalRateService::class)
+            ->attachToSlate($assembled, 'nfl');
 
         return $assembled;
     }

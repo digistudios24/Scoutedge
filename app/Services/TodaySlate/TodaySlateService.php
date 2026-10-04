@@ -382,6 +382,11 @@ class TodaySlateService
 
         $this->attachReads($slate);
         $this->assignMedals($slate);
+        // Historical hit-rate badge — "picks like this went N% last
+        // 60 days". Fail-soft inside the service; a lookup error
+        // simply omits the badge.
+        app(\App\Services\Backtest\PickHistoricalRateService::class)
+            ->attachToSlate($slate, 'mlb');
 
         return $slate;
     }

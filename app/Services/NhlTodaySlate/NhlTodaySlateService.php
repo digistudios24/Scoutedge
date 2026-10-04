@@ -149,6 +149,9 @@ class NhlTodaySlateService
 
         $this->attachReads($assembled);
         $this->assignMedals($assembled);
+        // Historical hit-rate badge — see PickHistoricalRateService.
+        app(\App\Services\Backtest\PickHistoricalRateService::class)
+            ->attachToSlate($assembled, 'nhl');
         return $assembled;
     }
 

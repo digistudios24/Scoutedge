@@ -24,6 +24,19 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v23 — 2026-10-04 · Historical Hit-Rate badge lands. Every pick
+     *                      card now carries an optional
+     *                      `historical_rate` block ({rate, hits,
+     *                      samples}) stamped by
+     *                      PickHistoricalRateService during slate
+     *                      assembly for the top-8 ranked picks per
+     *                      sport. A stale v22 slate would hydrate
+     *                      without the key and the pick card's @if
+     *                      guard would silently skip the badge — safe
+     *                      but no coverage during the rollout; the bump
+     *                      forces a one-pass refresh so the first
+     *                      /today load after rollout surfaces the
+     *                      number everywhere it's eligible.
      *   v22 — 2026-10-03 · Daily Reads lands. Slate payloads now carry an
      *                      optional `read` block on the top-5 picks per
      *                      sport (`volume_line` + `context_line`). A new
@@ -122,7 +135,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v22';
+    public const VERSION = 'v23';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

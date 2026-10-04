@@ -213,6 +213,24 @@
         </div>
     @endif
 
+    {{-- Historical Hit-Rate badge — see hr-pick-card for the full
+         rationale. Fixed-threshold color so the eye lands on winners. --}}
+    @if (! empty($item['historical_rate']))
+        @php
+            $hr      = $item['historical_rate'];
+            $rate    = (float) $hr['rate'];
+            $samples = (int) $hr['samples'];
+            $hits    = (int) $hr['hits'];
+            $histTone = $rate >= 0.40 ? 'text-green'
+                : ($rate >= 0.25 ? 'text-amber' : 'text-text-dim');
+        @endphp
+        <div class="mt-2 px-1 text-nano text-text-mid tracking-wide"
+             aria-label="Historical hit rate for picks like this">
+            <span class="font-mono {{ $histTone }}">{{ number_format($rate * 100, 0) }}% hit</span>
+            <span class="text-text-dim">&middot; {{ $hits }}/{{ $samples }} &middot; last 60d &middot; picks like this</span>
+        </div>
+    @endif
+
     {{-- The Read — two-line templated commentary. Only populated on
          the top-5 picks per sport; silently absent elsewhere. --}}
     @if (! empty($item['read']))

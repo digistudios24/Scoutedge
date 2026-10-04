@@ -343,7 +343,19 @@
         </div>
     </div>
 
-    <div wire:loading.delay.long.remove class="space-y-5">
+    <div wire:loading.delay.long.remove
+         x-data="{
+             q: '',
+             applyFilter() {
+                 const needle = this.q.toLowerCase().trim();
+                 document.querySelectorAll('article[aria-label]').forEach(el => {
+                     const label = (el.getAttribute('aria-label') || '').toLowerCase();
+                     el.style.display = (!needle || label.includes(needle)) ? '' : 'none';
+                 });
+             }
+         }"
+         x-init="$watch('q', () => applyFilter())"
+         class="space-y-5">
 
         {{-- Sticky filter bar (sport tabs + min-score slider + sort). --}}
         <div class="px-6">
@@ -353,6 +365,45 @@
                 :min-score="$minScore"
                 :sort-by="$sortBy"
             />
+        </div>
+
+        {{-- Player search — pure Alpine client-side filter. No Livewire
+             round-trip means no 405 risk even if Livewire JS is slow to boot.
+             Matches against each pick card article's aria-label which always
+             contains the player name (e.g. "Nathan MacKinnon anytime goal
+             pick"). Hides non-matching cards via inline style. --}}
+        <div class="px-6">
+            <label class="relative block">
+                <span class="sr-only">Search player</span>
+                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-dim pointer-events-none"
+                     viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/>
+                    <path d="M20 20l-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <input
+                    type="search"
+                    x-model.debounce.100ms="q"
+                    placeholder="Search player — e.g. McDavid, Judge, Mahomes"
+                    autocomplete="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    class="w-full pl-9 pr-9 py-2.5 rounded-r10 border border-border-soft
+                           bg-slate/50 text-meta text-text placeholder:text-text-dim
+                           focus:outline-none focus:border-green/50 focus:bg-slate/70
+                           transition-colors"
+                >
+                <button
+                    type="button"
+                    x-show="q.length > 0"
+                    @click="q = ''"
+                    class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 grid place-items-center
+                           rounded-full text-text-dim hover:text-text hover:bg-slate-mid/60
+                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
+                    aria-label="Clear search"
+                    x-cloak>
+                    <span aria-hidden="true" class="text-lg leading-none">&times;</span>
+                </button>
+            </label>
         </div>
 
         {{-- NFL prop-market tabs — ANY TD is the default surface; RUSH YDS

@@ -326,7 +326,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 .read-card{position:relative;border-radius:14px;overflow:hidden;background:var(--navy);box-shadow:inset 0 0 0 1px var(--line);transition:transform .4s var(--ease),box-shadow .4s var(--ease)}
 .read-card:hover{transform:translateY(-4px);box-shadow:inset 0 0 0 1px var(--line-2),0 24px 60px -24px rgba(0,0,0,.75),0 0 60px -30px rgba(0,255,135,.35)}
 .read-card .ph{position:relative;aspect-ratio:4/3;overflow:hidden}
-.read-card .ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.2s var(--ease);filter:saturate(.9) contrast(1.05)}
+.read-card .ph img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block;transition:transform 1.2s var(--ease);filter:saturate(1.02) contrast(1.03)}
 .read-card:hover .ph img{transform:scale(1.06)}
 .read-card .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,14,0) 20%,rgba(5,7,14,.9) 100%);pointer-events:none}
 .read-card .tag{position:absolute;top:12px;left:12px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--text);padding:4px 9px;border-radius:4px;background:rgba(5,7,14,.72);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px var(--line-2);z-index:2}
@@ -607,7 +607,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv">
         <div class="ph">
-          <img src="{{ asset('images/landing/mlb.jpg') }}" alt="Baseball" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/mlb.png') }}" alt="Yordan Alvarez" width="400" height="300" loading="lazy">
           <span class="tag">MLB</span>
           <span class="verdict">HIT · +$218</span>
         </div>
@@ -621,7 +621,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv" style="--d:.08s">
         <div class="ph">
-          <img src="{{ asset('images/landing/nba.jpg') }}" alt="Basketball" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/nba.png') }}" alt="Shai Gilgeous-Alexander" width="400" height="300" loading="lazy">
           <span class="tag">NBA</span>
           <span class="verdict">HIT · +$340</span>
         </div>
@@ -635,7 +635,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv" style="--d:.16s">
         <div class="ph">
-          <img src="{{ asset('images/landing/nfl.jpg') }}" alt="Football" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/nfl.png') }}" alt="Bijan Robinson" width="400" height="300" loading="lazy">
           <span class="tag">NFL</span>
           <span class="verdict">HIT · +$275</span>
         </div>
@@ -649,7 +649,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv" style="--d:.24s">
         <div class="ph">
-          <img src="{{ asset('images/landing/nhl.jpg') }}" alt="Hockey" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/nhl.webp') }}" alt="Jack Eichel" width="400" height="300" loading="lazy">
           <span class="tag">NHL</span>
           <span class="verdict">HIT · +$195</span>
         </div>

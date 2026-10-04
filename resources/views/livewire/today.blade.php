@@ -346,12 +346,22 @@
     <div wire:loading.delay.long.remove
          x-data="{
              q: '',
+             matchCount: 0,
              applyFilter() {
                  const needle = this.q.toLowerCase().trim();
-                 document.querySelectorAll('article[aria-label]').forEach(el => {
+                 // Only act on pick cards — identified by aria-label containing
+                 // ' pick' (anytime HR pick, anytime goal pick, anytime TD pick,
+                 // first basket pick). Leaves game-header articles + other
+                 // articles alone so the slate structure stays intact.
+                 const picks = document.querySelectorAll('article[aria-label*=\' pick\']');
+                 let visible = 0;
+                 picks.forEach(el => {
                      const label = (el.getAttribute('aria-label') || '').toLowerCase();
-                     el.style.display = (!needle || label.includes(needle)) ? '' : 'none';
+                     const match = !needle || label.includes(needle);
+                     el.style.display = match ? '' : 'none';
+                     if (match) visible++;
                  });
+                 this.matchCount = needle ? visible : -1;
              }
          }"
          x-init="$watch('q', () => applyFilter())"
@@ -404,6 +414,25 @@
                     aria-label="Clear search">
                     <span aria-hidden="true" class="text-lg leading-none">&times;</span>
                 </button>
+            </div>
+
+            {{-- Search result count / no-matches state --}}
+            <div x-show="matchCount >= 0 && q.length > 0"
+                 style="display: none;"
+                 class="mt-2 text-nano uppercase tracking-widest text-text-dim px-1 flex items-center gap-1.5">
+                <template x-if="matchCount > 0">
+                    <span>
+                        <span class="text-text font-mono" x-text="matchCount"></span>
+                        <span x-text="matchCount === 1 ? 'pick matches' : 'picks match'"></span>
+                        <span>"</span><span x-text="q"></span><span>"</span>
+                    </span>
+                </template>
+                <template x-if="matchCount === 0">
+                    <span class="text-amber">
+                        No player matching "<span x-text="q"></span>" on today's slate.
+                        Try switching sports or clearing the search.
+                    </span>
+                </template>
             </div>
         </div>
 

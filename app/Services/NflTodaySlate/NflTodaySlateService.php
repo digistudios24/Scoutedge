@@ -1065,15 +1065,23 @@ class NflTodaySlateService
 
     /**
      * Per-position cap after the depth filter — only these many players
-     * per position survive to the scoring pool. Tuned to the reality of
-     * NFL usage: one starting QB, two RBs (committees are common), three
-     * WRs (base personnel is 11), one TE (secondary TEs rarely score).
+     * per position survive to the scoring pool.
+     *
+     * Loosened on 2026-10-04 after prop-betting feedback: the previous
+     * caps (QB 1 / RB 2 / WR 3 / TE 1) hid WR2s, committee-RB3s, and
+     * goal-line QB2s that bettors actually prop. Current caps let in
+     * every realistic scoring-prop target per team while still filtering
+     * dead weight (3rd-string TEs, undrafted camp bodies).
+     *
+     * Trade-off: slate grows from ~7 → ~12 players per team. Top-8
+     * podium may dilute slightly, but RUSH_YDS and REC_YDS tabs re-sort
+     * on volume so secondary players surface where it counts.
      */
     private const DEPTH_CAP_PER_POSITION = [
-        'QB' => 1,
-        'RB' => 2,
-        'WR' => 3,
-        'TE' => 1,
+        'QB' => 2,
+        'RB' => 3,
+        'WR' => 5,
+        'TE' => 2,
     ];
 
     /**

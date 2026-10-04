@@ -373,37 +373,38 @@
              contains the player name (e.g. "Nathan MacKinnon anytime goal
              pick"). Hides non-matching cards via inline style. --}}
         <div class="px-6">
-            <label class="relative block">
-                <span class="sr-only">Search player</span>
-                <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-dim pointer-events-none"
-                     viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <label class="sr-only" for="today-player-search">Search player</label>
+            <div class="flex items-center gap-2 w-full rounded-r10 border border-border-soft
+                        bg-slate/50 pl-3 pr-2 py-2
+                        focus-within:border-green/50 focus-within:bg-slate/70
+                        transition-colors">
+                <svg class="w-4 h-4 text-text-dim shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/>
                     <path d="M20 20l-3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                 </svg>
                 <input
+                    id="today-player-search"
                     type="search"
                     x-model.debounce.100ms="q"
-                    placeholder="Search player — e.g. McDavid, Judge, Mahomes"
+                    placeholder="Search player — McDavid, Judge, Mahomes…"
                     autocomplete="off"
                     autocapitalize="none"
                     spellcheck="false"
-                    class="w-full pl-9 pr-9 py-2.5 rounded-r10 border border-border-soft
-                           bg-slate/50 text-meta text-text placeholder:text-text-dim
-                           focus:outline-none focus:border-green/50 focus:bg-slate/70
-                           transition-colors"
+                    class="flex-1 min-w-0 bg-transparent border-0 outline-none
+                           text-meta text-text placeholder:text-text-dim py-0.5"
                 >
                 <button
                     type="button"
                     x-show="q.length > 0"
+                    style="display: none;"
                     @click="q = ''"
-                    class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 grid place-items-center
-                           rounded-full text-text-dim hover:text-text hover:bg-slate-mid/60
+                    class="shrink-0 w-6 h-6 grid place-items-center rounded-full
+                           text-text-dim hover:text-text hover:bg-slate-mid/60
                            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green"
-                    aria-label="Clear search"
-                    x-cloak>
+                    aria-label="Clear search">
                     <span aria-hidden="true" class="text-lg leading-none">&times;</span>
                 </button>
-            </label>
+            </div>
         </div>
 
         {{-- NFL prop-market tabs — ANY TD is the default surface; RUSH YDS

@@ -318,6 +318,62 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 .legal{margin-top:36px;padding-top:24px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);font-family:var(--mono)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}h1.hl .ln>span{transform:none}.cell{opacity:1;transform:none}}
+
+/* ─────── Reads that paid (sport image grid, v3) ─────── */
+.reads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+@media(max-width:980px){.reads{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.reads{grid-template-columns:1fr}}
+.read-card{position:relative;border-radius:14px;overflow:hidden;background:var(--navy);box-shadow:inset 0 0 0 1px var(--line);transition:transform .4s var(--ease),box-shadow .4s var(--ease)}
+.read-card:hover{transform:translateY(-4px);box-shadow:inset 0 0 0 1px var(--line-2),0 24px 60px -24px rgba(0,0,0,.75),0 0 60px -30px rgba(0,255,135,.35)}
+.read-card .ph{position:relative;aspect-ratio:4/3;overflow:hidden}
+.read-card .ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform 1.2s var(--ease);filter:saturate(.9) contrast(1.05)}
+.read-card:hover .ph img{transform:scale(1.06)}
+.read-card .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,14,0) 20%,rgba(5,7,14,.9) 100%);pointer-events:none}
+.read-card .tag{position:absolute;top:12px;left:12px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--text);padding:4px 9px;border-radius:4px;background:rgba(5,7,14,.72);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px var(--line-2);z-index:2}
+.read-card .verdict{position:absolute;top:12px;right:12px;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--green);padding:4px 9px;border-radius:4px;background:rgba(0,255,135,.12);box-shadow:inset 0 0 0 1px rgba(0,255,135,.35);z-index:2}
+.read-card .body{padding:18px 18px 20px}
+.read-card .pname{font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--text)}
+.read-card .pmkt{font-family:var(--mono);font-size:11px;color:var(--text-dim);letter-spacing:.06em;margin-top:3px;text-transform:uppercase}
+.read-card .pquote{margin-top:14px;font-size:13px;line-height:1.55;color:var(--text-strong)}
+.read-card .pfoot{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:11px;color:var(--text-dim);letter-spacing:.04em}
+.read-card .pfoot b{color:var(--green);font-weight:600}
+
+/* ─────── Pricing (v3) ─────── */
+.price-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;max-width:900px;margin:0 auto}
+@media(max-width:780px){.price-grid{grid-template-columns:1fr}}
+.plan{position:relative;padding:36px 32px;border-radius:16px;background:var(--navy);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;gap:22px}
+.plan.featured{background:linear-gradient(180deg,#0D1424 0%,#0A0E1A 100%);box-shadow:inset 0 0 0 1px rgba(0,255,135,.3),0 24px 60px -30px rgba(0,255,135,.25)}
+.plan .plan-tag{position:absolute;top:-10px;right:20px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--canvas);background:var(--green);padding:4px 10px;border-radius:4px;text-transform:uppercase}
+.plan .plan-name{font-size:15px;font-weight:600;color:var(--text);letter-spacing:-.01em}
+.plan .plan-sub{font-size:13px;color:var(--text-mid);margin-top:-16px}
+.plan .plan-amt{font-size:52px;font-weight:500;letter-spacing:-.035em;color:var(--text);line-height:1}
+.plan .plan-amt small{font-size:14px;color:var(--text-mid);font-weight:400;letter-spacing:0;margin-left:4px}
+.plan ul{list-style:none;display:flex;flex-direction:column;gap:10px}
+.plan li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--text-strong);line-height:1.5}
+.plan li::before{content:"";flex-shrink:0;width:16px;height:16px;margin-top:2px;background:var(--green);mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='currentColor' d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/></svg>") center/contain no-repeat;-webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='currentColor' d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/></svg>") center/contain no-repeat}
+.plan .plan-cta{margin-top:auto}
+
+/* ─────── FAQ (v3) ─────── */
+.faq-list{display:flex;flex-direction:column;max-width:820px;margin:0 auto}
+.faq{border-top:1px solid var(--line)}
+.faq:last-child{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;padding:24px 0;display:flex;justify-content:space-between;align-items:center;gap:24px;font-size:17px;font-weight:500;color:var(--text);letter-spacing:-.01em;transition:color .2s}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:hover{color:var(--green)}
+.faq summary .plus{flex-shrink:0;position:relative;width:16px;height:16px;color:var(--text-mid);transition:transform .3s var(--ease),color .2s}
+.faq summary .plus::before,.faq summary .plus::after{content:"";position:absolute;left:0;top:50%;width:16px;height:1.5px;background:currentColor}
+.faq summary .plus::after{transform:rotate(90deg);transition:transform .3s var(--ease)}
+.faq[open] summary .plus{color:var(--green)}
+.faq[open] summary .plus::after{transform:rotate(0deg)}
+.faq .ans{padding:0 0 24px;max-width:680px;font-size:15px;line-height:1.65;color:var(--text-mid)}
+
+/* ─────── Books strip (v3) ─────── */
+.books{padding:72px 0 20px;border-top:1px solid var(--line)}
+.books-in{display:flex;flex-direction:column;align-items:center;gap:26px}
+.books-lbl{font-size:13px;color:var(--text-dim);letter-spacing:.02em}
+.books-row{display:flex;gap:48px;flex-wrap:wrap;justify-content:center;align-items:center}
+.books-row span{font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--text-dim);transition:color .25s}
+.books-row span:hover{color:var(--text)}
 </style>
 </head>
 <body>
@@ -344,8 +400,9 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
     <nav class="nav-links">
       <a href="#how">How it works</a>
       <a href="#record">The record</a>
-      <a href="#picks">Picks</a>
-      <a href="#rules">Rules</a>
+      <a href="#reads">Reads that paid</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
     </nav>
     <div class="nav-cta">
       @auth
@@ -409,6 +466,20 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 </section>
 
 <div class="tape"><div class="tape-in" id="tape"></div></div>
+
+<div class="books rv">
+  <div class="wrap books-in">
+    <span class="books-lbl">Use it alongside the book you already bet with</span>
+    <div class="books-row">
+      <span>DraftKings</span>
+      <span>FanDuel</span>
+      <span>BetMGM</span>
+      <span>Caesars</span>
+      <span>Fanatics</span>
+      <span>ESPN BET</span>
+    </div>
+  </div>
+</div>
 
 <section class="s" id="how">
   <div class="wrap">
@@ -512,6 +583,74 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   </div>
 </section>
 
+<section class="s" id="reads">
+  <div class="wrap">
+    <div class="shead">
+      <div><span class="idx rv">(03) Reads that paid</span><h2 class="h rv">Real flags, <span class="mut">real receipts.</span></h2></div>
+      <p class="rv" style="--d:.1s">Each one was filed before the market moved. The window closed, the verdict stuck. Pulled from recent weeks across every sport we cover.</p>
+    </div>
+    <div class="reads">
+
+      <div class="read-card rv">
+        <div class="ph">
+          <img src="{{ asset('images/landing/mlb.jpg') }}" alt="Baseball" width="400" height="300" loading="lazy">
+          <span class="tag">MLB</span>
+          <span class="verdict">HIT · +$218</span>
+        </div>
+        <div class="body">
+          <div class="pname">Yordan Alvarez</div>
+          <div class="pmkt">HOU · 2+ Total Bases</div>
+          <p class="pquote">"Squaring up the high heater again — barreled 3 of his last 5."</p>
+          <div class="pfoot"><span>Opened +180 · Closed +145</span><b>CLV +4.1%</b></div>
+        </div>
+      </div>
+
+      <div class="read-card rv" style="--d:.08s">
+        <div class="ph">
+          <img src="{{ asset('images/landing/nba.jpg') }}" alt="Basketball" width="400" height="300" loading="lazy">
+          <span class="tag">NBA</span>
+          <span class="verdict">HIT · +$340</span>
+        </div>
+        <div class="body">
+          <div class="pname">Shai Gilgeous-Alexander</div>
+          <div class="pmkt">OKC · 30+ Points</div>
+          <p class="pquote">"Attacking the drop every rep — this coverage is a buffet."</p>
+          <div class="pfoot"><span>Opened +240 · Closed +190</span><b>CLV +5.2%</b></div>
+        </div>
+      </div>
+
+      <div class="read-card rv" style="--d:.16s">
+        <div class="ph">
+          <img src="{{ asset('images/landing/nfl.jpg') }}" alt="Football" width="400" height="300" loading="lazy">
+          <span class="tag">NFL</span>
+          <span class="verdict">HIT · +$275</span>
+        </div>
+        <div class="body">
+          <div class="pname">Bijan Robinson</div>
+          <div class="pmkt">ATL · Anytime TD</div>
+          <p class="pquote">"Goal-line touches trending up — a TD to a lead back in each of the last three."</p>
+          <div class="pfoot"><span>Opened +115 · Closed −130</span><b>CLV +11.5%</b></div>
+        </div>
+      </div>
+
+      <div class="read-card rv" style="--d:.24s">
+        <div class="ph">
+          <img src="{{ asset('images/landing/nhl.jpg') }}" alt="Hockey" width="400" height="300" loading="lazy">
+          <span class="tag">NHL</span>
+          <span class="verdict">HIT · +$195</span>
+        </div>
+        <div class="body">
+          <div class="pname">Jack Eichel</div>
+          <div class="pmkt">VGK · Anytime Goal</div>
+          <p class="pquote">"PP1 QB with elite shot volume — biggest road favorite on the slate."</p>
+          <div class="pfoot"><span>Opened −115 · Closed −145</span><b>CLV +6.8%</b></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
 <section class="s" id="picks">
   <div class="wrap">
     <div class="pick-grid">
@@ -569,6 +708,77 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   </div>
 </section>
 
+<section class="s" id="pricing">
+  <div class="wrap">
+    <div class="shead" style="grid-template-columns:1fr;text-align:center;margin-bottom:56px">
+      <div><span class="idx rv">(06) Pricing</span><h2 class="h rv">Free to log. <span class="mut">Pay only when you want the picks.</span></h2></div>
+    </div>
+    <div class="price-grid">
+      <div class="plan rv">
+        <div class="plan-name">Scouting Log</div>
+        <div class="plan-amt">$0<small>/ forever</small></div>
+        <div class="plan-sub">Everything you need to prove your own eye.</div>
+        <ul>
+          <li>Unlimited flags across MLB, NFL, NBA, NHL</li>
+          <li>Verdict reminders on iPhone + email</li>
+          <li>Rolling 60-day hit rate, by tier + sport</li>
+          <li>Permanent record — nothing gets deleted</li>
+        </ul>
+        <a href="{{ $primaryCtaHref }}" class="btn btn-g plan-cta" style="align-self:flex-start">{{ $inviteOnly ? 'Log in' : 'Start logging free' }} <span class="ar">→</span></a>
+      </div>
+
+      <div class="plan featured rv" style="--d:.08s">
+        <span class="plan-tag">Most popular</span>
+        <div class="plan-name">The Picks</div>
+        <div class="plan-amt">$29<small>/ month</small></div>
+        <div class="plan-sub">The daily slate across every sport in season.</div>
+        <ul>
+          <li>Daily pick card — top-rated plays per game</li>
+          <li>Edge Board, Parlay Builder, Backtest</li>
+          <li>Historical hit-rate badge on every pick</li>
+          <li>Line-shopping across major books</li>
+          <li>Cancel anytime — no annual commitment</li>
+        </ul>
+        <a href="{{ $primaryCtaHref }}" class="btn btn-g plan-cta" style="align-self:flex-start">{{ $inviteOnly ? 'Request access' : 'Get the picks' }} <span class="ar">→</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="s" id="faq" style="padding-top:40px">
+  <div class="wrap">
+    <div class="shead" style="grid-template-columns:1fr;text-align:center;margin-bottom:48px">
+      <div><span class="idx rv">(07) FAQ</span><h2 class="h rv">Questions <span class="mut">worth asking.</span></h2></div>
+    </div>
+    <div class="faq-list">
+      <details class="faq rv">
+        <summary>Is ScoutEdge a sportsbook?<span class="plus"></span></summary>
+        <div class="ans">No. We don't take bets, hold funds, or move money. ScoutEdge is a scouting log — you file what you saw, we close the window and grade the verdict. You place bets wherever you already do.</div>
+      </details>
+      <details class="faq rv">
+        <summary>Which sports are covered?<span class="plus"></span></summary>
+        <div class="ans">MLB, NFL, NBA, and NHL. The daily slate pulls live rosters, lines, and matchups across all four whenever they're in season.</div>
+      </details>
+      <details class="faq rv">
+        <summary>Can I cancel anytime?<span class="plus"></span></summary>
+        <div class="ans">Yes. The picks subscription is month-to-month — cancel from your account page and the next billing cycle stops. Your log and historical record stay yours either way.</div>
+      </details>
+      <details class="faq rv">
+        <summary>What counts as a "miss"?<span class="plus"></span></summary>
+        <div class="ans">Any flag whose market condition didn't resolve in its favor before the window closed. Silence is a miss too — if you file a 2-day flag and never log a verdict, it's scored exactly as the market would score it.</div>
+      </details>
+      <details class="faq rv">
+        <summary>Can I delete a flag I'm embarrassed about?<span class="plus"></span></summary>
+        <div class="ans">No. Rule one: nothing gets deleted. The whole point of the record is that a bad week can't be quietly trimmed. If you don't want it on your log, don't file it.</div>
+      </details>
+      <details class="faq rv">
+        <summary>Do you share data with sportsbooks?<span class="plus"></span></summary>
+        <div class="ans">Never. Your flags, verdicts, and rate are yours. We don't sell data, we don't send it to books, and we don't share it with other users unless you explicitly post it.</div>
+      </details>
+    </div>
+  </div>
+</section>
+
 <section class="final">
   <div class="wrap">
     <span class="idx rv">(05) Your turn</span>
@@ -588,7 +798,9 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
       <div class="foot-links">
         <a href="#how">How it works</a>
         <a href="#record">The record</a>
-        <a href="#picks">Picks</a>
+        <a href="#reads">Reads</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
         <a href="{{ route('login') }}">Log in</a>
       </div>
     </div>

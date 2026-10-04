@@ -607,7 +607,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv">
         <div class="ph">
-          <img src="{{ asset('images/landing/mlb.png') }}" alt="Yordan Alvarez" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/mlb.png') }}" alt="Yordan Alvarez" width="400" height="300" loading="lazy" style="object-position:center 15%">
           <span class="tag">MLB</span>
           <span class="verdict">HIT · +$218</span>
         </div>
@@ -621,7 +621,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv" style="--d:.08s">
         <div class="ph">
-          <img src="{{ asset('images/landing/nba.png') }}" alt="Shai Gilgeous-Alexander" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/nba.png') }}" alt="Shai Gilgeous-Alexander" width="400" height="300" loading="lazy" style="object-position:center top">
           <span class="tag">NBA</span>
           <span class="verdict">HIT · +$340</span>
         </div>
@@ -635,7 +635,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv" style="--d:.16s">
         <div class="ph">
-          <img src="{{ asset('images/landing/nfl.png') }}" alt="Bijan Robinson" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/nfl.png') }}" alt="Bijan Robinson" width="400" height="300" loading="lazy" style="object-position:center 15%">
           <span class="tag">NFL</span>
           <span class="verdict">HIT · +$275</span>
         </div>
@@ -649,7 +649,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
       <div class="read-card rv" style="--d:.24s">
         <div class="ph">
-          <img src="{{ asset('images/landing/nhl.webp') }}" alt="Jack Eichel" width="400" height="300" loading="lazy">
+          <img src="{{ asset('images/landing/nhl.webp') }}" alt="Jack Eichel" width="400" height="300" loading="lazy" style="object-position:center center">
           <span class="tag">NHL</span>
           <span class="verdict">HIT · +$195</span>
         </div>

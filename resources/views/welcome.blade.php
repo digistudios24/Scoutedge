@@ -367,6 +367,21 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 .faq[open] summary .plus::after{transform:rotate(0deg)}
 .faq .ans{padding:0 0 24px;max-width:680px;font-size:15px;line-height:1.65;color:var(--text-mid)}
 
+/* ─────── Quotes (v3) ─────── */
+.quotes-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:16px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+@media(max-width:900px){.quotes-grid{grid-template-columns:1fr}}
+.quote{background:var(--canvas);padding:34px 32px;display:flex;flex-direction:column;gap:26px;min-height:280px}
+.quote p{margin:0;font-size:17px;line-height:1.55;color:var(--text-strong);text-wrap:pretty}
+.quote .q-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.quote .q-who{display:flex;align-items:center;gap:12px}
+.quote .q-avi{width:38px;height:38px;border-radius:50%;background:var(--slate);display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--text-strong);box-shadow:inset 0 0 0 1px var(--line-2)}
+.quote .q-name{font-size:14px;color:var(--text)}
+.quote .q-meta{font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:2px}
+.quote .q-stat{font-family:var(--mono);font-size:11px;letter-spacing:.04em}
+.quote .q-stat.up{color:var(--green)}
+.quote .q-stat.flat{color:var(--text-mid)}
+.quote .q-stat.down{color:var(--red)}
+
 /* ─────── Books strip (v3) ─────── */
 .books{padding:72px 0 20px;border-top:1px solid var(--line)}
 .books-in{display:flex;flex-direction:column;align-items:center;gap:26px}
@@ -398,7 +413,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   <div class="wrap nav-in">
     <a href="{{ url('/') }}" class="logo"><img src="{{ asset('images/scoutedge-logo.webp') }}" alt="" class="logo-img" width="28" height="28" />ScoutEdge</a>
     <nav class="nav-links">
-      <a href="#how">How it works</a>
+      <a href="#how">Filing</a>
       <a href="#record">The record</a>
       <a href="#reads">Reads that paid</a>
       <a href="#pricing">Pricing</a>
@@ -422,18 +437,17 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   <div class="wrap" style="width:100%">
     <div class="hero-grid">
       <div>
-        <div class="kicker"><span class="d"></span>A scouting log for bettors who actually watch</div>
+        <div class="kicker"><span class="d"></span>New — verdict reminders on iPhone</div>
         <h1 class="hl">
-          <span class="ln"><span style="--d:.05s">You <span class="mark">saw it<svg viewBox="0 0 300 30" preserveAspectRatio="none"><path d="M4 20 C 60 8, 140 6, 296 14 M 30 26 C 110 18, 200 18, 280 22"/></svg></span></span></span>
-          <span class="ln"><span style="--d:.15s">before the</span></span>
-          <span class="ln"><span style="--d:.25s">numbers did.</span></span>
+          <span class="ln"><span style="--d:.05s"><span class="mark">Call it.<svg viewBox="0 0 300 30" preserveAspectRatio="none"><path d="M4 20 C 60 8, 140 6, 296 14 M 30 26 C 110 18, 200 18, 280 22"/></svg></span></span></span>
+          <span class="ln"><span style="--d:.15s">Prove it.</span></span>
         </h1>
-        <p class="hero-sub rv" style="--d:.5s">File a read in thirty seconds. Let the window close. Find out — <b>with every miss counted</b> — whether your eye is actually worth money.</p>
+        <p class="hero-sub rv" style="--d:.5s"><b>Write down what you saw in the game — in your own words.</b> ScoutEdge turns it into a flag, watches the window close, and keeps a record that counts every miss.</p>
         <div class="hero-actions rv" style="--d:.6s">
           <a href="{{ $primaryCtaHref }}" class="btn btn-g">{{ $primaryCtaLabel }} <span class="ar">→</span></a>
-          <a href="#record" class="tlink">See a real record</a>
+          <a href="#how" class="tlink">Watch the demo <span class="mono" style="font-size:11px;color:var(--text-dim);margin-left:4px">1:04</span></a>
         </div>
-        <div class="facts rv" style="--d:.7s"><span>30s to file</span><span>1–2 day windows</span><span>Nothing gets deleted</span></div>
+        <div class="facts rv" style="--d:.7s"><span>Free</span><span>iPhone and web</span><span>MLB · NBA · NFL · NHL</span><span>~30 seconds a flag</span></div>
       </div>
 
       <div class="rv" style="--d:.4s">
@@ -484,8 +498,8 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="how">
   <div class="wrap">
     <div class="shead">
-      <div><span class="idx rv">(01) How it works</span><h2 class="h rv">Four moves. <span class="mut">From the couch, mid-game.</span></h2></div>
-      <p class="rv" style="--d:.1s">Models start from statistics. ScoutEdge starts from what you saw — then holds you to it until the market has its say.</p>
+      <div><span class="idx rv">(01) Filing</span><h2 class="h rv">Write it like you text it. <span class="mut">ScoutEdge knows what you mean.</span></h2></div>
+      <p class="rv" style="--d:.1s"><span style="color:var(--text)">Type the read the way you'd text a friend.</span> ScoutEdge picks out the player, the market and the window — and asks once if anything's unclear. Nothing is filed until you press <span class="mono" style="color:var(--text)">↵</span>.</p>
     </div>
     <div class="how">
       <div class="phone-col">
@@ -651,11 +665,52 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   </div>
 </section>
 
+<section class="s" id="quotes">
+  <div class="wrap">
+    <div class="shead" style="margin-bottom:56px">
+      <div><span class="idx rv">(04) Receipts</span><h2 class="h rv">Bettors who checked their gut. <span class="mut">Some of them didn't like the answer.</span></h2></div>
+      <p class="rv" style="--d:.1s">That's the point. A number that can't be gamed only matters if you're willing to find out what it says.</p>
+    </div>
+    <div class="quotes-grid">
+      <div class="quote rv">
+        <p>"Thought I was running +EV on NBA player props. Logged every read for sixty days. I was 19%. The log didn't argue with me — it just showed me the receipts."</p>
+        <div class="q-foot">
+          <div class="q-who">
+            <div class="q-avi">MK</div>
+            <div><div class="q-name">Marcus K.</div><div class="q-meta">NBA · 84 flags</div></div>
+          </div>
+          <span class="q-stat down">−5.2 units</span>
+        </div>
+      </div>
+      <div class="quote rv" style="--d:.08s">
+        <p>"I was convinced I had a hitter's-count read in MLB. Thirty flags in, I did — but only on righties. ScoutEdge found the split before I did. Now I only file the ones that matter."</p>
+        <div class="q-foot">
+          <div class="q-who">
+            <div class="q-avi">DP</div>
+            <div><div class="q-name">Daniel P.</div><div class="q-meta">MLB · 47 flags</div></div>
+          </div>
+          <span class="q-stat up">+8.1 units</span>
+        </div>
+      </div>
+      <div class="quote rv" style="--d:.16s">
+        <p>"My high-confidence rate is 34%. Average price is +310. That's a +4.4 point edge over break-even. First time in nine years I can actually prove I'm beating the market."</p>
+        <div class="q-foot">
+          <div class="q-who">
+            <div class="q-avi">RS</div>
+            <div><div class="q-name">Ryan S.</div><div class="q-meta">NFL · 112 flags</div></div>
+          </div>
+          <span class="q-stat up">+12.4 units</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="s" id="picks">
   <div class="wrap">
     <div class="pick-grid">
       <div>
-        <span class="idx rv">(03) Picks</span>
+        <span class="idx rv">(05) Picks</span>
         <h2 class="h rv">Picks that show<br><span class="mut">their receipts.</span></h2>
         <div class="plist rv" style="--d:.1s">
           <div><span class="n">01</span><span>Every card ships with the read it came from — in plain words.</span></div>
@@ -698,7 +753,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="rules" style="padding-top:40px">
   <div class="wrap">
     <div class="shead">
-      <div><span class="idx rv">(04) The rules</span><h2 class="h rv">A number only means something <span class="mut">if it can't be gamed.</span></h2></div>
+      <div><span class="idx rv">(08) The rules</span><h2 class="h rv">A number only means something <span class="mut">if it can't be gamed.</span></h2></div>
     </div>
     <div class="rules">
       <div class="rule rv"><span class="n">Rule 01</span><h3>Nothing gets deleted.</h3><p>Every flag is permanent the moment it's filed. No hiding a bad read, no quietly trimming a bad week.</p></div>
@@ -781,8 +836,8 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
 <section class="final">
   <div class="wrap">
-    <span class="idx rv">(05) Your turn</span>
-    <h2 class="rv">Your eye.<br>On the record.</h2>
+    <span class="idx rv">(09) Your turn</span>
+    <h2 class="rv">Next game,<br>just call it.</h2>
     <div class="final-row rv" style="--d:.1s">
       <p>Log your first flag tonight. In sixty days you'll know something most bettors never find out.</p>
       <a href="{{ $primaryCtaHref }}" class="btn btn-d">{{ $primaryCtaLabel }} <span class="ar">→</span></a>

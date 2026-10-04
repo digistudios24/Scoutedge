@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HealthController;
 use App\Livewire\ActiveFlags;
+use App\Livewire\BacktestPage;
 use App\Livewire\DecidedFlags;
 use App\Livewire\EdgeBoard;
 use App\Livewire\FlagLog;
@@ -98,6 +99,11 @@ Route::middleware(['auth', 'owner'])->group(function () {
     // by edge over the market (model probability − book implied probability).
     // Reuses the four TodaySlate* caches + LineShoppingService; no new HTTP.
     Route::get('/edges', EdgeBoard::class)->name('edges.index');
+
+    // Backtest / Filter Calibration — "which combinations of model
+    // attributes historically hit?". Reads slate_snapshots directly;
+    // read-only, 5-minute cached per filter hash.
+    Route::get('/backtest', BacktestPage::class)->name('backtest.index');
 });
 
 // ============================================================

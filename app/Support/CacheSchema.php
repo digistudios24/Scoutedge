@@ -24,6 +24,19 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v24 — 2026-10-04 · NHL early-season career blend in
+     *                      NhlTodaySlateService::assembleSkaterProfile.
+     *                      When a skater's current-season sample is
+     *                      < 10 GP, the per-game shots / goals / PP TOI
+     *                      rates linearly blend career totals in, so
+     *                      opening-week stars (Eichel, Marner, Stone)
+     *                      don't rank below rookies whose null stats
+     *                      fall through to the position baseline. The
+     *                      SkaterProfile DTO shape is unchanged, but
+     *                      the cached values on v23 keys hold the raw
+     *                      micro-sample rates that drove the bug — the
+     *                      bump re-reads /landing once per skater so
+     *                      the blended rates land in cache.
      *   v23 — 2026-10-04 · Historical Hit-Rate badge lands. Every pick
      *                      card now carries an optional
      *                      `historical_rate` block ({rate, hits,
@@ -135,7 +148,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v23';
+    public const VERSION = 'v24';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

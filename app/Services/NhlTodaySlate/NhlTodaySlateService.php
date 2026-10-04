@@ -724,6 +724,20 @@ class NhlTodaySlateService
         $shots = isset($feat['shots']) ? (int) $feat['shots'] : 0;
         $ppTotal = isset($feat['powerPlayTimeOnIce']) ? (string) $feat['powerPlayTimeOnIce'] : '';
 
+        // Career totals — same payload. Used as the floor during the first
+        // few weeks of a season when `subSeason` is a 1-3 game micro-sample
+        // and a star's current rate looks like a rookie's. Without this
+        // blend, Jack Eichel on opening week (2 GP, 0 goals, trace shots)
+        // scores below a literal nobody with gp=0, because the scorer
+        // treats null stats as the position baseline but treats real
+        // small-sample zeros as zero-rate.
+        $career = $body['careerTotals']['regularSeason'] ?? [];
+        $careerGp     = isset($career['gamesPlayed']) ? (int) $career['gamesPlayed'] : 0;
+        $careerShots  = isset($career['shots'])       ? (int) $career['shots']       : 0;
+        $careerGoals  = isset($career['goals'])       ? (int) $career['goals']       : 0;
+        $careerPpTotal= isset($career['powerPlayTimeOnIce']) ? (string) $career['powerPlayTimeOnIce'] : '';
+        $hasCareer    = $careerGp >= 20 && $careerShots > 0; // ≥20 career GP = established NHLer, not a cup-of-coffee
+
         // Expected goals — NHL StatsAPI inconsistently exposes `xGoals`
         // / `expectedGoals` on landing's featuredStats depending on
         // season + player. Last5Games objects sometimes carry the
@@ -768,21 +782,44 @@ class NhlTodaySlateService
             ? (string) $body['headshot']
             : 'https://assets.nhle.com/mugs/nhl/latest/'.$id.'.png';
 
+        // --- Early-season blend ---
+        // Below this many current-season GP, we weight career totals into
+        // the per-game rates so established stars don't collapse to a
+        // zero-sample profile in weeks 1-2 of a new season.
+        $earlyThreshold = 10;
+
+        $effectiveShotsPerGame = null;
+        $effectiveGoalsPerGame = null;
+        $effectivePpTime       = null;
+
         if ($gp <= 0) {
-            return new SkaterProfile(
-                nhlId:        $id,
-                name:         $name,
-                team:         $team,
-                position:     $position,
-                goalsPerGame: null,
-                shotsPerGame: null,
-                ppTime:       null,
-                gamesPlayed:  0,
-                headshot:     $headshot,
-                xgPerGame:     null,
-                xgPerShot:     null,
-                xgSampleGames: null,
-            );
+            // No current-season sample. Fall back to career rate for
+            // established pros; rookies without a career stay at null
+            // (the position-baseline branch in the scorer handles those).
+            if ($hasCareer) {
+                $effectiveShotsPerGame = round($careerShots / $careerGp, 2);
+                $effectiveGoalsPerGame = round($careerGoals / $careerGp, 3);
+                $effectivePpTime       = $this->parseMmSsToSecondsPerGame($careerPpTotal, $careerGp);
+            }
+        } elseif ($gp < $earlyThreshold && $hasCareer) {
+            // Linearly blend toward career as sample grows.
+            $wCur = $gp / $earlyThreshold;
+            $wCar = 1.0 - $wCur;
+            $effectiveShotsPerGame = round(($shots / $gp) * $wCur + ($careerShots / $careerGp) * $wCar, 2);
+            $effectiveGoalsPerGame = round(($goals / $gp) * $wCur + ($careerGoals / $careerGp) * $wCar, 3);
+            // PP TOI blends on the per-game-seconds scale.
+            $curPp = $this->parseMmSsToSecondsPerGame($ppTotal, $gp);
+            $carPp = $this->parseMmSsToSecondsPerGame($careerPpTotal, $careerGp);
+            if ($curPp !== null && $carPp !== null) {
+                $effectivePpTime = round($curPp * $wCur + $carPp * $wCar, 1);
+            } else {
+                $effectivePpTime = $curPp ?? $carPp;
+            }
+        } else {
+            // Full-sample path: current season only (existing behavior).
+            $effectiveShotsPerGame = round($shots / $gp, 2);
+            $effectiveGoalsPerGame = round($goals / $gp, 3);
+            $effectivePpTime       = $this->parseMmSsToSecondsPerGame($ppTotal, $gp);
         }
 
         $xgPerGame = null;
@@ -799,9 +836,9 @@ class NhlTodaySlateService
             name:         $name,
             team:         $team,
             position:     $position,
-            goalsPerGame: round($goals / $gp, 3),
-            shotsPerGame: round($shots / $gp, 2),
-            ppTime:       $this->parseMmSsToSecondsPerGame($ppTotal, $gp),
+            goalsPerGame: $effectiveGoalsPerGame,
+            shotsPerGame: $effectiveShotsPerGame,
+            ppTime:       $effectivePpTime,
             gamesPlayed:  $gp,
             headshot:     $headshot,
             xgPerGame:     $xgPerGame,

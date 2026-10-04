@@ -84,7 +84,7 @@ Route::middleware(['auth', 'owner'])->group(function () {
     // Watchlist — today's starred picks across every sport. Nightly
     // `watchlist:cleanup` empties entries with watched_on < today so
     // this is a TODAY-only surface, same lifecycle as /today itself.
-    Route::get('/watchlist', WatchlistPage::class)->name('watchlist');
+    Route::get('/watchlist', WatchlistPage::class)->name('watchlist.index');
 
     // Parlay builder — three-leg ticket assembly against today's slate
     // under one of four pre-set strategies.

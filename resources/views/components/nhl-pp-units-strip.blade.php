@@ -5,9 +5,9 @@
     player list. Two columns on md+, stacked on mobile.
 
     Each column shows one team's PP1 / PP2 unit:
-      · header "PP1 — {TEAM}" / "PP2 — {TEAM}"
+      · header "PP1, {TEAM}" / "PP2, {TEAM}"
       · HOT / NEUTRAL / COLD pill (green / slate / red)
-      · xG/60 figure (mean-based proxy — eyebrow tagged "· proxy")
+      · xG/60 figure (mean-based proxy, eyebrow tagged "· proxy")
       · compact chip stack of unit members: "Name POS"
 
     Null unit → section hides silently (no PP TOI data for that team).
@@ -41,7 +41,7 @@
     $isProxy = ($homeUnits && str_starts_with(strtolower($homeUnits->sourceLabel), 'proxy'))
             || ($awayUnits && str_starts_with(strtolower($awayUnits->sourceLabel), 'proxy'));
 
-    // Format a single unit member as "Lastname POS" — compact chip body.
+    // Format a single unit member as "Lastname POS", compact chip body.
     $chipFor = function (array $p): string {
         $name = (string) ($p['name'] ?? '');
         $pos  = (string) ($p['position'] ?? '');
@@ -88,7 +88,7 @@
                             <div>
                                 <div class="flex items-center justify-between gap-2 mb-1">
                                     <div class="font-mono text-nano uppercase tracking-widest text-text-mid">
-                                        PP1 — <span class="text-text">{{ $team }}</span>
+                                        PP1, <span class="text-text">{{ $team }}</span>
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0">
                                         <span class="font-mono text-mono-sm text-text">
@@ -115,7 +115,7 @@
                             <div>
                                 <div class="flex items-center justify-between gap-2 mb-1">
                                     <div class="font-mono text-nano uppercase tracking-widest text-text-mid">
-                                        PP2 — <span class="text-text">{{ $team }}</span>
+                                        PP2, <span class="text-text">{{ $team }}</span>
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0">
                                         <span class="font-mono text-mono-sm text-text">

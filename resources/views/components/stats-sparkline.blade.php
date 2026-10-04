@@ -1,6 +1,6 @@
 @props([
-    'points' => [],           // array of ?float (0..1) — null = break in line
-    'labels' => [],           // array of ?string — leftmost/mid/rightmost only rendered
+    'points' => [],           // array of ?float (0..1), null = break in line
+    'labels' => [],           // array of ?string, leftmost/mid/rightmost only rendered
     'label' => 'Trend',       // eyebrow text
     'meta' => '7-day rolling', // right-aligned mono meta
     'emptyState' => false,    // when true, render placeholder copy instead of SVG

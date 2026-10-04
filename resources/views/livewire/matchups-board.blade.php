@@ -1,8 +1,8 @@
 {{--
-    Matchups Board — owner-only weekly NFL difficulty scan.
+    Matchups Board, owner-only weekly NFL difficulty scan.
 
-    One card per NFL game in the next 7 days. Each card has two columns —
-    AWAY offense vs HOME defense and HOME offense vs AWAY defense — with
+    One card per NFL game in the next 7 days. Each card has two columns,
+    AWAY offense vs HOME defense and HOME offense vs AWAY defense, with
     four rows (QB / RB / WR / TE) showing the opposing D's EPA rank and
     difficulty tag. Clicking a row only navigates when the game is today
     (the drawer only lives inside /today's state).
@@ -23,7 +23,7 @@
         };
     };
 
-    /** Chip pattern for the top filter row — matches ParlayBuilder's chip styling. */
+    /** Chip pattern for the top filter row, matches ParlayBuilder's chip styling. */
     $chipClass = static function (bool $active): string {
         return $active
             ? 'px-3 py-1.5 rounded-r7 text-xs font-mono font-medium tracking-widest uppercase border border-green/60 bg-green/[0.08] text-green shadow-[0_0_20px_-8px_rgba(0,255,135,0.5)] transition-colors'
@@ -107,7 +107,7 @@
             </div>
             <div class="text-text font-medium">No NFL games this week</div>
             <div class="text-text-mid text-sm">
-                Either we're in a bye window or the filter you picked is empty — try "All".
+                Either we're in a bye window or the filter you picked is empty, try "All".
             </div>
         </div>
     @else
@@ -135,7 +135,7 @@
                             @endif
                         </div>
                         <div class="font-mono text-[11px] text-text-mid tracking-wide">
-                            {{ $g['kickoff_label'] ?: '—' }}
+                            {{ $g['kickoff_label'] ?: '-' }}
                         </div>
                     </header>
 
@@ -175,7 +175,7 @@
                                             ])>
                                             <span class="font-mono text-text-mid tracking-wide">{{ $pos }}</span>
                                             @if ($dto === null)
-                                                <span class="text-text-dim text-xs">—</span>
+                                                <span class="text-text-dim text-xs">, </span>
                                             @else
                                                 <span class="flex items-center gap-2">
                                                     <span class="font-mono text-[11px] text-text-dim">

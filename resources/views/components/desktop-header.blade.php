@@ -4,7 +4,7 @@
     - Mobile (< md): renders the ORIGINAL header slot HTML so byte-for-byte
       parity with layouts.app is preserved. eyebrow + title (+ optional
       right-side numeric slot via `mobileMeta`).
-    - Desktop (>= md): the "terminal" headline — mono date/sub line, big
+    - Desktop (>= md): the "terminal" headline, mono date/sub line, big
       italic-accented headline, and an actions slot on the right.
 
     Props:
@@ -30,7 +30,7 @@
     $desktopTitle = $desktopTitle ?? $title;
 @endphp
 
-{{-- MOBILE header — mirrors the old layouts.app <x-slot name="header"> shell. --}}
+{{-- MOBILE header, mirrors the old layouts.app <x-slot name="header"> shell. --}}
 <header class="md:hidden px-6 pt-5 pb-4 border-b border-border">
     <div class="max-w-2xl mx-auto">
         <div class="flex justify-between items-start gap-4">
@@ -45,7 +45,7 @@
     </div>
 </header>
 
-{{-- DESKTOP header — terminal headline. --}}
+{{-- DESKTOP header, terminal headline. --}}
 <div class="hidden md:grid grid-cols-[1fr_auto] gap-6 items-end mb-10">
     <div>
         @if ($sub !== '')

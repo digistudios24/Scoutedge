@@ -1,7 +1,7 @@
 {{--
     Owner desktop layout.
 
-    < 768px : falls through to the SAME chrome as layouts.app —
+    < 768px : falls through to the SAME chrome as layouts.app,
               fixed sign-out pill, no side rail, bottom nav.
     >= 768px: sidebar + top bar + terminal-style main.
 
@@ -76,7 +76,7 @@
                 {{ $slot }}
             </main>
 
-            {{-- Owner bottom nav — mobile only. Suppressed on the flag-log
+            {{-- Owner bottom nav, mobile only. Suppressed on the flag-log
                  routes because that page ships its own sticky "File Flag"
                  CTA at the same z + bottom position and two stacked bars
                  covered the nav so the user had no way out.  --}}

@@ -1,12 +1,12 @@
 {{--
-    FlagLog — 30-second flag entry form (amended 2026-09-11).
+    FlagLog, 30-second flag entry form (amended 2026-09-11).
 
     Serves TWO modes off the same component:
-      · CREATE — /flags/new     (title "File a read.", CTA "File Flag")
-      · EDIT   — /flags/{flag}/edit (title "Edit read.", CTA "Save Changes")
+      · CREATE, /flags/new     (title "File a read.", CTA "File Flag")
+      · EDIT  , /flags/{flag}/edit (title "Edit read.", CTA "Save Changes")
 
     SSOT amendments reflected here:
-      · window is {1, 2} only — no 3-day button.
+      · window is {1, 2} only, no 3-day button.
       · observation_note is REQUIRED.
       · confidence tier is DERIVED from the sport-specific factor toggles;
         the tier row is read-only + labelled auto.
@@ -215,7 +215,7 @@
 
         {{-- 2b. Analytics (probability / matchup / historical baseline) -
              Additive read-only cards. Each sub-card only renders when
-             the sibling service returned a non-null value — a fully
+             the sibling service returned a non-null value, a fully
              empty section collapses so the form is never padded with
              blank chrome. Rendered between Factors and Player so the
              score sits next to the toggles that drive it. --}}
@@ -303,7 +303,7 @@
                                     @endphp
                                     <div class="flex items-baseline justify-between gap-3">
                                         <span class="text-[12px] text-text-mid leading-tight">
-                                            {{ $mod['label'] ?? '—' }}
+                                            {{ $mod['label'] ?? '-' }}
                                         </span>
                                         <span class="font-mono text-mono-xs {{ $tone }} tracking-normal">
                                             {{ $deltaPct }}
@@ -439,7 +439,7 @@
                         px-4 py-3 text-body text-text-mid"
                     style="display: none"
                 >
-                    No match — will file "<span class="text-text" x-text="query"></span>" as typed.
+                    No match, will file "<span class="text-text" x-text="query"></span>" as typed.
                 </div>
             </div>
 
@@ -517,7 +517,7 @@
                             @if ($ps->hot_streak)
                                 <span
                                     class="text-mono-xs font-mono text-amber tracking-widest"
-                                    aria-label="Hot streak — last 15 slugging above season baseline"
+                                    aria-label="Hot streak, last 15 slugging above season baseline"
                                     title="Hot streak"
                                 >
                                     &#x1F525; HOT
@@ -533,7 +533,7 @@
                                     vs LHP
                                 </div>
                                 <x-mono-number size="sm" color="text">
-                                    {{ $ps->vs_lhp !== '' ? $ps->vs_lhp : '—' }}
+                                    {{ $ps->vs_lhp !== '' ? $ps->vs_lhp : '-' }}
                                 </x-mono-number>
                             </div>
                             <div>
@@ -541,7 +541,7 @@
                                     vs RHP
                                 </div>
                                 <x-mono-number size="sm" color="text">
-                                    {{ $ps->vs_rhp !== '' ? $ps->vs_rhp : '—' }}
+                                    {{ $ps->vs_rhp !== '' ? $ps->vs_rhp : '-' }}
                                 </x-mono-number>
                             </div>
                         </div>
@@ -593,7 +593,7 @@
                 <p class="mt-1 text-meta text-red">{{ $message }}</p>
             @enderror
 
-            {{-- Bankroll — units staked on this flag. Defaults to 1u so the
+            {{-- Bankroll, units staked on this flag. Defaults to 1u so the
                  "just log it" flow works with zero extra typing. Blank means
                  no bankroll tracking for this flag (it still counts toward
                  hit rate). --}}
@@ -622,7 +622,7 @@
             </div>
 
             {{-- Line-shopping quick links.  Only appears when we have both a
-                 sport (always true — enum default MLB) AND a player name.
+                 sport (always true, enum default MLB) AND a player name.
                  Opens each book in a new tab so the user never loses the
                  half-filled form. --}}
             @if (trim($this->player_name) !== '')
@@ -756,7 +756,7 @@
             @enderror
         </div>
 
-        {{-- Non-visible submit — Return-key form submit. --}}
+        {{-- Non-visible submit, Return-key form submit. --}}
         <button type="submit" class="sr-only" tabindex="-1">Submit</button>
     </form>
 

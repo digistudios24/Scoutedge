@@ -1,7 +1,7 @@
 @php
     // -----------------------------------------------------------------
-    // KPI-strip inputs — cheap indexed reads on the owner's flags.
-    // Each null-safe (returns null → tile renders "—") so a fresh
+    // KPI-strip inputs, cheap indexed reads on the owner's flags.
+    // Each null-safe (returns null → tile renders ", ") so a fresh
     // account with no history never crashes the header.
     // -----------------------------------------------------------------
     $uid    = (int) auth()->id();
@@ -14,7 +14,7 @@
     $hits30    = \App\Models\Flag::query()->forUser($uid)->hits()->decidedBetween($since, $now)->count();
     $hitRate30 = $decided30 > 0 ? (int) round($hits30 / $decided30 * 100) : null;
 
-    // Current hit streak — walk decided flags newest-first until a non-hit.
+    // Current hit streak, walk decided flags newest-first until a non-hit.
     $streakRows = \App\Models\Flag::query()->forUser($uid)->decided()
         ->orderByDesc('verdict_date')->orderByDesc('id')
         ->limit(50)->pluck('verdict');
@@ -31,7 +31,7 @@
         ['label' => 'Open',           'value' => str_pad((string) $open, 2, '0', STR_PAD_LEFT), 'tone' => 'green'],
         ['label' => 'Verdict Due',    'value' => str_pad((string) $due,  2, '0', STR_PAD_LEFT), 'tone' => $due > 0 ? 'amber' : 'neutral', 'delta' => $due > 0 ? 'Closes today' : 'Nothing due'],
         ['label' => 'Hit Rate · 30d', 'value' => $hitRate30 === null ? null : $hitRate30.'%', 'tone' => 'neutral', 'delta' => $decided30 > 0 ? $hits30.' / '.$decided30.' decided' : 'No verdicts yet'],
-        ['label' => 'Streak',         'value' => $streak > 0 ? $streak.'W' : '—', 'tone' => $streak > 0 ? 'green' : 'neutral', 'delta' => $streak > 0 ? 'Hits in a row' : 'Log a verdict to start'],
+        ['label' => 'Streak',         'value' => $streak > 0 ? $streak.'W' : '-', 'tone' => $streak > 0 ? 'green' : 'neutral', 'delta' => $streak > 0 ? 'Hits in a row' : 'Log a verdict to start'],
     ];
 @endphp
 
@@ -56,7 +56,7 @@
 <x-kpi-strip :tiles="$kpiTiles" />
 
 @php
-    // Cached once per render — the probability lookup by flag id.
+    // Cached once per render, the probability lookup by flag id.
     $probs = $this->probabilitiesFor;
 
     /**
@@ -74,9 +74,9 @@
     };
 @endphp
 
-{{-- Root wrapper — wire:poll refreshes the board every 60s so a passed
+{{-- Root wrapper, wire:poll refreshes the board every 60s so a passed
      window_closes_at midnight shows without a manual reload. Also acts as
-     graceful-degradation for pull-to-refresh (design §"Screen 2 — Interactions"). --}}
+     graceful-degradation for pull-to-refresh (design §"Screen 2, Interactions"). --}}
 <div wire:poll.60s class="pt-4 pb-6 space-y-6">
 
     {{-- ================================================================
@@ -107,7 +107,7 @@
     </div>
 
     {{-- ================================================================
-         Today's Attention — only rendered when there is at least one
+         Today's Attention, only rendered when there is at least one
          active flag closing today. The first card is the featured
          "urgent" variant; subsequent cards fall back to the compact
          urgent-secondary shell.
@@ -140,7 +140,7 @@
                     @endif
 
                     @if($flag->verdict === null)
-                        {{-- Action bar (Edit | Hit | Miss) — consistent placement
+                        {{-- Action bar (Edit | Hit | Miss), consistent placement
                              below every active card so the days-counter column
                              stays readable and the outcome can be marked any time. --}}
                         <div class="mt-2 grid grid-cols-[1fr_1fr_1fr] gap-2">
@@ -220,8 +220,8 @@
     @endif
 
     {{-- ================================================================
-         In Window — everything else that's still active, filtered by chip.
-         Rendered even when empty *unless* both bands are empty — in that
+         In Window, everything else that's still active, filtered by chip.
+         Rendered even when empty *unless* both bands are empty, in that
          case the friendly empty state stands in for the whole board.
          ================================================================ --}}
     @if($this->inWindowFlags->isNotEmpty())
@@ -248,7 +248,7 @@
 
                     @if($flag->verdict === null)
                         {{-- Action bar: Edit + Hit + Miss on every in-window card.
-                             You can call the outcome any time — no need to wait
+                             You can call the outcome any time, no need to wait
                              for the window to close. --}}
                         <div class="mt-2 grid grid-cols-[1fr_1fr_1fr] gap-2">
                             <a
@@ -325,7 +325,7 @@
     @endif
 
     {{-- ================================================================
-         Empty state — the whole board is clear. Founder brief calls out:
+         Empty state, the whole board is clear. Founder brief calls out:
          "the edge starts here." The <x-flag-empty-state /> partial owns
          the copy and CTA.
          ================================================================ --}}

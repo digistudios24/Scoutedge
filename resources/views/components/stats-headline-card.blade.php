@@ -1,11 +1,11 @@
 @props([
-    'range' => 60,           // int — time window in days, for eyebrow "HIT RATE · Nd"
-    'overall' => null,       // ?float — 0..1 fractional hit rate, null if no data
-    'delta' => null,         // ?float — percentage-point delta vs prior window
+    'range' => 60,           // int, time window in days, for eyebrow "HIT RATE · Nd"
+    'overall' => null,       // ?float, 0..1 fractional hit rate, null if no data
+    'delta' => null,         // ?float, percentage-point delta vs prior window
     'logged' => 0,           // int
     'decided' => 0,          // int
     'pending' => 0,          // int
-    'showDelta' => true,     // bool — hide until hasEnoughData
+    'showDelta' => true,     // bool, hide until hasEnoughData
 ])
 
 @php
@@ -60,7 +60,7 @@
             <span
                 class="font-mono text-[64px] md:text-[64px] text-[54px] leading-none text-[#4D5568]"
                 style="letter-spacing: -0.04em;"
-            >—</span>
+            >, </span>
         @else
             <span
                 class="font-mono font-semibold text-[48px] md:text-[64px] leading-none text-[#00FF87]"

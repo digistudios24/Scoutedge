@@ -1,5 +1,5 @@
 @props([
-    'count' => 0,        // int — how many hits/misses in the current streak
+    'count' => 0,        // int, how many hits/misses in the current streak
     'type' => null,      // 'hit' | 'miss' | null
     'sport' => null,     // 'MLB' | 'NBA' | 'NFL' | null
 ])
@@ -15,7 +15,7 @@
     $isMiss = $type === 'miss';
 
     if ($type === null || $count === 0) {
-        $copy = 'No streak yet — file a read.';
+        $copy = 'No streak yet, file a read.';
     } else {
         $noun   = $isMiss ? 'miss' : 'hit';
         $plural = $count === 1 ? $noun : ($isMiss ? 'misses' : 'hits');

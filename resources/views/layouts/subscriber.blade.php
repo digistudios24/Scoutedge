@@ -19,7 +19,7 @@
         <div class="min-h-screen flex flex-col">
 
             {{-- Top strip: wordmark centre, logout right. No board/stats
-                 links — subscribers never see owner surfaces (BR-011). --}}
+                 links, subscribers never see owner surfaces (BR-011). --}}
             <header class="relative px-6 pt-5 pb-3 border-b border-border">
                 <div class="max-w-2xl mx-auto flex items-center justify-between">
                     <div class="w-16"></div>

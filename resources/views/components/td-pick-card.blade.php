@@ -2,10 +2,10 @@
     'item'        => [],   // NflTodaySlateService player row + Agent 1 tdScore
     'game'        => [],   // enclosing NFL game context (home_team, away_team, ...)
     'itemIndex'   => 0,    // stable index used to key the ANALYSIS drawer
-    'sport'       => 'NFL',// sport code — needed to key the watchlist set
+    'sport'       => 'NFL',// sport code, needed to key the watchlist set
     'watchedKeys' => [],   // array<"SPORT|player_name"> of today's starred picks
-    'gameIndex'   => null, // optional — game index for toggleWatch
-    'playerIndex' => null, // optional — post-filter player index within the game
+    'gameIndex'   => null, // optional, game index for toggleWatch
+    'playerIndex' => null, // optional, post-filter player index within the game
 ])
 
 @php
@@ -17,7 +17,7 @@
     $espnId   = $item['espn_id'] ?? null;
     $isHome   = (bool) ($item['is_home'] ?? false);
 
-    // Opponent — from the player row when present, otherwise derive from the
+    // Opponent, from the player row when present, otherwise derive from the
     // enclosing game payload so a slate service that omits `opponent` still
     // renders correctly.
     $opponent = $item['opponent']
@@ -26,7 +26,7 @@
     $headshot = NflAssets::headshot(is_numeric($espnId) ? (int) $espnId : null);
     $initials = NflAssets::initials($name);
 
-    // Agent 1's TdScore payload — same shape rules as HrScore. Every field
+    // Agent 1's TdScore payload, same shape rules as HrScore. Every field
     // is optional so the card degrades gracefully when a row hasn't been
     // scored yet.
     $td          = is_array($item['tdScore'] ?? null) ? $item['tdScore'] : [];
@@ -53,7 +53,7 @@
         default => 'text-text',
     };
 
-    // Defense-tag pill subtitle — "#9 vs RB". Skip the "vs POS" leg when we
+    // Defense-tag pill subtitle, "#9 vs RB". Skip the "vs POS" leg when we
     // don't know the position so we never render an empty "vs".
     $rankLabel = is_numeric($oppDefRank) ? '#' . (int) $oppDefRank : null;
     $tagSubtitle = null;
@@ -76,12 +76,12 @@
         default => null,
     };
 
-    // Rank chip (podium context) — set by Today::topPicks; null when the
+    // Rank chip (podium context), set by Today::topPicks; null when the
     // card is rendered inside a game group (that stack doesn't rank
     // across games).
     $rank = $item['_rank'] ?? null;
 
-    // --- Situational badges — the "DUE" and "CHEAT CODE" system ---
+    // --- Situational badges, the "DUE" and "CHEAT CODE" system ---
     //
     // DUE = solid red-zone opportunity that hasn't converted into elite-
     // tier scoring. The market has probably priced this player near
@@ -102,7 +102,7 @@
     // Vegas-hot team (both signals fire together). +2 layers red-zone
     // volume on top so a goal-line back in a shootout gets the marquee
     // "you're missing free money" indicator. Below elite we don't stamp
-    // a cheat code — the whole point is that all three of tier / vegas
+    // a cheat code, the whole point is that all three of tier / vegas
     // / role align.
     $cheatCode = null;
     if ($tier === 'elite' && $impliedTier === 'hot') {
@@ -166,7 +166,7 @@
                             <span class="font-mono">{{ $team }}</span>@if($position) · {{ $position }}@endif
                         </span>
 
-                        {{-- Injury designation pill — only Questionable renders here.
+                        {{-- Injury designation pill, only Questionable renders here.
                              Doubtful / Out / IR / PUP are dropped by the slate filter
                              before reaching this component. Q gets an amber warning
                              + 0.75x score haircut applied upstream in the service. --}}
@@ -179,7 +179,7 @@
                                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                        text-nano font-semibold uppercase tracking-widest
                                        bg-amber/15 text-amber border border-amber/40"
-                                aria-label="Injury designation: Questionable{{ $injuryImpact ? ' — '.$injuryImpact : '' }}"
+                                aria-label="Injury designation: Questionable{{ $injuryImpact ? ', '.$injuryImpact : '' }}"
                                 title="{{ $injuryImpact ?: 'Listed as Questionable this week' }}"
                             >
                                 <span aria-hidden="true">Q</span>
@@ -187,7 +187,7 @@
                             </span>
                         @elseif(! empty($item['active_confirmed']))
                             {{-- Sunday inactives posted (~90 min before kickoff)
-                                 AND this player isn't on the list — confirmed to
+                                 AND this player isn't on the list, confirmed to
                                  play. Same lock-badge language as MLB confirmed
                                  lineup. --}}
                             <span
@@ -195,7 +195,7 @@
                                        text-nano font-semibold uppercase tracking-widest
                                        bg-green/15 text-green border border-green/30"
                                 aria-label="Confirmed active for this game"
-                                title="Confirmed active — not on this week's inactives list"
+                                title="Confirmed active, not on this week's inactives list"
                             >
                                 <span aria-hidden="true">&#128274;</span>
                                 <span>Active</span>
@@ -203,7 +203,7 @@
                         @endif
 
                         {{-- Vegas implied point total chip. Same EV mechanic
-                             as MLB — an anytime-TD prop on a team implied for
+                             as MLB, an anytime-TD prop on a team implied for
                              30+ points is very different from one on a team
                              implied for 17. Hidden when the book hasn't
                              posted a line for this game. --}}
@@ -213,14 +213,14 @@
                                        text-nano font-semibold uppercase tracking-widest
                                        border {{ $impliedChip }}"
                                 aria-label="Team implied point total {{ number_format((float) $teamImplied, 1) }}"
-                                title="Vegas implied points — {{ strtoupper($impliedTier) }} spot"
+                                title="Vegas implied points, {{ strtoupper($impliedTier) }} spot"
                             >
                                 <span aria-hidden="true">&#x25B2;</span>
                                 <span>{{ number_format((float) $teamImplied, 1) }} imp</span>
                             </span>
                         @endif
 
-                        {{-- DUE badge — high red-zone usage that hasn't yet
+                        {{-- DUE badge, high red-zone usage that hasn't yet
                              cashed the score into the elite tier. Reads as
                              "market may be undervaluing." --}}
                         @if($isDue)
@@ -229,13 +229,13 @@
                                        text-nano font-semibold uppercase tracking-widest
                                        bg-amber/15 text-amber border border-amber/40"
                                 aria-label="High red-zone opportunity, score not yet elite"
-                                title="Red-zone touches ≥ 2.5/g with a target/watch score — opportunity ahead of production"
+                                title="Red-zone touches ≥ 2.5/g with a target/watch score, opportunity ahead of production"
                             >
                                 DUE
                             </span>
                         @endif
 
-                        {{-- CHEAT CODE — stacked elite signal. +1 = elite +
+                        {{-- CHEAT CODE, stacked elite signal. +1 = elite +
                              hot Vegas; +2 layers red-zone volume too. Only
                              fires when everything is aligned. --}}
                         @if($cheatCode !== null)
@@ -323,7 +323,7 @@
         </div>
     @endif
 
-    {{-- Fair-odds strip. Same mechanic as the MLB card — model probability
+    {{-- Fair-odds strip. Same mechanic as the MLB card, model probability
          + fair odds so the anytime-TD score reads as a concrete
          "shop for anything better than -140" instruction. --}}
     @if(is_numeric($score))
@@ -342,7 +342,7 @@
         </div>
     @endif
 
-    {{-- Historical Hit-Rate badge — see hr-pick-card for the full
+    {{-- Historical Hit-Rate badge, see hr-pick-card for the full
          rationale. Fixed-threshold color so the eye lands on winners. --}}
     @if (! empty($item['historical_rate']))
         @php
@@ -360,7 +360,7 @@
         </div>
     @endif
 
-    {{-- The Read — two-line templated commentary. Only populated on
+    {{-- The Read, two-line templated commentary. Only populated on
          the top-5 picks per sport; silently absent elsewhere. --}}
     @if (! empty($item['read']))
         <div class="mt-2 flex flex-col gap-1 text-nano text-text-mid italic px-1" aria-label="Daily read">
@@ -394,7 +394,7 @@
         </button>
 
         <div class="flex items-center gap-2">
-            {{-- Watchlist star — see hr-pick-card for the full rationale. --}}
+            {{-- Watchlist star, see hr-pick-card for the full rationale. --}}
             @php
                 $watchKey = strtoupper((string) $sport).'|'.$name;
                 $isWatched = in_array($watchKey, is_array($watchedKeys) ? $watchedKeys : [], true);

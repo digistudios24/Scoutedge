@@ -24,10 +24,10 @@
         // ---- Formatters --------------------------------------------------
         // Odds pill: American odds render with an explicit sign. The +ve
         // path is green (favorable payout), -ve is red (chalk). Null / any
-        // non-integer collapses to em-dash — NEVER "0" or "".
+        // non-integer collapses to em-dash, NEVER "0" or "".
         $formatOdds = function ($odds): array {
             if (! is_int($odds)) {
-                return ['label' => '—', 'color' => 'text-dim'];
+                return ['label' => ', ', 'color' => 'text-dim'];
             }
             return [
                 'label' => ($odds > 0 ? '+' : '') . $odds,
@@ -35,7 +35,7 @@
             ];
         };
 
-        // Score badge: aligned == total → green (all-in), 3–4 aligned →
+        // Score badge: aligned == total → green (all-in), 3-4 aligned →
         // amber, anything below → watch. Zero-total collapses to dim dash.
         $scoreColor = function (int $aligned, int $total): string {
             if ($total <= 0) return 'text-dim';
@@ -94,7 +94,7 @@
                         variant="pick-card"
                     />
 
-                    {{-- Odds pill — sits above the flag-card's own gradient
+                    {{-- Odds pill, sits above the flag-card's own gradient
                          glow at top-right. --}}
                     <div
                         class="absolute top-3 right-4 flex items-center gap-1.5 px-2 py-0.5 rounded-r7 bg-slate-mid border border-border-soft"
@@ -125,7 +125,7 @@
                                 </x-mono-number>
                                 <div class="text-nano uppercase text-text-dim mt-1">Aligned</div>
                             @else
-                                <x-mono-number size="lg" color="text-dim" class="leading-none">—</x-mono-number>
+                                <x-mono-number size="lg" color="text-dim" class="leading-none">, </x-mono-number>
                                 <div class="text-nano uppercase text-text-dim mt-1">Aligned</div>
                             @endif
                         </div>

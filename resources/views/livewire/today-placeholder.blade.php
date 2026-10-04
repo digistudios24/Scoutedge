@@ -1,5 +1,5 @@
 {{--
-    Today skeleton — rendered instantly while the real Today component
+    Today skeleton, rendered instantly while the real Today component
     hydrates. Structured to match the real page's layout so nothing
     jumps when the real content swaps in.
 
@@ -45,7 +45,7 @@
         </span>
     </div>
 
-    {{-- Podium skeleton — 3 rank rows, pulsing --}}
+    {{-- Podium skeleton, 3 rank rows, pulsing --}}
     <section class="mt-6 space-y-2 animate-pulse" aria-hidden="true">
         @foreach([1, 2, 3, 4] as $i)
             <article class="flex items-center gap-3 rounded-r12 border border-border-soft bg-slate/40 px-3 py-3">

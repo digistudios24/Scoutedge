@@ -11,12 +11,12 @@
             Parlay Builder
         </h1>
         <p class="text-text-mid text-sm max-w-xl">
-            Pulls directly from today's slate — the same picks you see on /today, assembled into a 3-leg ticket.
+            Pulls directly from today's slate, the same picks you see on /today, assembled into a 3-leg ticket.
         </p>
     </header>
 
     {{-- ====================================================
-         Sport picker — 3 chips
+         Sport picker, 3 chips
          ==================================================== --}}
     <div class="flex gap-2" role="tablist" aria-label="Sport">
         @foreach (['MLB', 'NFL', 'NHL'] as $s)
@@ -36,7 +36,7 @@
     </div>
 
     {{-- ====================================================
-         Strategy picker — 4 chips
+         Strategy picker, 4 chips
          ==================================================== --}}
     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
         @foreach ($this->strategies as $key => $meta)
@@ -148,7 +148,7 @@
                         Parlay summary
                     </div>
                     <div class="mt-1 text-text text-sm">
-                        {{ $this->strategies[$mode]['title'] ?? '—' }} · {{ $sport }}
+                        {{ $this->strategies[$mode]['title'] ?? '-' }} · {{ $sport }}
                     </div>
                 </div>
 
@@ -203,7 +203,7 @@
 
                 <p class="text-[11.5px] text-text-dim leading-snug">
                     Combined odds from the product of each leg's fair price. Model prob adjusts
-                    for same-team correlation — cross-game parlays stay independent, same-team
+                    for same-team correlation, cross-game parlays stay independent, same-team
                     stacks get a book-style discount so edge % reflects real EV.
                 </p>
             </aside>

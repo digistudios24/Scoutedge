@@ -60,7 +60,7 @@
     {{-- Starters line --}}
     @if($starterAway || $starterHome)
         <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-mono-sm font-mono text-text-mid">
-            <span>{{ $starterAway ?? '—' }}</span>
+            <span>{{ $starterAway ?? '-' }}</span>
             @if($starterAwayHand)
                 <span class="inline-flex items-center px-1.5 rounded-r7 border border-border-soft text-nano font-semibold
                     {{ $starterAwayHand === 'L' ? 'text-red border-red/30 bg-red/10' : 'text-text-mid border-border-soft bg-slate-mid/60' }}">
@@ -68,7 +68,7 @@
                 </span>
             @endif
             <span class="text-text-dim">vs</span>
-            <span>{{ $starterHome ?? '—' }}</span>
+            <span>{{ $starterHome ?? '-' }}</span>
             @if($starterHomeHand)
                 <span class="inline-flex items-center px-1.5 rounded-r7 border border-border-soft text-nano font-semibold
                     {{ $starterHomeHand === 'L' ? 'text-red border-red/30 bg-red/10' : 'text-text-mid border-border-soft bg-slate-mid/60' }}">

@@ -12,7 +12,7 @@
 <div class="sticky top-0 z-30 -mx-6 px-6 py-3 bg-canvas/85 backdrop-blur border-b border-border-soft">
     <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
 
-        {{-- Sport tabs — MLB + NFL are wired; NBA is still stubbed. --}}
+        {{-- Sport tabs, MLB + NFL are wired; NBA is still stubbed. --}}
         <div class="flex items-center gap-1.5">
             <button
                 type="button"
@@ -82,7 +82,7 @@
                 </span>
             </label>
 
-            {{-- Sort dropdown — labels swap per sport but option values stay
+            {{-- Sort dropdown, labels swap per sport but option values stay
                  stable so the Livewire wire model remains a single string. --}}
             <label class="flex items-center gap-2">
                 <span class="text-nano uppercase tracking-widest text-text-mid shrink-0">Sort</span>
@@ -96,16 +96,16 @@
                     <option value="score">Score (high &rarr; low)</option>
                     @if($sport === 'NFL')
                         <option value="recentHr">Recent TDs (high &rarr; low)</option>
-                        <option value="splitOps" title="Opponent's defensive rank vs this position — worst defenses first">Opponent D rank (worst &rarr; best)</option>
+                        <option value="splitOps" title="Opponent's defensive rank vs this position, worst defenses first">Opponent D rank (worst &rarr; best)</option>
                     @elseif($sport === 'NHL')
                         <option value="recentHr">Recent Goals (high &rarr; low)</option>
-                        <option value="splitOps" title="Shots per game — higher means more goal-scoring volume">Shots per game (high &rarr; low)</option>
+                        <option value="splitOps" title="Shots per game, higher means more goal-scoring volume">Shots per game (high &rarr; low)</option>
                     @elseif($sport === 'NBA')
                         <option value="recentHr">Recent First Baskets (high &rarr; low)</option>
-                        <option value="splitOps" title="Usage rate — higher means more possessions owned">Usage rate (high &rarr; low)</option>
+                        <option value="splitOps" title="Usage rate, higher means more possessions owned">Usage rate (high &rarr; low)</option>
                     @else
                         <option value="recentHr">Recent HRs (high &rarr; low)</option>
-                        <option value="splitOps" title="On-base Plus Slugging (OPS) vs the opposing pitcher's hand — higher is better">Batter OPS split (high &rarr; low)</option>
+                        <option value="splitOps" title="On-base Plus Slugging (OPS) vs the opposing pitcher's hand, higher is better">Batter OPS split (high &rarr; low)</option>
                     @endif
                 </select>
             </label>

@@ -2,10 +2,10 @@
     'item'        => [],   // slate player row (see TodaySlateService docblock + Agent 1 hrScore)
     'game'        => [],   // enclosing game context (starter_away, starter_away_mlb_id, etc.)
     'itemIndex'   => 0,    // stable index used to key the ANALYSIS drawer (Agent 3)
-    'sport'       => 'MLB',// sport code — needed to key the watchlist set
+    'sport'       => 'MLB',// sport code, needed to key the watchlist set
     'watchedKeys' => [],   // array<"SPORT|player_name"> of today's starred picks
-    'gameIndex'   => null, // optional — game index for toggleWatch
-    'playerIndex' => null, // optional — post-filter player index within the game
+    'gameIndex'   => null, // optional, game index for toggleWatch
+    'playerIndex' => null, // optional, post-filter player index within the game
 ])
 
 @php
@@ -18,7 +18,7 @@
     $headshot = MlbAssets::headshot(is_numeric($mlbId) ? (int) $mlbId : null);
     $initials = MlbAssets::initials($name);
 
-    // Agent 1's HrScore payload — may not exist yet during rollout. Handle
+    // Agent 1's HrScore payload, may not exist yet during rollout. Handle
     // both shapes so the card renders correctly against the current slate.
     $hr        = $item['hrScore'] ?? [];
     $score     = $hr['score']       ?? null;
@@ -75,7 +75,7 @@
     //     show the green LOCKED pill with the batting-order slot.
     //   · lineup_confirmed on the enclosing game is true but lineup_spot
     //     is null → the clubhouse posted a lineup and this hitter is NOT
-    //     in it (defense-in-depth — filterToLineup should already have
+    //     in it (defense-in-depth, filterToLineup should already have
     //     dropped them). Show the amber warning pill so a stale card
     //     never lies about a benched hitter.
     //   · lineup_confirmed is false → lineup not posted yet; no pill,
@@ -94,16 +94,16 @@
         default => null,
     };
 
-    // Rank chip — set by Today::topPicks on podium cards; null in
+    // Rank chip, set by Today::topPicks on podium cards; null in
     // game-grouped rendering.
     $rank = $item['_rank'] ?? null;
 
     // --- DUE and CHEAT CODE (same shape as td-pick-card) ---
     //
     // DUE = hot bat, ordinary score. Proxies:
-    //   * recentHr (HRs in last 10 games) ≥ 2 — bat is finding it
-    //   * OR splitOps > 0.900 — crushing the platoon
-    //   AND score in the target/watch band (40-69) — market not
+    //   * recentHr (HRs in last 10 games) ≥ 2, bat is finding it
+    //   * OR splitOps > 0.900, crushing the platoon
+    //   AND score in the target/watch band (40-69), market not
     //   catching the run yet.
     $isDue = is_numeric($score)
         && $score >= 40 && $score < 70
@@ -137,7 +137,7 @@
     {{-- Row 1: rank | headshot | identity | medal ------------------------- --}}
     <div class="flex items-start gap-3">
 
-        {{-- Big rank digit — podium context only. Anchors the row so the
+        {{-- Big rank digit, podium context only. Anchors the row so the
              leaderboard reads like a scoreboard rather than a list. --}}
         @if(is_numeric($rank))
             <div class="shrink-0 w-10 text-center pt-1" aria-hidden="true">
@@ -181,7 +181,7 @@
                             {{ $team }}@if($position) · {{ $position }}@endif
                         </span>
 
-                        {{-- Confirmed lineup badge — see phpblock above for state matrix. --}}
+                        {{-- Confirmed lineup badge, see phpblock above for state matrix. --}}
                         @if(is_numeric($lineupSpotConfirmed))
                             <span
                                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
@@ -209,7 +209,7 @@
                         {{-- Vegas implied-run-total chip. Only shows when the
                              book has posted a line for this game. Hot (≥5.5)
                              green; warm (4.5-5.5) amber; cool (<4.5) dim
-                             slate. Anchors the whole pick — a good hitter on
+                             slate. Anchors the whole pick, a good hitter on
                              a 3.5-implied team is worse EV than an average
                              hitter on a 6.5-implied team. --}}
                         @if(is_numeric($teamImplied) && $impliedChip !== null)
@@ -218,27 +218,27 @@
                                        text-nano font-semibold uppercase tracking-widest
                                        border {{ $impliedChip }}"
                                 aria-label="Team implied run total {{ number_format((float) $teamImplied, 1) }}"
-                                title="Vegas implied runs — {{ strtoupper($impliedTier) }} spot"
+                                title="Vegas implied runs, {{ strtoupper($impliedTier) }} spot"
                             >
                                 <span aria-hidden="true">&#x25B2;</span>
                                 <span>{{ number_format((float) $teamImplied, 1) }} imp</span>
                             </span>
                         @endif
 
-                        {{-- DUE — hot bat that hasn't scored elite yet. --}}
+                        {{-- DUE, hot bat that hasn't scored elite yet. --}}
                         @if($isDue)
                             <span
                                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                        text-nano font-semibold uppercase tracking-widest
                                        bg-amber/15 text-amber border border-amber/40"
                                 aria-label="Bat is hot but score has not caught up"
-                                title="Recent HR ≥ 2 or split OPS ≥ .900 with target/watch score — market may lag"
+                                title="Recent HR ≥ 2 or split OPS ≥ .900 with target/watch score, market may lag"
                             >
                                 DUE
                             </span>
                         @endif
 
-                        {{-- CHEAT CODE — elite + hot vegas (+2 layers a
+                        {{-- CHEAT CODE, elite + hot vegas (+2 layers a
                              homer-prone pitcher on top). --}}
                         @if($cheatCode !== null)
                             <span
@@ -350,7 +350,7 @@
     {{-- Fair-odds strip. Turns "78 elite" into a concrete "this is what
          you need to beat" number: model probability from the score, then
          the fair American odds a book would set at that probability. Not
-         a live book pull (we don't have a paid feed) — an internally
+         a live book pull (we don't have a paid feed), an internally
          calibrated line the bettor uses to shop books. --}}
     @if(is_numeric($score))
         @php
@@ -372,7 +372,7 @@
          PickHistoricalRateService on the top-8 ranked picks per sport
          whose (tier, rank-bucket) profile has ≥10 graded SlateSnapshot
          samples in the last 60 days. Silently absent on new sports /
-         thin profiles — "no sample" is honest, "0% hit" would lie. --}}
+         thin profiles, "no sample" is honest, "0% hit" would lie. --}}
     @if (! empty($item['historical_rate']))
         @php
             $hr      = $item['historical_rate'];
@@ -391,7 +391,7 @@
         </div>
     @endif
 
-    {{-- The Read — two-line templated commentary. Only populated on
+    {{-- The Read, two-line templated commentary. Only populated on
          the top-5 picks per sport; silently absent elsewhere. --}}
     @if (! empty($item['read']))
         <div class="mt-2 flex flex-col gap-1 text-nano text-text-mid italic px-1" aria-label="Daily read">
@@ -435,7 +435,7 @@
         </button>
 
         <div class="flex items-center gap-2">
-            {{-- Watchlist star — one-click save to /watchlist. Filled green
+            {{-- Watchlist star, one-click save to /watchlist. Filled green
                  when the pick is on today's watchlist, outline otherwise.
                  Defensively falls back to the outline state when the
                  parent view hasn't passed `gameIndex` / `playerIndex`

@@ -5,22 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="color-scheme" content="dark">
-<title>{{ config('app.name', 'ScoutEdge') }} — You saw it before the numbers did.</title>
+<title>{{ config('app.name', 'ScoutEdge') }} · You saw it before the numbers did.</title>
 
 {{-- SEO + share-preview metadata (kept from prior version). --}}
-<meta name="description" content="ScoutEdge is a personal scouting log for sports bettors — file reads, watch the window close, and prove the edge with a hit rate that has to survive every miss.">
+<meta name="description" content="ScoutEdge is a personal scouting log for sports bettors, file reads, watch the window close, and prove the edge with a hit rate that has to survive every miss.">
 <link rel="canonical" href="{{ url('/') }}">
 
 <meta property="og:type"        content="website">
-<meta property="og:title"       content="ScoutEdge — The Scouting Log">
-<meta property="og:description" content="You saw it before the numbers did. File a read in thirty seconds. Let the window close. Find out — with every miss counted — whether your eye is actually worth money.">
+<meta property="og:title"       content="ScoutEdge · The Scouting Log">
+<meta property="og:description" content="You saw it before the numbers did. File a read in thirty seconds. Let the window close. Find out, with every miss counted, whether your eye is actually worth money.">
 <meta property="og:url"         content="{{ url('/') }}">
 <meta property="og:image"       content="{{ asset('images/scoutedge-logo.webp') }}">
 <meta property="og:site_name"   content="ScoutEdge">
 
 <meta name="twitter:card"        content="summary_large_image">
-<meta name="twitter:title"       content="ScoutEdge — The Scouting Log">
-<meta name="twitter:description" content="You saw it before the numbers did. File a read in thirty seconds — with every miss counted.">
+<meta name="twitter:title"       content="ScoutEdge · The Scouting Log">
+<meta name="twitter:description" content="You saw it before the numbers did. File a read in thirty seconds, with every miss counted.">
 <meta name="twitter:image"       content="{{ asset('images/scoutedge-logo.webp') }}">
 
 <meta name="theme-color" content="#05070E">
@@ -100,9 +100,9 @@ h1.hl .ln>span{display:inline-block;transform:translateY(105%);transition:transf
 .hero-actions{margin-top:40px;display:flex;align-items:center;gap:28px;flex-wrap:wrap}
 .tlink{color:var(--text);font-size:15px;display:inline-flex;gap:8px;align-items:center;border-bottom:1px solid var(--line-2);padding-bottom:3px}
 .tlink:hover{color:var(--green);border-color:var(--green)}
-.facts{margin-top:56px;display:flex;gap:32px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--text-dim);letter-spacing:.02em}
+.facts{margin-top:56px;display:flex;gap:28px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--text-dim);letter-spacing:.02em}
 .facts span{display:flex;align-items:center;gap:8px}
-.facts span::before{content:"";width:14px;height:1px;background:var(--text-dim)}
+.facts span+span::before{content:"·";color:var(--text-dim);opacity:.6}
 @media(max-width:980px){.hero{padding:120px 0 60px}.hero-grid{grid-template-columns:1fr;gap:56px}}
 
 .stack{position:relative;max-width:420px;margin-left:auto;width:100%}
@@ -394,14 +394,14 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <body>
 
 @php
-    // Invite-only gating — subscriber sign-up is off by default. When
+    // Invite-only gating, subscriber sign-up is off by default. When
     // invite_required is true (default) every "Start free / Get the picks"
     // CTA points at /login instead of /register, and the price row is
     // hidden or softened. Once subscriber access opens, flipping the
     // env flag lights the whole surface up.
     $inviteOnly = (bool) config('scoutedge.invite_required', true);
     $primaryCtaHref = auth()->check() ? url('/dashboard') : ($inviteOnly ? route('login') : route('register'));
-    $primaryCtaLabel = auth()->check() ? 'Enter the terminal' : ($inviteOnly ? "Log in" : "Start logging — it's free");
+    $primaryCtaLabel = auth()->check() ? 'Enter the terminal' : ($inviteOnly ? "Log in" : "Start logging, it's free");
 @endphp
 
 {{-- Logo mark is the real ScoutEdge webp used across the rest of the
@@ -437,12 +437,12 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   <div class="wrap" style="width:100%">
     <div class="hero-grid">
       <div>
-        <div class="kicker"><span class="d"></span>New — verdict reminders on iPhone</div>
+        <div class="kicker"><span class="d"></span>New, verdict reminders on iPhone</div>
         <h1 class="hl">
           <span class="ln"><span style="--d:.05s"><span class="mark">Call it.<svg viewBox="0 0 300 30" preserveAspectRatio="none"><path d="M4 20 C 60 8, 140 6, 296 14 M 30 26 C 110 18, 200 18, 280 22"/></svg></span></span></span>
           <span class="ln"><span style="--d:.15s">Prove it.</span></span>
         </h1>
-        <p class="hero-sub rv" style="--d:.5s"><b>Write down what you saw in the game — in your own words.</b> ScoutEdge turns it into a flag, watches the window close, and keeps a record that counts every miss.</p>
+        <p class="hero-sub rv" style="--d:.5s"><b>Write down what you saw in the game, in your own words.</b> ScoutEdge turns it into a flag, watches the window close, and keeps a record that counts every miss.</p>
         <div class="hero-actions rv" style="--d:.6s">
           <a href="{{ $primaryCtaHref }}" class="btn btn-g">{{ $primaryCtaLabel }} <span class="ar">→</span></a>
           <a href="#how" class="tlink">Watch the demo <span class="mono" style="font-size:11px;color:var(--text-dim);margin-left:4px">1:04</span></a>
@@ -499,7 +499,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   <div class="wrap">
     <div class="shead">
       <div><span class="idx rv">(01) Filing</span><h2 class="h rv">Write it like you text it. <span class="mut">ScoutEdge knows what you mean.</span></h2></div>
-      <p class="rv" style="--d:.1s"><span style="color:var(--text)">Type the read the way you'd text a friend.</span> ScoutEdge picks out the player, the market and the window — and asks once if anything's unclear. Nothing is filed until you press <span class="mono" style="color:var(--text)">↵</span>.</p>
+      <p class="rv" style="--d:.1s"><span style="color:var(--text)">Type the read the way you'd text a friend.</span> ScoutEdge picks out the player, the market and the window, and asks once if anything's unclear. Nothing is filed until you press <span class="mono" style="color:var(--text)">↵</span>.</p>
     </div>
     <div class="how">
       <div class="phone-col">
@@ -559,10 +559,10 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         </div></div>
       </div>
       <div class="steps">
-        <div class="step on" data-s="0"><div class="no">01 — Observe</div><h3>You watch the game.</h3><p>A swing gets shorter. A guard starts attacking the drop. Not a stat line — a read. The kind of thing the box score catches three games late.</p><div class="meta">Eyes only. No model required.</div></div>
-        <div class="step" data-s="1"><div class="no">02 — Log</div><h3>File it in thirty seconds.</h3><p>Player, what you saw, how sure you are, and how long it has to prove out. One thumb, no spreadsheet, live the moment you tap file.</p><div class="meta">4 fields · 1 tap · timestamped</div></div>
-        <div class="step" data-s="2"><div class="no">03 — Verdict</div><h3>The window closes. You call it.</h3><p>Hit or miss. No "kind of," no "it was close." Let a flag expire without a call and it counts as a miss — the same way your sportsbook would score it.</p><div class="meta">Silence = miss</div></div>
-        <div class="step" data-s="3"><div class="no">04 — Proof</div><h3>The record builds itself.</h3><p>Hit rate by tier, by sport, by window. If your eye has an edge, the number will say so. If it doesn't, it'll say that too — and that's worth knowing before you bet.</p><div class="meta">Recomputed on every load</div></div>
+        <div class="step on" data-s="0"><div class="no">01 Observe</div><h3>You watch the game.</h3><p>A swing gets shorter. A guard starts attacking the drop. Not a stat line, a read. The kind of thing the box score catches three games late.</p><div class="meta">Eyes only. No model required.</div></div>
+        <div class="step" data-s="1"><div class="no">02 Log</div><h3>File it in thirty seconds.</h3><p>Player, what you saw, how sure you are, and how long it has to prove out. One thumb, no spreadsheet, live the moment you tap file.</p><div class="meta">4 fields · 1 tap · timestamped</div></div>
+        <div class="step" data-s="2"><div class="no">03 Verdict</div><h3>The window closes. You call it.</h3><p>Hit or miss. No "kind of," no "it was close." Let a flag expire without a call and it counts as a miss, the same way your sportsbook would score it.</p><div class="meta">Silence = miss</div></div>
+        <div class="step" data-s="3"><div class="no">04 Proof</div><h3>The record builds itself.</h3><p>Hit rate by tier, by sport, by window. If your eye has an edge, the number will say so. If it doesn't, it'll say that too, and that's worth knowing before you bet.</p><div class="meta">Recomputed on every load</div></div>
       </div>
     </div>
   </div>
@@ -614,7 +614,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <div class="body">
           <div class="pname">Yordan Alvarez</div>
           <div class="pmkt">HOU · 2+ Total Bases</div>
-          <p class="pquote">"Squaring up the high heater again — barreled 3 of his last 5."</p>
+          <p class="pquote">"Squaring up the high heater again, barreled 3 of his last 5."</p>
           <div class="pfoot"><span>Opened +180 · Closed +145</span><b>CLV +4.1%</b></div>
         </div>
       </div>
@@ -628,7 +628,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <div class="body">
           <div class="pname">Shai Gilgeous-Alexander</div>
           <div class="pmkt">OKC · 30+ Points</div>
-          <p class="pquote">"Attacking the drop every rep — this coverage is a buffet."</p>
+          <p class="pquote">"Attacking the drop every rep, this coverage is a buffet."</p>
           <div class="pfoot"><span>Opened +240 · Closed +190</span><b>CLV +5.2%</b></div>
         </div>
       </div>
@@ -642,7 +642,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <div class="body">
           <div class="pname">Bijan Robinson</div>
           <div class="pmkt">ATL · Anytime TD</div>
-          <p class="pquote">"Goal-line touches trending up — a TD to a lead back in each of the last three."</p>
+          <p class="pquote">"Goal-line touches trending up, a TD to a lead back in each of the last three."</p>
           <div class="pfoot"><span>Opened +115 · Closed −130</span><b>CLV +11.5%</b></div>
         </div>
       </div>
@@ -656,7 +656,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <div class="body">
           <div class="pname">Jack Eichel</div>
           <div class="pmkt">VGK · Anytime Goal</div>
-          <p class="pquote">"PP1 QB with elite shot volume — biggest road favorite on the slate."</p>
+          <p class="pquote">"PP1 QB with elite shot volume, biggest road favorite on the slate."</p>
           <div class="pfoot"><span>Opened −115 · Closed −145</span><b>CLV +6.8%</b></div>
         </div>
       </div>
@@ -673,7 +673,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
     </div>
     <div class="quotes-grid">
       <div class="quote rv">
-        <p>"Thought I was running +EV on NBA player props. Logged every read for sixty days. I was 19%. The log didn't argue with me — it just showed me the receipts."</p>
+        <p>"Thought I was running +EV on NBA player props. Logged every read for sixty days. I was 19%. The log didn't argue with me, it just showed me the receipts."</p>
         <div class="q-foot">
           <div class="q-who">
             <div class="q-avi">MK</div>
@@ -683,7 +683,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         </div>
       </div>
       <div class="quote rv" style="--d:.08s">
-        <p>"I was convinced I had a hitter's-count read in MLB. Thirty flags in, I did — but only on righties. ScoutEdge found the split before I did. Now I only file the ones that matter."</p>
+        <p>"I was convinced I had a hitter's-count read in MLB. Thirty flags in, I did, but only on righties. ScoutEdge found the split before I did. Now I only file the ones that matter."</p>
         <div class="q-foot">
           <div class="q-who">
             <div class="q-avi">DP</div>
@@ -713,7 +713,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <span class="idx rv">(05) Picks</span>
         <h2 class="h rv">Picks that show<br><span class="mut">their receipts.</span></h2>
         <div class="plist rv" style="--d:.1s">
-          <div><span class="n">01</span><span>Every card ships with the read it came from — in plain words.</span></div>
+          <div><span class="n">01</span><span>Every card ships with the read it came from, in plain words.</span></div>
           <div><span class="n">02</span><span>The tier's real hit rate and sample size, right next to the odds.</span></div>
           <div><span class="n">03</span><span>Closing-line value tracked after the fact. Good or bad.</span></div>
         </div>
@@ -777,7 +777,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
           <li>Unlimited flags across MLB, NFL, NBA, NHL</li>
           <li>Verdict reminders on iPhone + email</li>
           <li>Rolling 60-day hit rate, by tier + sport</li>
-          <li>Permanent record — nothing gets deleted</li>
+          <li>Permanent record, nothing gets deleted</li>
         </ul>
         <a href="{{ $primaryCtaHref }}" class="btn btn-g plan-cta" style="align-self:flex-start">{{ $inviteOnly ? 'Log in' : 'Start logging free' }} <span class="ar">→</span></a>
       </div>
@@ -788,11 +788,11 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <div class="plan-amt">$29<small>/ month</small></div>
         <div class="plan-sub">The daily slate across every sport in season.</div>
         <ul>
-          <li>Daily pick card — top-rated plays per game</li>
+          <li>Daily pick card, top-rated plays per game</li>
           <li>Edge Board, Parlay Builder, Backtest</li>
           <li>Historical hit-rate badge on every pick</li>
           <li>Line-shopping across major books</li>
-          <li>Cancel anytime — no annual commitment</li>
+          <li>Cancel anytime, no annual commitment</li>
         </ul>
         <a href="{{ $primaryCtaHref }}" class="btn btn-g plan-cta" style="align-self:flex-start">{{ $inviteOnly ? 'Request access' : 'Get the picks' }} <span class="ar">→</span></a>
       </div>
@@ -808,7 +808,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
     <div class="faq-list">
       <details class="faq rv">
         <summary>Is ScoutEdge a sportsbook?<span class="plus"></span></summary>
-        <div class="ans">No. We don't take bets, hold funds, or move money. ScoutEdge is a scouting log — you file what you saw, we close the window and grade the verdict. You place bets wherever you already do.</div>
+        <div class="ans">No. We don't take bets, hold funds, or move money. ScoutEdge is a scouting log, you file what you saw, we close the window and grade the verdict. You place bets wherever you already do.</div>
       </details>
       <details class="faq rv">
         <summary>Which sports are covered?<span class="plus"></span></summary>
@@ -816,11 +816,11 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
       </details>
       <details class="faq rv">
         <summary>Can I cancel anytime?<span class="plus"></span></summary>
-        <div class="ans">Yes. The picks subscription is month-to-month — cancel from your account page and the next billing cycle stops. Your log and historical record stay yours either way.</div>
+        <div class="ans">Yes. The picks subscription is month-to-month, cancel from your account page and the next billing cycle stops. Your log and historical record stay yours either way.</div>
       </details>
       <details class="faq rv">
         <summary>What counts as a "miss"?<span class="plus"></span></summary>
-        <div class="ans">Any flag whose market condition didn't resolve in its favor before the window closed. Silence is a miss too — if you file a 2-day flag and never log a verdict, it's scored exactly as the market would score it.</div>
+        <div class="ans">Any flag whose market condition didn't resolve in its favor before the window closed. Silence is a miss too, if you file a 2-day flag and never log a verdict, it's scored exactly as the market would score it.</div>
       </details>
       <details class="faq rv">
         <summary>Can I delete a flag I'm embarrassed about?<span class="plus"></span></summary>
@@ -884,7 +884,7 @@ const th=T.map(t=>`<span>${t[0]} <span style="color:var(--text-dim)">${t[1]}</sp
 $('#tape').innerHTML=th+th;
 
 const F=[
- {n:'Yordan Alvarez',t:'HOU · DH · 2+ TOTAL BASES',s:'MLB',r:'Squaring up the high fastball again — barreled 3 of his last 5.',tier:0,win:1,v:'HIT',rec:'27.9%'},
+ {n:'Yordan Alvarez',t:'HOU · DH · 2+ TOTAL BASES',s:'MLB',r:'Squaring up the high fastball again, barreled 3 of his last 5.',tier:0,win:1,v:'HIT',rec:'27.9%'},
  {n:'Bijan Robinson',t:'ATL · RB · ANYTIME TD',s:'NFL',r:'Goal-line touches trending up. Rams D allowed a TD to a lead back in each of the last three.',tier:0,win:0,v:'HIT',rec:'28.4%'},
  {n:'Corbin Carroll',t:'ARI · RF · STOLEN BASE',s:'MLB',r:"His jumps are back, and this pitcher is slow to the plate. He goes.",tier:0,win:1,v:'HIT',rec:'27.9%'}
 ];

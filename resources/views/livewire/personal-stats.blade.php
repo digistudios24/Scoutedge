@@ -58,12 +58,12 @@
     $streakSport = $streak['sport'] ?? null;
 
     // --- Helper: format rate for split-grid values. --------------------
-    $fmtPct = fn (?float $r) => $r === null ? '—' : number_format($r * 100, 0) . '%';
+    $fmtPct = fn (?float $r) => $r === null ? '-' : number_format($r * 100, 0) . '%';
 @endphp
 
 <div>
     {{-- =============================================================
-         Header block — eyebrow + accent-italic title + segmented control.
+         Header block, eyebrow + accent-italic title + segmented control.
          Rendered inline (not via <x-slot name="header">) because the
          desktop layout composes its own top chrome; the page owns its
          own header row inside the main content column.
@@ -113,7 +113,7 @@
 
              Rudebets sells projections. ScoutEdge sells PROOF the user
              beats the close. This section is deliberately the top-of-page
-             block above "Where your edge actually is" — it's the single
+             block above "Where your edge actually is", it's the single
              number a sharp bettor looks at first.
 
              Reads BankrollTrendService (fail-soft, empty on any read
@@ -121,7 +121,7 @@
              onboarding empty state pointing the user at the Decided
              page's inline close-odds input.
 
-             Chart is handrolled inline SVG — two polylines (ROI green,
+             Chart is handrolled inline SVG, two polylines (ROI green,
              CLV amber), dotted zero reference, dual y-axis labels. No
              new JS dependency.
              ============================================================= --}}
@@ -136,7 +136,7 @@
             ];
             $trendReady  = $trendKpis['flags_with_clv'] >= \App\Services\Stats\BankrollTrendService::MIN_CLV_FLAGS;
 
-            // Chart geometry — SVG viewBox is a logical coord space; the
+            // Chart geometry, SVG viewBox is a logical coord space; the
             // outer wrapper handles responsive sizing via width:100%.
             $chartW   = 720;
             $chartH   = 220;
@@ -188,13 +188,13 @@
 
             $zeroY = $padT + $plotH / 2;
 
-            // X-axis endpoint labels — human dates.
+            // X-axis endpoint labels, human dates.
             $firstDate = $trendPoints[0]['date']            ?? null;
             $lastDate  = $trendPoints[$n - 1]['date'] ?? null;
             $firstLbl  = $firstDate ? \Illuminate\Support\Carbon::parse($firstDate)->isoFormat('MMM D') : '';
             $lastLbl   = $lastDate  ? \Illuminate\Support\Carbon::parse($lastDate)->isoFormat('MMM D')  : '';
 
-            // Verdict copy — plain-language takeaway driven by avg CLV.
+            // Verdict copy, plain-language takeaway driven by avg CLV.
             $avgClv  = $trendKpis['avg_clv'];
             if ($avgClv === null) {
                 $verdict = null;
@@ -207,10 +207,10 @@
             }
 
             $roiKpi = $trendKpis['current_roi'];
-            $roiKpiStr = $roiKpi === null ? '—' : ($roiKpi >= 0 ? '+' : '') . number_format($roiKpi, 1) . '%';
+            $roiKpiStr = $roiKpi === null ? '-' : ($roiKpi >= 0 ? '+' : '') . number_format($roiKpi, 1) . '%';
             $roiKpiColor = $roiKpi === null ? 'text-mid' : ($roiKpi >= 0 ? 'green' : 'red');
 
-            $clvKpiStr = $avgClv === null ? '—' : ($avgClv >= 0 ? '+' : '') . number_format($avgClv, 2) . '%';
+            $clvKpiStr = $avgClv === null ? '-' : ($avgClv >= 0 ? '+' : '') . number_format($avgClv, 2) . '%';
             $clvKpiColor = $avgClv === null ? 'text-mid' : ($avgClv >= 0 ? 'green' : 'red');
         @endphp
 
@@ -315,7 +315,7 @@
                                       stroke-linejoin="round" stroke-linecap="round" />
                         @endif
 
-                        {{-- CLV polyline (may be a subset of points — fine, SVG draws what it has) --}}
+                        {{-- CLV polyline (may be a subset of points, fine, SVG draws what it has) --}}
                         @if ($clvPoly !== '')
                             <polyline points="{{ $clvPoly }}" fill="none" stroke="#FFB547" stroke-width="2"
                                       stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="0" opacity="0.9" />
@@ -376,7 +376,7 @@
                 label="Trend"
                 meta="7-day rolling"
                 :emptyState="! $enough"
-                :emptyCopy="'Data building — ' . (int) $totals['decided'] . ' of 10 flags decided.'"
+                :emptyCopy="'Data building, ' . (int) $totals['decided'] . ' of 10 flags decided.'"
             />
         </div>
 
@@ -412,7 +412,7 @@
 
                         <div class="text-right">
                             @if ($rate === null)
-                                <span class="font-mono text-[14px] font-semibold text-[#4D5568]">—</span>
+                                <span class="font-mono text-[14px] font-semibold text-[#4D5568]">, </span>
                             @else
                                 <span
                                     class="font-mono text-[14px] font-semibold"
@@ -461,7 +461,7 @@
                                     {{ $row['label'] }}
                                 </span>
                                 @if ($rate === null)
-                                    <span class="font-mono text-[13px] font-semibold text-[#4D5568]">—</span>
+                                    <span class="font-mono text-[13px] font-semibold text-[#4D5568]">, </span>
                                 @else
                                     <span
                                         class="font-mono text-[13px] font-semibold"
@@ -475,7 +475,7 @@
             @endforeach
         </section>
 
-        {{-- Bankroll tile — running units P&L over the range. Reads null-
+        {{-- Bankroll tile, running units P&L over the range. Reads null-
              safe: flags without a staked amount are excluded from the
              denominator so historical un-staked flags don't skew the
              number. --}}
@@ -529,7 +529,7 @@
 
                 <div class="text-right shrink-0">
                     @if ($avgClv === null)
-                        <span class="font-mono text-[22px] font-semibold text-[#4D5568]">—</span>
+                        <span class="font-mono text-[22px] font-semibold text-[#4D5568]">, </span>
                     @else
                         @php
                             $clvPositive = $avgClv >= 0;
@@ -637,7 +637,7 @@
              player, same for everyone). ScoutEdge mines THIS user's log
              for which 2-3 factor COMBINATIONS they personally hit on and
              which ones they personally fade. A projection-based rival
-             structurally cannot copy it — they have no user log.
+             structurally cannot copy it, they have no user log.
 
              Combos never cross sports; min sample 5; top-5 each side.
              Hidden when neither side has qualifying combos (early-log
@@ -650,7 +650,7 @@
             $coldPatterns = $patterns['cold'] ?? [];
             $hasPatterns  = $hotPatterns !== [] || $coldPatterns !== [];
 
-            // Sport chip colors — mirror the existing /today sport
+            // Sport chip colors, mirror the existing /today sport
             // palette so the chip reads consistently with every other
             // sport badge in the app.
             $sportChip = [
@@ -672,7 +672,7 @@
 
         @if($hasPatterns)
             <section class="mt-6 rounded-r14 border border-border-soft bg-slate/50 p-5"
-                     aria-label="My patterns — factor combo hit rates">
+                     aria-label="My patterns, factor combo hit rates">
                 {{-- Header --}}
                 <div class="mb-4">
                     <div class="font-mono text-[10px] text-text-dim tracking-[0.16em] uppercase">
@@ -683,7 +683,7 @@
                     </h2>
                     <p class="mt-1 text-meta text-text-mid max-w-lg">
                         Factor combos from your logged flags, {{ $range }} days.
-                        {{ \App\Services\Patterns\PatternMiningService::MIN_SAMPLE }}-flag minimum per combo — anything less is noise.
+                        {{ \App\Services\Patterns\PatternMiningService::MIN_SAMPLE }}-flag minimum per combo, anything less is noise.
                     </p>
                 </div>
 
@@ -749,23 +749,23 @@
             </section>
         @else
             <section class="mt-6 rounded-r14 border border-dashed border-border-soft bg-slate/30 p-5 text-center"
-                     aria-label="My patterns — not enough data yet">
+                     aria-label="My patterns, not enough data yet">
                 <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase">
                     The Scouting Log · Patterns
                 </div>
                 <p class="mt-2 text-meta text-text-mid max-w-md mx-auto">
-                    Not enough patterns yet — this sharpens as you log more flags.
+                    Not enough patterns yet, this sharpens as you log more flags.
                 </p>
             </section>
         @endif
 
         {{-- ===================================================================
-             ENGINE CALIBRATION — a separate proof surface, SIBLING to the CLV +
+             ENGINE CALIBRATION, a separate proof surface, SIBLING to the CLV +
              Streak row above (not a child of that grid, which caused a squashed
              half-width render at md+). The blocks above measure how the OWNER
              is doing (Flags they logged). This block measures how the /today
              ENGINE is doing (top-8 podium picks + automatic HR/TD grading via
-             slate_snapshots). Both are needed — a hot bettor doesn't validate
+             slate_snapshots). Both are needed, a hot bettor doesn't validate
              a broken formula, and a broken formula doesn't invalidate a hot
              bettor.
              =================================================================== --}}
@@ -806,7 +806,7 @@
                         </h2>
                         <p class="mt-1 text-meta text-text-mid max-w-md">
                             How often the /today podium's own picks actually score. Reads graded
-                            snapshots — independent of your logged flags. Last {{ $range }} days.
+                            snapshots, independent of your logged flags. Last {{ $range }} days.
                         </p>
                     </div>
 
@@ -831,7 +831,7 @@
                     <div>
                         <div class="text-nano uppercase tracking-widest text-text-dim">Overall Strike Rate</div>
                         <div class="mt-1 font-mono text-[26px] font-semibold {{ ($eng['rate'] ?? 0) >= 0.30 ? 'text-green' : 'text-text' }}" style="letter-spacing:-0.02em;">
-                            {{ $engRatePct !== null ? $engRatePct.'%' : '—' }}
+                            {{ $engRatePct !== null ? $engRatePct.'%' : '-' }}
                         </div>
                     </div>
                     <div class="text-meta text-text-dim">
@@ -866,7 +866,7 @@
                                         @if($b['rate'] !== null)
                                             {{ number_format($b['rate'] * 100, 0) }}%
                                         @else
-                                            —
+                                           ,
                                         @endif
                                     </span>
                                     <span class="font-mono text-nano text-text-dim w-8 text-right">{{ $b['sample'] }}</span>
@@ -899,7 +899,7 @@
                                         @if($b['rate'] !== null)
                                             {{ number_format($b['rate'] * 100, 0) }}%
                                         @else
-                                            —
+                                           ,
                                         @endif
                                     </span>
                                     <span class="font-mono text-nano text-text-dim w-8 text-right">{{ $b['sample'] }}</span>
@@ -927,7 +927,7 @@
                                         @if($b['rate'] !== null)
                                             {{ number_format($b['rate'] * 100, 0) }}%
                                         @else
-                                            —
+                                           ,
                                         @endif
                                     </span>
                                     <span class="font-mono text-nano text-text-dim w-8 text-right">{{ $b['sample'] }}</span>
@@ -940,7 +940,7 @@
                 {{-- Sample-size note --}}
                 @if($eng['sample'] < $minSample)
                     <div class="mt-4 text-nano uppercase tracking-widest text-text-dim">
-                        Buckets show — until at least {{ $minSample }} graded picks land. Snapshots start
+                        Buckets show, until at least {{ $minSample }} graded picks land. Snapshots start
                         after 23:30 ET nightly.
                     </div>
                 @endif

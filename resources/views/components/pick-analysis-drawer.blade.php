@@ -1,11 +1,11 @@
 @props([
-    'item' => [],   // one pick from Today::analyzingItem() — see docblock there.
+    'item' => [],   // one pick from Today::analyzingItem(), see docblock there.
 ])
 
 @php
     // ---------------------------------------------------------------------
     // Sport routing. The presence of `tdScore` on the item is the sole
-    // signal — NflTodaySlateService attaches it, TodaySlateService doesn't.
+    // signal, NflTodaySlateService attaches it, TodaySlateService doesn't.
     // If both are somehow present (defensive), prefer the one matching
     // the current Livewire sport prop when it's readable, else prefer
     // tdScore (the newer surface).
@@ -18,7 +18,7 @@
     $isNba   = $hasNba && ! $hasTd && ! $hasHr && ! $hasGoal;
     $isNfl   = $hasTd && ! $hasHr && ! $hasGoal && ! $hasNba;
     if ($hasTd && $hasHr) {
-        // Both present — resolve by pick position (NFL rows never have
+        // Both present, resolve by pick position (NFL rows never have
         // mlb_id, MLB rows always do).
         $isNfl = ! isset($item['mlb_id']);
     }
@@ -26,7 +26,7 @@
     // ---------------------------------------------------------------------
     // Normalise every field. The pick payload originates from the slate
     // service and rides through a Livewire computed, so shapes are
-    // dependable — but every read is guarded so a partial payload renders
+    // dependable, but every read is guarded so a partial payload renders
     // instead of exploding.
     // ---------------------------------------------------------------------
     $name     = (string) ($item['name'] ?? 'Unknown');
@@ -50,7 +50,7 @@
         }
         $initials = strtoupper(mb_substr($name, 0, 1));
     } elseif ($isNhl) {
-        // NHL headshot — slate service sets 'headshot'; fall back to the
+        // NHL headshot, slate service sets 'headshot'; fall back to the
         // NHL assets CDN mug URL when absent.
         $headshot = (string) ($item['headshot'] ?? '');
         if ($headshot === '' && $nhlIdInt !== null) {
@@ -77,17 +77,17 @@
     $medal     = $scoreDto['medal']     ?? null;
     $breakdown = is_array($scoreDto['breakdown'] ?? null) ? $scoreDto['breakdown'] : [];
 
-    // MLB-only fields — safely null when isNfl.
+    // MLB-only fields, safely null when isNfl.
     $recentHr   = $hr['recentHr']   ?? null;
     $splitOps   = $hr['splitOps']   ?? null;
     $pitcherTag = $hr['pitcherTag'] ?? 'NEUTRAL';
 
-    // NFL-only fields — safely null when ! isNfl.
+    // NFL-only fields, safely null when ! isNfl.
     $recentTd     = $td['recentTd']        ?? null;
     $oppDefRank   = $td['opponentDefRank'] ?? null;
     $defenseTag   = (string) ($td['defenseTag'] ?? 'NEUTRAL');
 
-    // NFL red-zone usage — see NflRedZoneProfile. Each field is nullable
+    // NFL red-zone usage, see NflRedZoneProfile. Each field is nullable
     // (rec-only skill player has no carry share; a rookie with <2 games
     // returns the whole block as nulls). The section only renders when
     // touches_per_game > 0, so a data-gap player looks the same as before.
@@ -139,7 +139,7 @@
         $arsenalKey     = 'starter_home_arsenal';
     }
 
-    // Weather + park — TodaySlateService doesn't currently ship these on
+    // Weather + park, TodaySlateService doesn't currently ship these on
     // the game payload, but we read them defensively so a follow-up that
     // adds them lights up the drawer without another edit here. The NFL
     // service ships a plain-text `weather_summary` string instead.
@@ -154,7 +154,7 @@
         : null;
     $parkName  = is_array($stadium) ? ($stadium['name'] ?? null) : null;
 
-    // Arsenal — attached by TodaySlateService::buildSlate. MLB-only. Read
+    // Arsenal, attached by TodaySlateService::buildSlate. MLB-only. Read
     // the correct starter's arsenal based on the batter's side of the game.
     $arsenal = is_array($game[$arsenalKey] ?? null) ? $game[$arsenalKey] : null;
     $arsenalPitches = is_array($arsenal['pitches'] ?? null) ? $arsenal['pitches'] : [];
@@ -235,7 +235,7 @@
 
     // Number formatting helpers.
     $fmtDelta = function ($delta): string {
-        if (! is_numeric($delta)) return '—';
+        if (! is_numeric($delta)) return '-';
         $v = (float) $delta;
         $sign = $v > 0 ? '+' : ($v < 0 ? '' : '');
         return $sign . (abs($v - (int) $v) < 0.05
@@ -243,7 +243,7 @@
             : number_format($v, 1));
     };
     $fmtRate = function ($v, int $decimals = 3): string {
-        if ($v === null || $v === '' || ! is_numeric($v)) return '—';
+        if ($v === null || $v === '' || ! is_numeric($v)) return '-';
         return number_format((float) $v, $decimals, '.', '');
     };
 @endphp
@@ -343,7 +343,7 @@
             </div>
         @endif
 
-        {{-- Matchup — NFL branch. Guarded by $isNfl so the MLB block below
+        {{-- Matchup, NFL branch. Guarded by $isNfl so the MLB block below
              renders whenever the pick isn't NFL. Split into TWO independent
              top-level @if blocks (rather than @if/@else) because Livewire's
              BLOCK-marker wrapping around a nested @if/@else pair breaks the
@@ -387,7 +387,7 @@
             </section>
         @endif
 
-        {{-- Opponent Defense · EPA — NFL. More analytically credible than
+        {{-- Opponent Defense · EPA, NFL. More analytically credible than
              the raw rank: EPA/play is the public-stat default for defense
              quality. Negative = good defense. Below the Matchup block,
              above Baseline Profile. Hidden entirely when the service
@@ -401,9 +401,9 @@
             $defEpaSource  = is_array($defEpa) ? (string) ($defEpa['source_label']    ?? '') : '';
             $defEpaIsProxy = $defEpaSource !== '' && str_starts_with(strtolower($defEpaSource), 'proxy');
 
-            // Signed EPA with 2dp — "+0.05" / "-0.08" / "0.00".
+            // Signed EPA with 2dp, "+0.05" / "-0.08" / "0.00".
             $fmtEpa = function ($v): string {
-                if (! is_numeric($v)) return '—';
+                if (! is_numeric($v)) return '-';
                 $n = (float) $v;
                 $sign = $n > 0 ? '+' : ($n < 0 ? '-' : '');
                 return $sign . number_format(abs($n), 2, '.', '');
@@ -416,7 +416,7 @@
                 default  => 'bg-slate-mid/60 text-text-mid border-border-soft',
             };
             $epaVerdict = match($defEpaTag) {
-                'EASY'   => 'Beatable spot — target the fade',
+                'EASY'   => 'Beatable spot, target the fade',
                 'TOUGH'  => 'Capped upside',
                 'BRUTAL' => 'Avoid unless you love the leverage',
                 'NEUTRAL' => 'Middle of the pack',
@@ -463,7 +463,7 @@
             </section>
         @endif
 
-        {{-- Matchup — NHL branch. --}}
+        {{-- Matchup, NHL branch. --}}
         @if($isNhl)
             @php
                 $nhlIsHome = (bool) ($item['is_home'] ?? false);
@@ -481,7 +481,7 @@
                 $shotsPg     = $goal['shotsPerGame'] ?? null;
                 $recentG     = $goal['recentGoals'] ?? null;
 
-                // xG — service surfaces three fields on the player row; only
+                // xG, service surfaces three fields on the player row; only
                 // render tiles when the sample is large enough to trust
                 // (>= 5 games) and both rate fields present.
                 $xgPerGame     = $item['xg_per_game']     ?? null;
@@ -490,7 +490,7 @@
                 $showXg = is_numeric($xgSampleGames) && (int) $xgSampleGames >= 5
                        && (is_numeric($xgPerGame) || is_numeric($xgPerShot));
 
-                // B2B — opposing goalie fatigue pill. Read the slate's
+                // B2B, opposing goalie fatigue pill. Read the slate's
                 // isBackToBack flag on the goalie block; null = unknown,
                 // only render the pill on an unambiguous true.
                 $goalieB2B = is_array($oppGoalie) ? ($oppGoalie['isBackToBack'] ?? null) : null;
@@ -527,7 +527,7 @@
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
                                         text-nano uppercase tracking-widest font-semibold
                                         bg-amber/15 text-amber border-amber/40"
-                                        title="Opposing goalie started yesterday — fatigued on back-to-back nights">
+                                        title="Opposing goalie started yesterday, fatigued on back-to-back nights">
                                         B2B
                                     </span>
                                 @endif
@@ -591,7 +591,7 @@
                 </section>
             @endif
 
-            {{-- Line Chemistry — NHL only. Rudebets projects skaters
+            {{-- Line Chemistry, NHL only. Rudebets projects skaters
                  independently; who they skate with largely drives their
                  anytime-goal upside. Null (defensemen, data gap, rookie
                  call-up with no shared sample) hides the whole section.
@@ -616,7 +616,7 @@
                     'ELITE'   => 'Top line in a scoring spot',
                     'STRONG'  => 'Positive scoring driver',
                     'NEUTRAL' => 'Average line output',
-                    'COLD'    => "Line hasn't produced lately — fade or wait",
+                    'COLD'    => "Line hasn't produced lately, fade or wait",
                     default   => null,
                 };
             @endphp
@@ -688,10 +688,10 @@
         @endif
 
         {{-- =====================================================================
-             NBA branch — minimal v1 analysis panel. First-basket + 20+ points
+             NBA branch, minimal v1 analysis panel. First-basket + 20+ points
              probabilities, starting-lineup pill, volume tiles, and the score
              breakdown. Depth sections (opponent DRtg, usage trends) ship in
-             a follow-up — rendering them now would be fiction, not analysis.
+             a follow-up, rendering them now would be fiction, not analysis.
              ===================================================================== --}}
         @if($isNba)
             @php
@@ -727,7 +727,7 @@
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
                                     text-nano uppercase tracking-widest font-semibold
                                     bg-green/15 text-green border-green/30"
-                                    title="Projected starter — top-5 by minutes-per-game on team">
+                                    title="Projected starter, top-5 by minutes-per-game on team">
                                     Starting lineup
                                 </span>
                             @endif
@@ -735,7 +735,7 @@
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border
                                     text-nano uppercase tracking-widest font-semibold
                                     bg-slate-mid/60 text-text-mid border-border-soft"
-                                    title="Vegas-implied pace proxy from total — ~100 is league avg">
+                                    title="Vegas-implied pace proxy from total, ~100 is league avg">
                                     Pace {{ number_format((float) $pace, 1) }}
                                 </span>
                             @endif
@@ -750,7 +750,7 @@
                     <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
                         Market Probabilities
                         <span class="ml-1 text-text-dim normal-case tracking-normal"
-                              title="First-basket probability is a usage-weighted proxy — we don't model the opening tip. 20+ Pts projects from minutes × PPG × role.">
+                              title="First-basket probability is a usage-weighted proxy, we don't model the opening tip. 20+ Pts projects from minutes × PPG × role.">
                             · proxy
                         </span>
                     </div>
@@ -822,7 +822,7 @@
             @endif
         @endif
 
-        {{-- Home Plate Umpire — MLB branch. Dark-shippable: the service
+        {{-- Home Plate Umpire, MLB branch. Dark-shippable: the service
              returns null when the `features.mlb_umpire_panel` flag is OFF,
              and the slate payload carries `umpire: null`, so this entire
              section vanishes until opening day flips the flag. Rendered
@@ -843,18 +843,18 @@
             };
             // Rate-shape helper: 0.246 → "24.6%".
             $fmtPct = function ($v): string {
-                if (! is_numeric($v)) return '—';
+                if (! is_numeric($v)) return '-';
                 return number_format(((float) $v) * 100.0, 1).'%';
             };
-            // Baseball rate — three decimals, no leading zero. ".292".
+            // Baseball rate, three decimals, no leading zero. ".292".
             $fmtBabip = function ($v): string {
-                if (! is_numeric($v)) return '—';
+                if (! is_numeric($v)) return '-';
                 $s = number_format((float) $v, 3, '.', '');
                 return ($s !== '' && $s[0] === '0') ? substr($s, 1) : $s;
             };
         @endphp
 
-        {{-- Matchup — MLB branch. --}}
+        {{-- Matchup, MLB branch. --}}
         @if(! $isNfl && ! $isNhl && ! $isNba)
             @if($oppPitcher || $awayTeam !== '' || $weather)
                 <section class="mb-4">
@@ -910,7 +910,7 @@
             @endif
         @endif
 
-        {{-- Home Plate Umpire — MLB branch. Gated by BOTH the config flag
+        {{-- Home Plate Umpire, MLB branch. Gated by BOTH the config flag
              AND a non-null DTO on the payload (defense-in-depth: a stale
              pre-v18 slate cache that lacks the key still renders cleanly).
              The three rate tiles echo season-level tendencies; the pill +
@@ -993,13 +993,13 @@
             </section>
         @endif
 
-        {{-- Pitcher arsenal (MLB only — NFL has no analogue with the
+        {{-- Pitcher arsenal (MLB only, NFL has no analogue with the
              current NflTodaySlateService payload; skip entirely for NFL). --}}
         @if(! $isNfl && ! $isNhl && ! $isNba && $arsenalPitches !== [])
             <section class="mb-4">
                 <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">
                     Pitcher Arsenal
-                    @if($oppPitcher) — {{ $oppPitcher }} @endif
+                    @if($oppPitcher), {{ $oppPitcher }} @endif
                 </div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 divide-y divide-border">
                     @foreach($arsenalPitches as $pitch)
@@ -1011,8 +1011,8 @@
                         <div class="flex items-center justify-between gap-2 px-3 py-2 text-meta">
                             <span class="text-text-strong truncate">{{ $pn }}</span>
                             <div class="flex items-center gap-4 shrink-0 font-mono text-text-mid">
-                                <span>{{ is_numeric($use) ? number_format((float) $use, 0) . '%' : '—' }}</span>
-                                <span>HR/9 {{ $hr9p === null ? '—' : number_format((float) $hr9p, 2) }}</span>
+                                <span>{{ is_numeric($use) ? number_format((float) $use, 0) . '%' : '-' }}</span>
+                                <span>HR/9 {{ $hr9p === null ? '-' : number_format((float) $hr9p, 2) }}</span>
                             </div>
                         </div>
                     @endforeach
@@ -1020,12 +1020,12 @@
             </section>
         @endif
 
-        {{-- Usage Trend — NFL. Two mini horizontal bars (snap share, target
+        {{-- Usage Trend, NFL. Two mini horizontal bars (snap share, target
              share) with a trend arrow comparing the rolling L3 average
              against the season baseline. Snap share is the strongest
              single predictor of prop opportunity; target share tells us
              how much of the passing pie the player actually sees. Both
-             fields are proxies derived from the gamelog — see
+             fields are proxies derived from the gamelog, see
              NflUsageTrendService for the data-honesty caveats.
 
              The section only renders when the service returned a usable
@@ -1041,7 +1041,7 @@
             $usageGames     = is_array($usageTrend) ? ($usageTrend['games_sample']       ?? null) : null;
 
             // Trend arrow helper: >= +2pp = up, <= -2pp = down, else flat.
-            // 2 percentage points is the smallest shift worth flagging —
+            // 2 percentage points is the smallest shift worth flagging,
             // tighter and the arrow flips on normal week-to-week noise.
             $usageArrow = function ($recent, $base): array {
                 if (! is_numeric($recent) || ! is_numeric($base)) {
@@ -1116,12 +1116,12 @@
             </section>
         @endif
 
-        {{-- Recent form — NFL branch. Two flat @if statements instead of
+        {{-- Recent form, NFL branch. Two flat @if statements instead of
              an @if/@else pair so Livewire's blade compiler doesn't split
              the matching PHP if/else across marker-wrapped scopes. --}}
         @if($isNfl && $recentTd !== null)
             <section class="mb-4">
-                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form — Last 3 Games</div>
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form, Last 3 Games</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3">
                     <div class="flex items-baseline gap-4 font-mono">
                         <div>
@@ -1133,7 +1133,7 @@
             </section>
         @endif
 
-        {{-- Baseline Profile — NFL. Five progress bars turn the numbers we
+        {{-- Baseline Profile, NFL. Five progress bars turn the numbers we
              already fetch into a Venom-style at-a-glance snapshot. Each
              bar scales to a "reasonable" elite ceiling so filled = strong
              signal. Rows drop out when their underlying metric is null,
@@ -1153,7 +1153,7 @@
                     'label' => 'TD Score',
                     'value' => (int) $tdScoreVal.' / 100',
                     'fill'  => max(0.02, min(1.0, (int) $tdScoreVal / 100)),
-                    'hint'  => 'Composite grade — position, matchup, role, form',
+                    'hint'  => 'Composite grade, position, matchup, role, form',
                 ];
             }
             if (is_numeric($rzTouches)) {
@@ -1169,7 +1169,7 @@
                     'label' => 'RZ Target Share',
                     'value' => number_format((float) $rzTargets, 1).' tgt/g',
                     'fill'  => max(0.02, min(1.0, (float) $rzTargets / 3.0)),
-                    'hint'  => 'Targets inside the 20 — passing-game red-zone role',
+                    'hint'  => 'Targets inside the 20, passing-game red-zone role',
                 ];
             }
             if (is_numeric($rzCarries)) {
@@ -1177,7 +1177,7 @@
                     'label' => 'Goal Line',
                     'value' => number_format((float) $rzCarries, 1).' car/g',
                     'fill'  => max(0.02, min(1.0, (float) $rzCarries / 3.0)),
-                    'hint'  => 'Carries inside the 20 — TD equity via the ground',
+                    'hint'  => 'Carries inside the 20, TD equity via the ground',
                 ];
             }
             if (is_numeric($teamImplied)) {
@@ -1218,10 +1218,10 @@
             </section>
         @endif
 
-        {{-- Recent form — MLB branch. --}}
+        {{-- Recent form, MLB branch. --}}
         @if(! $isNfl && ! $isNhl && ! $isNba && $recentHr !== null)
             <section class="mb-4">
-                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form — Last 10 Games</div>
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Recent Form, Last 10 Games</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3">
                     <div class="flex items-baseline gap-4 font-mono">
                         <div>
@@ -1239,12 +1239,12 @@
             </section>
         @endif
 
-        {{-- Splits — MLB only. TdScore doesn't carry per-position
+        {{-- Splits, MLB only. TdScore doesn't carry per-position
              TDs-allowed detail today (aggregate rank renders in the matchup
              pill), so the NFL branch omits this section entirely. --}}
         @if(! $isNfl && ! $isNhl && ! $isNba && $splitOps !== null)
             <section class="mb-4">
-                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Splits — This Season</div>
+                <div class="text-eyebrow uppercase text-text-mid tracking-widest mb-2">Splits, This Season</div>
                 <div class="rounded-r10 border border-border-soft bg-slate/40 px-3 py-3 font-mono text-meta text-text">
                     @if($oppPitcherHand)
                         vs {{ $oppPitcherHand }}HP · <span class="text-text-strong">{{ $fmtRate($splitOps) }} OPS</span>

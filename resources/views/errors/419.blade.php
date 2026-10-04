@@ -9,7 +9,7 @@
 @endsection
 
 @section('detail')
-    Nothing broken — this happens if you leave a page open too long or the server restarts. Just log in again.
+    Nothing broken, this happens if you leave a page open too long or the server restarts. Just log in again.
 @endsection
 
 @section('cta_href', route('login'))

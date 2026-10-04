@@ -1,5 +1,5 @@
 @component('mail::message')
-# ScoutEdge — verdicts waiting
+# ScoutEdge, verdicts waiting
 
 Hi {{ $owner->name }},
 
@@ -25,7 +25,7 @@ Mark Miss
 
 ---
 
-Buttons take you into the app to confirm the call — nothing is decided by clicking a link (spam scanners prefetch, so we never auto-verdict from email).
+Buttons take you into the app to confirm the call, nothing is decided by clicking a link (spam scanners prefetch, so we never auto-verdict from email).
 
 Thanks,
 The ScoutEdge nightly sweep

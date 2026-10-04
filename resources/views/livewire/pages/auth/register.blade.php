@@ -28,7 +28,7 @@ new #[Layout('layouts.guest')] class extends Component
 
         $validated['password'] = Hash::make($validated['password']);
 
-        // Public registration opens the full scouting log — new users
+        // Public registration opens the full scouting log, new users
         // get the owner role so they can log flags, see /today, build a
         // record. The subscriber role is reserved for the Phase-4
         // Whop-gated pick card product. `role` is intentionally NOT

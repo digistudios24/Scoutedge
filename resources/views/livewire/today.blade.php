@@ -1,6 +1,6 @@
 @push('styles')
 <style>
-    /* ===== /today micro-animations — CSS only, no JS ===== */
+    /* ===== /today micro-animations, CSS only, no JS ===== */
 
     /* Card entry: soft rise + fade. Stagger applied via inline delay per row. */
     @keyframes today-card-in {
@@ -53,7 +53,7 @@
     }
 
     /* ================================================================
-       AMBIENT MOTION — Propalytics-style life inside the leaderboard.
+       AMBIENT MOTION, Propalytics-style life inside the leaderboard.
        ================================================================ */
 
     /* The section that wraps the top-picks list becomes a positioned
@@ -68,7 +68,7 @@
         z-index: 1;
     }
 
-    /* Colored ambient orbs — 3 blurred blobs drift very slowly. */
+    /* Colored ambient orbs, 3 blurred blobs drift very slowly. */
     .orb-layer {
         position: absolute;
         inset: -80px 0;
@@ -104,7 +104,7 @@
         100% { transform: translate3d(-30px, 40px, 0) scale(1.05); }
     }
 
-    /* Floating motes — small dust specks slowly rising through the stage.
+    /* Floating motes, small dust specks slowly rising through the stage.
        Positions + delays are staggered so no two motes clump. */
     .mote-field {
         position: absolute;
@@ -133,7 +133,7 @@
     .mote.gold { background: rgba(250, 204, 21, 0.75); }
 
     /* ================================================================
-       ROTATING CONIC BORDER — only the #1 gold pick gets it.
+       ROTATING CONIC BORDER, only the #1 gold pick gets it.
        The card sits inside a padded wrapper whose ::before draws a
        spinning conic gradient. mask/clip keeps it as an outline, not
        a full fill.
@@ -219,7 +219,7 @@
     };
     $emptyHintLabel = $isMlb ? 'Check back tomorrow.' : 'Check back on game day.';
 
-    // Flat index for the ANALYSIS drawer hook — a stable, session-scoped id
+    // Flat index for the ANALYSIS drawer hook, a stable, session-scoped id
     // per pick (game × player position) that survives the sport toggle.
     $flatIndex = 0;
 
@@ -230,8 +230,8 @@
     $watchedKeys = is_array($this->watchedKeys ?? null) ? $this->watchedKeys : [];
 
     // -----------------------------------------------------------------
-    // KPI-strip inputs — computed by walking the slate once so we don't
-    // hit any service twice. All null-safe (empty slate → "—" tiles).
+    // KPI-strip inputs, computed by walking the slate once so we don't
+    // hit any service twice. All null-safe (empty slate → ", " tiles).
     // The 4th tile is sport-aware: MLB counts ATTACK pitchers, NFL
     // counts ATTACK defenses (both are the sport's own matchup-boost
     // tag). "Pitcher: ATTACK" never again shows up under an NFL slate.
@@ -259,7 +259,7 @@
             if (($sb['goalieTag']  ?? null) === 'ATTACK')  { $nhlAttackCount++; }
             // NBA has no "ATTACK matchup" surface in v1 (no opponent
             // DRtg integration), so this tile shows the starter count
-            // instead — the equivalent "edge you'd fade the public on".
+            // instead, the equivalent "edge you'd fade the public on".
             if (($sb['startingLineup'] ?? null) === true)  { $nbaAttackCount = ($nbaAttackCount ?? 0) + 1; }
         }
     }
@@ -285,10 +285,10 @@
     };
 
     $kpiTiles = [
-        ['label' => 'Games',           'value' => $gameCount > 0 ? str_pad((string) $gameCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => 'neutral', 'delta' => $slateLabel],
+        ['label' => 'Games',           'value' => $gameCount > 0 ? str_pad((string) $gameCount, 2, '0', STR_PAD_LEFT) : '-', 'tone' => 'neutral', 'delta' => $slateLabel],
         ['label' => 'Top Pick Score',  'value' => $topScore,                    'tone' => 'green',   'delta' => $topScore !== null ? 'Highest on the board' : 'No picks scored yet'],
-        ['label' => 'Elite Picks',     'value' => $eliteCount > 0 ? str_pad((string) $eliteCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $eliteCount > 0 ? 'green' : 'neutral', 'delta' => 'Tier: elite'],
-        ['label' => 'Attack Matchups', 'value' => $matchupCount > 0 ? str_pad((string) $matchupCount, 2, '0', STR_PAD_LEFT) : '—', 'tone' => $matchupCount > 0 ? 'amber' : 'neutral', 'delta' => $matchupSub],
+        ['label' => 'Elite Picks',     'value' => $eliteCount > 0 ? str_pad((string) $eliteCount, 2, '0', STR_PAD_LEFT) : '-', 'tone' => $eliteCount > 0 ? 'green' : 'neutral', 'delta' => 'Tier: elite'],
+        ['label' => 'Attack Matchups', 'value' => $matchupCount > 0 ? str_pad((string) $matchupCount, 2, '0', STR_PAD_LEFT) : '-', 'tone' => $matchupCount > 0 ? 'amber' : 'neutral', 'delta' => $matchupSub],
     ];
 
     $mobileTitle = $gameCount === 0
@@ -320,7 +320,7 @@
 <div class="pt-4 pb-6 space-y-5">
 
     {{-- =====================================================================
-         Loading spinner — only shown for genuinely slow loads (>=750ms) via
+         Loading spinner, only shown for genuinely slow loads (>=750ms) via
          wire:loading.delay.long so cache-hit renders never flash it.
          ===================================================================== --}}
     <div wire:loading.delay.long class="text-center py-16">
@@ -337,7 +337,7 @@
             </div>
             @if($isNfl)
                 <p class="text-meta text-text-dim leading-snug">
-                    First NFL load of the day can take up to a minute — we're pulling every team roster + recent-form + defense stats from ESPN. Won't take this long next time.
+                    First NFL load of the day can take up to a minute, we're pulling every team roster + recent-form + defense stats from ESPN. Won't take this long next time.
                 </p>
             @endif
         </div>
@@ -352,7 +352,7 @@
                  const searchActive = needle.length > 0;
 
                  // Hide the Top Picks podium entirely when the user is
-                 // searching — it's a curated ranking that only makes sense
+                 // searching, it's a curated ranking that only makes sense
                  // for the full slate. Restore it when the query clears.
                  const topPicks = document.querySelector('[data-search-section=\'top-picks\']');
                  if (topPicks) topPicks.style.display = searchActive ? 'none' : '';
@@ -360,7 +360,7 @@
                  // For each game section: show pick cards whose aria-label
                  // matches, hide the rest. Then if a section ends up with
                  // zero matching picks visible, hide the WHOLE section (its
-                 // header, scorelines, everything) so the UI stays clean —
+                 // header, scorelines, everything) so the UI stays clean,
                  // no empty game cards hanging around.
                  let totalVisible = 0;
                  document.querySelectorAll('[data-search-section=\'game\']').forEach(section => {
@@ -393,7 +393,7 @@
             />
         </div>
 
-        {{-- Player search — pure Alpine client-side filter. No Livewire
+        {{-- Player search, pure Alpine client-side filter. No Livewire
              round-trip means no 405 risk even if Livewire JS is slow to boot.
              Matches against each pick card article's aria-label which always
              contains the player name (e.g. "Nathan MacKinnon anytime goal
@@ -412,7 +412,7 @@
                     id="today-player-search"
                     type="search"
                     x-model.debounce.100ms="q"
-                    placeholder="Search player — McDavid, Judge, Mahomes…"
+                    placeholder="Search player, McDavid, Judge, Mahomes…"
                     autocomplete="off"
                     autocapitalize="none"
                     spellcheck="false"
@@ -452,7 +452,7 @@
             </div>
         </div>
 
-        {{-- NFL prop-market tabs — ANY TD is the default surface; RUSH YDS
+        {{-- NFL prop-market tabs, ANY TD is the default surface; RUSH YDS
              and REC YDS filter the slate to volume-driven positions for
              those markets. Hidden on MLB (single-market: HR). --}}
         @if ($sport === 'NFL' && $gameCount > 0)
@@ -490,16 +490,16 @@
                 </div>
                 <p class="mt-2 text-nano uppercase tracking-widest text-text-dim">
                     @switch($nflMarket)
-                        @case('RUSH_YDS') Rushers ranked by TD score — usage-heavy backs surface first. @break
-                        @case('REC_YDS')  Pass-catchers ranked by TD score — target volume wins the tab. @break
-                        @default          Any position — any scoring play cashes.
+                        @case('RUSH_YDS') Rushers ranked by TD score, usage-heavy backs surface first. @break
+                        @case('REC_YDS')  Pass-catchers ranked by TD score, target volume wins the tab. @break
+                        @default          Any position, any scoring play cashes.
                     @endswitch
                 </p>
             </div>
         @endif
 
         {{-- =================================================================
-             Empty state — no games at all (schedule empty or all-cut).
+             Empty state, no games at all (schedule empty or all-cut).
              ================================================================= --}}
         @if ($gameCount === 0)
             <div class="px-6">
@@ -511,7 +511,7 @@
             </div>
         @else
 
-        {{-- Correlated stacks — sport-aware. NFL: QB + top WR/TE on the
+        {{-- Correlated stacks, sport-aware. NFL: QB + top WR/TE on the
              same team. MLB: top two HR hitters on the same team in a
              high-implied game. Books price prop legs independently;
              these pairs correlate for real EV. --}}
@@ -538,9 +538,9 @@
                             $combined = (int) ($stack['combined'] ?? 0);
                             $comboTone = $combined >= 70 ? 'text-green' : ($combined >= 55 ? 'text-amber' : 'text-text-mid');
 
-                            // Position label for leg A — NFL always QB, MLB uses the player's position.
+                            // Position label for leg A, NFL always QB, MLB uses the player's position.
                             $labelA = $copy['leg_a'] ?: strtoupper((string) ($legA['position'] ?? ''));
-                            // Position label for leg B — NFL uses the player's position (WR/TE), MLB uses leg_b fallback.
+                            // Position label for leg B, NFL uses the player's position (WR/TE), MLB uses leg_b fallback.
                             $labelB = $copy['leg_b'] ?: strtoupper((string) ($legB['position'] ?? ''));
                         @endphp
                         <article class="rounded-r12 border border-border-soft bg-slate/50 p-3">
@@ -556,7 +556,7 @@
                                         @if($labelA !== '')
                                             <span class="font-mono text-nano text-text-dim">{{ $labelA }}</span>
                                         @endif
-                                        {{ $legA['name'] ?? '—' }}
+                                        {{ $legA['name'] ?? '-' }}
                                     </span>
                                     <span class="font-mono text-mono-sm text-text-mid shrink-0">{{ $aScore }}</span>
                                 </div>
@@ -565,7 +565,7 @@
                                         @if($labelB !== '')
                                             <span class="font-mono text-nano text-text-dim">{{ $labelB }}</span>
                                         @endif
-                                        {{ $legB['name'] ?? '—' }}
+                                        {{ $legB['name'] ?? '-' }}
                                     </span>
                                     <span class="font-mono text-mono-sm text-text-mid shrink-0">{{ $bScore }}</span>
                                 </div>
@@ -580,7 +580,7 @@
         @endif
 
         {{-- =================================================================
-             TONIGHT'S TOP FLAGS — cross-game leaderboard.
+             TONIGHT'S TOP FLAGS, cross-game leaderboard.
              Top 10 picks across the entire slate, sorted by HR Score.
              Each card carries the flat-index for the drawer, so tapping
              ANALYSIS here opens the same drawer as the game-view twin.
@@ -631,7 +631,7 @@
                             $topKey    = 'top-'.$sport.'-'.$flatIdx.'-'.($topPick['name'] ?? '');
 
                             // Medal derives from the VISIBLE rank, not from
-                            // the pre-stamped hrScore/tdScore.medal field —
+                            // the pre-stamped hrScore/tdScore.medal field,
                             // that was assigned by the service at slate-build
                             // time and can drift out of sync with Livewire's
                             // topPicks() re-sort (tie-breakers, filter state).
@@ -642,7 +642,7 @@
                                 3 => 'bronze',
                                 default => null,
                             };
-                            // Rank rail styling — podium + confidence-tier hybrid.
+                            // Rank rail styling, podium + confidence-tier hybrid.
                             //   1-3: classic gold / silver / bronze medals.
                             //   4-8: inherit the pick's own score tier
                             //        (elite / target / watch / avoid) so the
@@ -677,7 +677,7 @@
                                 default  => ['from-[#94A3B8] via-[#64748B] to-[#334155]', 'Watch',    'bg-slate-mid',                                 '#94A3B8'],
                             };
 
-                            $isTopEight = true; // every row is one of the top 8 — SR always announces
+                            $isTopEight = true; // every row is one of the top 8, SR always announces
                         @endphp
 
                         {{-- Leaderboard row = rank RAIL (left) + hr-pick-card (right).
@@ -694,7 +694,7 @@
                             {{-- RANK RAIL --}}
                             <div class="relative flex-shrink-0 w-16 sm:w-20 flex flex-col items-center justify-center py-3">
                                 {{-- Big gradient rank number. Gold (#1) gets the
-                                     shine-sweep keyframe — silver/bronze stay static
+                                     shine-sweep keyframe, silver/bronze stay static
                                      so the podium reads as a hierarchy, not chaos. --}}
                                 <div class="text-mono font-bold leading-none tracking-tighter
                                             text-[2.75rem] sm:text-[3.25rem]
@@ -714,14 +714,14 @@
                                 </div>
 
                                 {{-- Vertical accent line on the right edge of the rail
-                                     — gradient matches the podium/gemstone tier. --}}
+                                    , gradient matches the podium/gemstone tier. --}}
                                 <div class="absolute top-2 bottom-2 right-0 w-[3px] rounded-full {{ $accentBar }} opacity-70"></div>
 
                                 {{-- Screen-reader-only rank announcement --}}
                                 <span class="sr-only">Rank {{ $rank }}{{ $isTopEight ? ', '.$rankLabel : '' }}</span>
                             </div>
 
-                            {{-- PICK CARD — route to the sport-matched variant.
+                            {{-- PICK CARD, route to the sport-matched variant.
                                  The #1 gold pick gets wrapped in a rotating conic
                                  gradient border so the podium leader visually pulls
                                  the eye. Silver / bronze / green ranks render the
@@ -776,7 +776,7 @@
         @endif
 
         {{-- =================================================================
-             Game-grouped list — one section per game.
+             Game-grouped list, one section per game.
              Each game renders <x-game-header-card /> then a stack of
              <x-hr-pick-card /> for its filtered/sorted picks.
              ================================================================= --}}
@@ -784,7 +784,7 @@
             @foreach ($slate as $game)
                 @php
                     $players = $game['players'] ?? [];
-                    // Apply the NFL prop-market filter — hides pass-catchers
+                    // Apply the NFL prop-market filter, hides pass-catchers
                     // on the RUSH YDS tab and vice versa.
                     if ($sport === 'NFL') {
                         $players = $this->playersForCurrentMarket($players);
@@ -807,7 +807,7 @@
                         <x-game-header-card :game="$game" />
                     @endif
 
-                    {{-- NHL Power-Play Units strip — surfaces PP1/PP2 units
+                    {{-- NHL Power-Play Units strip, surfaces PP1/PP2 units
                          + proxy xG/60 per team between the game header and
                          the players list. Null units hide silently.
                          See NhlPowerPlayUnitsService for the proxy note. --}}
@@ -861,7 +861,7 @@
     </div> {{-- /wire:loading.delay.long.remove wrapper --}}
 
     {{-- =====================================================================
-         Analysis drawer — slide-in receipts for the pick currently under
+         Analysis drawer, slide-in receipts for the pick currently under
          analyze(). Rendered only when the Livewire component has an open
          pick; the drawer itself owns close-on-ESC / close-on-backdrop.
          ===================================================================== --}}

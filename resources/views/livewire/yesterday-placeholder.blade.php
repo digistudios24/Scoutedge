@@ -1,5 +1,5 @@
 {{--
-    Yesterday skeleton — mirrors the real /yesterday layout so nothing
+    Yesterday skeleton, mirrors the real /yesterday layout so nothing
     jumps when the graded snapshot rows swap in.
 --}}
 <div class="max-w-3xl mx-auto pt-8 pb-24 px-4 md:px-0">

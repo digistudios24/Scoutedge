@@ -26,7 +26,7 @@
 
     {{-- Today's date, real. Replaces the old hardcoded "Live" pill (which
          claimed live-ness with no ping) + dead Search / Notification
-         stubs — chrome is now honest and read-only. --}}
+         stubs, chrome is now honest and read-only. --}}
     <div class="font-mono text-[11px] text-text-dim tracking-[0.08em] uppercase">
         {{ \Carbon\CarbonImmutable::now(config('app.timezone'))->isoFormat('ddd, MMM D') }}
     </div>

@@ -1,7 +1,7 @@
 @component('mail::message')
 # Your week on the log.
 
-Hey **{{ $name }}** — here's the 7-day view for {{ $summary['week_start'] }} → {{ $summary['week_end'] }}.
+Hey **{{ $name }}**, here's the 7-day view for {{ $summary['week_start'] }} → {{ $summary['week_end'] }}.
 
 @component('mail::panel')
 **{{ $summary['flags_logged'] }}** flags logged · **{{ $summary['flags_decided'] }}** decided
@@ -46,5 +46,5 @@ Open /stats
 
 Keep filing reads.
 
-— ScoutEdge
+, ScoutEdge
 @endcomponent

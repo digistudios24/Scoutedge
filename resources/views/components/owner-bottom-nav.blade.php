@@ -1,4 +1,4 @@
-{{-- Sticky bottom nav — Board · Today · + FAB · Stats · More.
+{{-- Sticky bottom nav, Board · Today · + FAB · Stats · More.
      Five evenly-spaced slots (justify-around); the FAB is the 3rd slot
      so it reads as the visual pivot. The 5th slot is a More button that
      opens a bottom sheet with the rest of the primary pages (Yesterday,
@@ -41,7 +41,7 @@
         class="flex flex-col items-center gap-1 {{ request()->routeIs('today') ? 'text-text' : 'text-text-dim' }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r8 px-1.5 py-1"
         aria-label="Today's slate"
     >
-        {{-- Sun-over-horizon glyph — signals "today". --}}
+        {{-- Sun-over-horizon glyph, signals "today". --}}
         <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
             <circle cx="11" cy="12" r="4" stroke="currentColor" stroke-width="1.5"/>
             <path d="M11 3v2M11 19v0M3 12h2M17 12h2M5.2 6.2l1.4 1.4M15.4 7.6l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -50,7 +50,7 @@
         <span class="text-nano uppercase">Today</span>
     </a>
 
-    {{-- + FAB — kept at the visual center of the row so it reads as the
+    {{-- + FAB, kept at the visual center of the row so it reads as the
          primary action of the app. --}}
     <a
         href="{{ route('flags.new') }}"
@@ -76,7 +76,7 @@
         <span class="text-nano uppercase">Stats</span>
     </a>
 
-    {{-- More — opens a bottom sheet listing the pages that don't fit into
+    {{-- More, opens a bottom sheet listing the pages that don't fit into
          the primary 4 slots. Keeps mobile parity with the desktop sidebar. --}}
     @php
         // Highlight the More button when the active route lives inside the sheet.
@@ -94,7 +94,7 @@
         aria-haspopup="dialog"
         :aria-expanded="moreOpen"
     >
-        {{-- Three horizontal dots in a stacked ellipsis — signals "more." --}}
+        {{-- Three horizontal dots in a stacked ellipsis, signals "more." --}}
         <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
             <circle cx="5"  cy="11" r="1.5" fill="currentColor"/>
             <circle cx="11" cy="11" r="1.5" fill="currentColor"/>
@@ -104,7 +104,7 @@
     </button>
 </nav>
 
-{{-- Bottom sheet overlay — opens when the More button is tapped. --}}
+{{-- Bottom sheet overlay, opens when the More button is tapped. --}}
 <div
     x-show="moreOpen"
     x-transition.opacity.duration.150ms
@@ -171,7 +171,7 @@
             @endforeach
         </nav>
 
-        {{-- Sign out as the last option — mirrors the sidebar's structure. --}}
+        {{-- Sign out as the last option, mirrors the sidebar's structure. --}}
         <form method="POST" action="{{ route('logout') }}" class="mt-3">
             @csrf
             <button type="submit"

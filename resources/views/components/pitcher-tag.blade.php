@@ -1,14 +1,14 @@
 @props([
     'type'     => 'NEUTRAL',   // ATTACK | TARGET | NEUTRAL | AVOID
-    'hr9'      => null,        // optional float — season HR/9 of the pitcher (MLB)
-    'subtitle' => null,        // optional trailing string — e.g. NFL "#9 vs RB"
+    'hr9'      => null,        // optional float, season HR/9 of the pitcher (MLB)
+    'subtitle' => null,        // optional trailing string, e.g. NFL "#9 vs RB"
 ])
 
 @php
     $t = strtoupper((string) $type);
     $palette = [
-        // ATTACK = green (the hitter should attack — pitcher/defense gives up
-        // lots of HRs/TDs). AVOID = red (skip — matchup is bad for the hitter).
+        // ATTACK = green (the hitter should attack, pitcher/defense gives up
+        // lots of HRs/TDs). AVOID = red (skip, matchup is bad for the hitter).
         // This matches the semantics HrScoreService/TdScoreService encode and
         // the color language pick-analysis-drawer already uses.
         'ATTACK'  => ['cls' => 'bg-green/15 text-green-dim border-green/30', 'label' => 'ATTACK'],
@@ -22,7 +22,7 @@
 @endphp
 
 @php
-    // ATTACK only — subtle green breathing glow every 3s to signal "hit this
+    // ATTACK only, subtle green breathing glow every 3s to signal "hit this
     // pitcher / defense". Class defined in today.blade.php's <style> block.
     $breathe = $t === 'ATTACK' ? 'attack-breathe' : '';
 @endphp

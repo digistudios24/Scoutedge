@@ -14,7 +14,7 @@
     $position = $item['position'] ?? null;
     $nhlId    = $item['nhl_id'] ?? null;
     $isHome   = (bool) ($item['is_home'] ?? false);
-    // Headshot — the slate service pulls the canonical NHL mug URL from
+    // Headshot, the slate service pulls the canonical NHL mug URL from
     // the player landing API and falls back to the public assets CDN
     // pattern when absent. Both work in <img>.
     $headshot = (string) ($item['headshot'] ?? '');
@@ -24,7 +24,7 @@
     $initial = strtoupper(mb_substr($name, 0, 1));
 
     $opponent = $isHome ? ($game['away_team'] ?? null) : ($game['home_team'] ?? null);
-    // Opposing goalie — away skater faces home_goalie, home skater faces
+    // Opposing goalie, away skater faces home_goalie, home skater faces
     // away_goalie.
     $oppGoalie = $isHome ? ($game['away_goalie'] ?? null) : ($game['home_goalie'] ?? null);
 
@@ -61,13 +61,13 @@
 
     $rank = $item['_rank'] ?? null;
 
-    // DUE for NHL = volume (shots) without recent goals — the hockey
+    // DUE for NHL = volume (shots) without recent goals, the hockey
     // analog of MLB's hot bat / soft score.
     $isDue = is_numeric($score)
         && $score >= 40 && $score < 60
         && is_numeric($shotsPg) && (float) $shotsPg >= 3.0;
 
-    // CHEAT CODE for NHL — elite tier + hot Vegas (+2 when the
+    // CHEAT CODE for NHL, elite tier + hot Vegas (+2 when the
     // opposing goalie is weak too).
     $cheatCode = null;
     if ($tier === 'elite' && $impliedTier === 'hot') {
@@ -135,7 +135,7 @@
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                          text-nano font-semibold uppercase tracking-widest
                                          border {{ $impliedChip }}"
-                                  title="Team implied goals — {{ strtoupper($impliedTier) }} spot">
+                                  title="Team implied goals, {{ strtoupper($impliedTier) }} spot">
                                 <span aria-hidden="true">&#x25B2;</span>
                                 <span>{{ number_format((float) $teamImplied, 1) }} g</span>
                             </span>
@@ -145,7 +145,7 @@
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                          text-nano font-semibold uppercase tracking-widest
                                          bg-amber/15 text-amber border border-amber/40"
-                                  title="High shot volume without an elite score — regression candidate">
+                                  title="High shot volume without an elite score, regression candidate">
                                 DUE
                             </span>
                         @endif
@@ -186,7 +186,7 @@
                     @if(($oppGoalie['isBackToBack'] ?? null) === true)
                         <span class="inline-flex items-center px-1.5 rounded-r7 border text-nano font-semibold
                                      bg-amber/15 text-amber border-amber/40"
-                              title="Opposing goalie started yesterday — fatigued on back-to-back nights">
+                              title="Opposing goalie started yesterday, fatigued on back-to-back nights">
                             B2B
                         </span>
                     @endif
@@ -251,7 +251,7 @@
         </div>
     @endif
 
-    {{-- Historical Hit-Rate badge — see hr-pick-card for the full
+    {{-- Historical Hit-Rate badge, see hr-pick-card for the full
          rationale. Fixed-threshold color so the eye lands on winners. --}}
     @if (! empty($item['historical_rate']))
         @php
@@ -269,7 +269,7 @@
         </div>
     @endif
 
-    {{-- The Read — two-line templated commentary. Only populated on
+    {{-- The Read, two-line templated commentary. Only populated on
          the top-5 picks per sport; silently absent elsewhere. --}}
     @if (! empty($item['read']))
         <div class="mt-2 flex flex-col gap-1 text-nano text-text-mid italic px-1" aria-label="Daily read">

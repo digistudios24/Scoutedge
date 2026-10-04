@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05070E">
 <meta name="robots" content="noindex, nofollow">
-<title>Unsubscribed — ScoutEdge</title>
+<title>Unsubscribed, ScoutEdge</title>
 <style>
     html, body {
         margin: 0;

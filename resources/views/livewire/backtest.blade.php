@@ -1,5 +1,5 @@
 {{--
-    /backtest — "which filters have actually hit?"
+    /backtest, "which filters have actually hit?"
 
     Left column (desktop) / top block (mobile): filter chips + sliders.
     Right column (desktop) / below (mobile): headline tile + breakdown
@@ -29,7 +29,7 @@
 
     $fmtPct = static function (?float $r) {
         if ($r === null) {
-            return '—';
+            return '-';
         }
         return number_format($r * 100, 1).'%';
     };
@@ -68,7 +68,7 @@
     <div class="mt-6 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6">
 
         {{-- =====================================================
-             LEFT COLUMN — filter controls
+             LEFT COLUMN, filter controls
              ===================================================== --}}
         <aside class="space-y-5" aria-label="Filters">
 
@@ -174,7 +174,7 @@
                 </div>
             </section>
 
-            {{-- Position — only when a single sport is selected --}}
+            {{-- Position, only when a single sport is selected --}}
             @if (count($positionOptions) > 0)
                 <section>
                     <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase mb-2">Position</div>
@@ -204,7 +204,7 @@
         </aside>
 
         {{-- =====================================================
-             RIGHT COLUMN — results
+             RIGHT COLUMN, results
              ===================================================== --}}
         <section class="space-y-6" aria-label="Results">
 
@@ -350,9 +350,9 @@
 
                 <div class="rounded-r14 border border-border-soft bg-slate/20 p-4 text-nano text-text-dim">
                     <strong class="text-text-mid">How to read this:</strong>
-                    the hit rate here is empirical — the % of graded top-8 picks matching the filter that cashed.
+                    the hit rate here is empirical, the % of graded top-8 picks matching the filter that cashed.
                     "Fair line" converts that rate to American odds: anything longer at your book is positive EV for this filter.
-                    "Beats market" compares that line to a rough average anytime-market price ({{ $avgBook }}) — we don't have per-pick book odds, so treat the badge as a directional sanity check, not a precise edge.
+                    "Beats market" compares that line to a rough average anytime-market price ({{ $avgBook }}), we don't have per-pick book odds, so treat the badge as a directional sanity check, not a precise edge.
                 </div>
             @endif
         </section>

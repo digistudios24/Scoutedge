@@ -14,7 +14,7 @@
     $position = $item['position'] ?? null;
     $nbaId    = $item['nba_id'] ?? null;
     $isHome   = (bool) ($item['is_home'] ?? false);
-    // Headshot — slate pre-fills from a.espncdn.com. Fall back
+    // Headshot, slate pre-fills from a.espncdn.com. Fall back
     // defensively if the field is missing (older cached rows).
     $headshot = (string) ($item['headshot'] ?? '');
     if ($headshot === '' && is_numeric($nbaId)) {
@@ -52,7 +52,7 @@
 
     $rank = $item['_rank'] ?? null;
 
-    // CHEAT CODE for NBA — elite tier + confirmed starter + usage ≥ 30.
+    // CHEAT CODE for NBA, elite tier + confirmed starter + usage ≥ 30.
     // Mirrors the NHL cheat-code shape so the podium rail reads
     // uniformly across sports.
     $cheatCode = null;
@@ -112,7 +112,7 @@
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                          text-nano font-semibold uppercase tracking-widest
                                          bg-green/15 text-green border border-green/30"
-                                  title="Projected starter — top-5 by minutes-per-game on team">
+                                  title="Projected starter, top-5 by minutes-per-game on team">
                                 Starter
                             </span>
                         @endif
@@ -121,7 +121,7 @@
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                          text-nano font-semibold uppercase tracking-widest
                                          bg-slate-mid/50 text-text-mid border border-border-soft"
-                                  title="Usage rate — share of team possessions used">
+                                  title="Usage rate, share of team possessions used">
                                 USG {{ number_format((float) $usage, 1) }}%
                             </span>
                         @endif
@@ -213,7 +213,7 @@
         </div>
     @endif
 
-    {{-- Historical Hit-Rate badge — see hr-pick-card for the full
+    {{-- Historical Hit-Rate badge, see hr-pick-card for the full
          rationale. Fixed-threshold color so the eye lands on winners. --}}
     @if (! empty($item['historical_rate']))
         @php
@@ -231,7 +231,7 @@
         </div>
     @endif
 
-    {{-- The Read — two-line templated commentary. Only populated on
+    {{-- The Read, two-line templated commentary. Only populated on
          the top-5 picks per sport; silently absent elsewhere. --}}
     @if (! empty($item['read']))
         <div class="mt-2 flex flex-col gap-1 text-nano text-text-mid italic px-1" aria-label="Daily read">

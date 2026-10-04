@@ -12,11 +12,11 @@
         return $default;
     };
 
-    // Coerce backed-enum instances (from Eloquent-cast Flag models) to string —
+    // Coerce backed-enum instances (from Eloquent-cast Flag models) to string,
     // Blade helpers like strtoupper() throw TypeError on enum instances.
     $enumVal = fn ($v) => $v instanceof \BackedEnum ? $v->value : $v;
 
-    $playerName   = $get('player_name', '—');
+    $playerName   = $get('player_name', '');
     $team         = $get('team', '');
     $position     = $get('position', '');
     $sport        = (string) $enumVal($get('sport', ''));
@@ -248,7 +248,7 @@
     </article>
 
 {{-- =========================================================================
-     VARIANT: PICK-CARD (subscriber feature card — redacted reasoning)
+     VARIANT: PICK-CARD (subscriber feature card, redacted reasoning)
      ========================================================================= --}}
 @elseif($variant === 'pick-card')
     <article
@@ -286,7 +286,7 @@
                 @endif
             </div>
 
-            {{-- Redacted summary — do NOT expose full reasoning (paywall integrity). --}}
+            {{-- Redacted summary, do NOT expose full reasoning (paywall integrity). --}}
             <div class="text-body text-text-strong leading-normal">
                 {{ $pickSummary }}
             </div>

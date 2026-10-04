@@ -1,13 +1,13 @@
 {{--
-    KPI strip — 4-tile row surfacing top-level numbers.
+    KPI strip, 4-tile row surfacing top-level numbers.
 
     Prop: :tiles => array of associative arrays with:
         - label (string)         required
-        - value (string|int|null) required — null renders as em-dash
+        - value (string|int|null) required, null renders as em-dash
         - tone  (green|amber|red|neutral) optional, defaults to neutral
         - delta (string|null)    optional caption under the number
 
-    Hidden on mobile — the mobile header already surfaces the primary
+    Hidden on mobile, the mobile header already surfaces the primary
     numeric so we don't double-render.
 --}}
 @props(['tiles' => []])
@@ -43,7 +43,7 @@
     ];
 
     $fmtValue = function ($v) {
-        if ($v === null || $v === '') return '—';
+        if ($v === null || $v === '') return '-';
         return $v;
     };
 @endphp

@@ -8,7 +8,7 @@
 
     // -- Empty state ------------------------------------------------------
     // Rendered when the flag isn't NFL, opponent lookup failed, or ESPN
-    // couldn't supply anything. Kept purposefully quiet — the form must
+    // couldn't supply anything. Kept purposefully quiet, the form must
     // never look "broken" because a free feed 500'd.
     $hasContext = $ctx instanceof \App\Dtos\NflMatchupContext;
 
@@ -18,14 +18,14 @@
         $rankColor = $ctx->rankColor();
 
         // Value strings pre-formatted so the view can echo directly. Any
-        // null becomes "—" instead of an empty slot so the layout doesn't
+        // null becomes ", " instead of an empty slot so the layout doesn't
         // collapse.
         $rankStr   = $ctx->opponent_def_rank_at_pos !== null
             ? (string) $ctx->opponent_def_rank_at_pos
-            : '—';
+            : '-';
         $ydsStr    = $ctx->opponent_yards_allowed_at_pos !== null
             ? number_format($ctx->opponent_yards_allowed_at_pos, 1)
-            : '—';
+            : '-';
         $lgAvgStr  = $ctx->league_avg_yards_at_pos !== null
             ? number_format($ctx->league_avg_yards_at_pos, 0)
             : null;
@@ -55,7 +55,7 @@
         $snapBars  = $barHeights($ctx->snap_share_l3);
 
         // Game-script risk chip color: 'low' is friendly (green), 'high'
-        // is a warning (amber — not red; the flag isn't invalid, it's
+        // is a warning (amber, not red; the flag isn't invalid, it's
         // just facing bad script), 'medium' neutral, null hidden.
         $riskColors = [
             'low'    => ['text' => 'text-green', 'border' => 'border-green/25', 'bg' => 'rgba(0,255,135,0.10)'],
@@ -68,12 +68,12 @@
 @endphp
 
 @if(! $hasContext)
-    {{-- Empty state — small, muted, single-line so it never dominates the
+    {{-- Empty state, small, muted, single-line so it never dominates the
          form when the panel has nothing to show. --}}
     <div {{ $attributes->merge(['class' => 'bg-slate rounded-r12 px-4 py-3 border border-border']) }}>
         <div class="flex items-center gap-2">
             <x-eyebrow color="dim">Matchup</x-eyebrow>
-            <span class="text-meta text-text-dim">No opponent data — check back closer to kickoff.</span>
+            <span class="text-meta text-text-dim">No opponent data, check back closer to kickoff.</span>
         </div>
     </div>
 @else

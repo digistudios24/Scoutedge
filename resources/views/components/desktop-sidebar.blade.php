@@ -1,6 +1,6 @@
 {{--
     Desktop sidebar (>= md). 240px fixed rail with brand, search stub,
-    nav sections, and user footer. Hidden on mobile — the bottom nav
+    nav sections, and user footer. Hidden on mobile, the bottom nav
     handles primary navigation there.
 
     Read-only: active state derives from route names. No mutation.
@@ -9,7 +9,7 @@
     stub and logout button carry aria-label.
 --}}
 @php
-    // Active-flag badge count. Guarded — if we're rendered outside an
+    // Active-flag badge count. Guarded, if we're rendered outside an
     // authenticated owner context this is 0, no crash, no query.
     $activeCount = 0;
     if (auth()->check() && auth()->user()->role === 'owner') {
@@ -34,7 +34,7 @@
     class="hidden md:flex md:flex-col sticky top-0 h-screen z-[5] px-5 py-6
            border-r border-border backdrop-blur-nav bg-[rgba(5,7,14,0.7)]"
 >
-    {{-- Brand mark — actual ScoutEdge logo mark. --}}
+    {{-- Brand mark, actual ScoutEdge logo mark. --}}
     <a href="{{ route('flags.index') }}" wire:navigate
        class="flex items-center gap-3 mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green rounded-r7 -mx-1 px-1 py-0.5 group">
         <img
@@ -106,7 +106,7 @@
             <span>New Flag</span>
         </a>
 
-        {{-- Yesterday — the scoring log. Sits between Today and History
+        {{-- Yesterday, the scoring log. Sits between Today and History
              because the emotional loop is: what did we pick → did it hit
              → history of decided flags. --}}
         @php $isYest = request()->routeIs('yesterday'); @endphp
@@ -123,7 +123,7 @@
             <span>Yesterday</span>
         </a>
 
-        {{-- Watchlist — today's starred picks. Sits between Yesterday
+        {{-- Watchlist, today's starred picks. Sits between Yesterday
              and Parlay Builder because the mental loop is: see what hit
              (yesterday) → park today's maybes (watchlist) → commit to a
              ticket (parlay). Owner-only; route middleware + mount()
@@ -142,7 +142,7 @@
             <span>Watchlist</span>
         </a>
 
-        {{-- Backtest — "which filters have historically hit?" Sits
+        {{-- Backtest, "which filters have historically hit?" Sits
              between Watchlist and Parlay Builder so the loop reads:
              star today's maybes (watchlist) → check which model-attribute
              combos have cashed (backtest) → commit to a ticket (parlay).
@@ -178,7 +178,7 @@
             <span>Parlay Builder</span>
         </a>
 
-        {{-- Matchups — weekly NFL difficulty board. Sits between Parlay
+        {{-- Matchups, weekly NFL difficulty board. Sits between Parlay
              Builder and History because the mental loop is: plan the week
              (matchups) → draft tickets (parlay) → review decided (history).
              Owner-only; route middleware + mount() guard both. --}}
@@ -196,7 +196,7 @@
             <span>Matchups</span>
         </a>
 
-        {{-- Picks Board — flat cross-sport list of every pick across the four
+        {{-- Picks Board, flat cross-sport list of every pick across the four
              sports, ranked by model probability. Sits between Matchups and
              History because the mental loop is: plan the week (matchups) →
              scan today's picks → review decided (history). Owner-only. --}}

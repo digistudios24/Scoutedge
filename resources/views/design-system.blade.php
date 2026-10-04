@@ -1,5 +1,5 @@
 {{--
-    ScoutEdge — Design System Showcase
+    ScoutEdge, Design System Showcase
     Route: /design-system  (dev/staging only)
     Purpose: swatch-by-swatch verification that every token in tailwind.config.js
     renders as designed BEFORE any real screen is built.
@@ -29,7 +29,7 @@
     $flagUrgentSecondary  = $mkFlag(['player_name' => 'Kyle Tucker', 'position' => 'RF', 'observation_note' => 'Timing back on breaking balls, launch angle correcting.']);
     $flagInWindow         = $mkFlag([
         'player_name' => 'Yordan Alvarez',
-        'observation_note' => 'Squaring up differently — 3 of last 5 ABs.',
+        'observation_note' => 'Squaring up differently, 3 of last 5 ABs.',
         'window_closes_at' => (new \DateTime('today'))->modify('+2 days')->format('Y-m-d'),
         'conversion_window_days' => 3,
     ]);
@@ -134,7 +134,7 @@
         <h1 class="text-title text-text mb-2">Every token, every state.</h1>
         <p class="text-body text-text-mid max-w-2xl">
             Swatch-by-swatch verification of tailwind.config.js. If a color here does not match the
-            designer's hex, we fix the config — not the pages. Not served in production.
+            designer's hex, we fix the config, not the pages. Not served in production.
         </p>
     </header>
 
@@ -585,7 +585,7 @@
                             <x-eyebrow>What you saw</x-eyebrow>
                             <x-mono-number size="xs" color="text-dim">62 / 200</x-mono-number>
                         </div>
-                        <textarea class="w-full p-4.5 bg-slate border border-border-soft rounded-r12 text-card text-text h-22.5 resize-none leading-normal">Squaring up differently — 3 of last 5 ABs.</textarea>
+                        <textarea class="w-full p-4.5 bg-slate border border-border-soft rounded-r12 text-card text-text h-22.5 resize-none leading-normal">Squaring up differently, 3 of last 5 ABs.</textarea>
                     </div>
                 </div>
                 <div class="absolute bottom-0 left-0 right-0 px-6 py-5 pb-8"

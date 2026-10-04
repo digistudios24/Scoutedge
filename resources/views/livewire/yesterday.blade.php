@@ -40,7 +40,7 @@
         <div class="rounded-r10 border border-border-soft bg-slate/50 px-4 py-3">
             <div class="text-nano uppercase tracking-widest text-text-dim">Strike Rate</div>
             <div class="mt-1 font-mono text-mono-lg {{ ($stats['rate'] ?? 0) >= 30 ? 'text-green' : 'text-text' }}">
-                {{ $stats['rate'] !== null ? number_format($stats['rate'], 1).'%' : '—' }}
+                {{ $stats['rate'] !== null ? number_format($stats['rate'], 1).'%' : '-' }}
             </div>
             <div class="text-nano text-text-dim">
                 @if($stats['pending'] > 0)
@@ -53,7 +53,7 @@
         <div class="rounded-r10 border border-border-soft bg-slate/50 px-4 py-3">
             <div class="text-nano uppercase tracking-widest text-text-dim">7-Day Rate</div>
             <div class="mt-1 font-mono text-mono-lg text-text">
-                {{ $seven !== null ? number_format($seven, 1).'%' : '—' }}
+                {{ $seven !== null ? number_format($seven, 1).'%' : '-' }}
             </div>
             <div class="text-nano text-text-dim">Trailing week</div>
         </div>
@@ -63,7 +63,7 @@
     <section class="mt-6 space-y-2">
         @forelse($this->picks as $pick)
             @php
-                // Rank styling — mirrors /today podium so the two pages
+                // Rank styling, mirrors /today podium so the two pages
                 // read as one system, not two.
                 $isHit = $pick->hit === true;
                 $isMiss = $pick->hit === false;

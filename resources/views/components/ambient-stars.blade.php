@@ -1,8 +1,8 @@
 {{--
-    Ambient background — starfield + aurora glow. Rendered fixed to the viewport
+    Ambient background, starfield + aurora glow. Rendered fixed to the viewport
     behind everything else (z-0, pointer-events-none). Mount once per layout.
 
-    Static composition — no drift animation (Tailwind-only rule prevents
+    Static composition, no drift animation (Tailwind-only rule prevents
     keyframes here). Two layers: a multi-radial "stars" fill, plus a soft
     aurora radial that hugs the top of the viewport.
 --}}

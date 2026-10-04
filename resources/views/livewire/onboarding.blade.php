@@ -35,7 +35,7 @@
                 <h1 class="text-title text-text mt-2 mb-4">You'll see one card a day.</h1>
                 <p class="text-body text-text-mid leading-normal">
                     At most three high-confidence reads, filed earliest, refreshed
-                    each morning. No cluttered feeds. Reasoning stays gated —
+                    each morning. No cluttered feeds. Reasoning stays gated,
                     what you see is the pick, not the workshop.
                 </p>
             @endif

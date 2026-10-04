@@ -28,7 +28,7 @@
         $timeLabel = $time;
     }
 
-    // Game-script pill styling — only render for non-neutral hints.
+    // Game-script pill styling, only render for non-neutral hints.
     $scriptShow = is_string($script) && strtoupper($script) !== 'NEUTRAL' && trim($script) !== '';
 @endphp
 
@@ -57,7 +57,7 @@
         </div>
     @endif
 
-    {{-- Weather — a dome / null skips the line entirely. --}}
+    {{-- Weather, a dome / null skips the line entirely. --}}
     @if(is_string($weather) && trim($weather) !== '')
         <div class="mt-1 text-mono-sm font-mono text-text-mid">
             {{ $weather }}

@@ -2,7 +2,7 @@
 # Your ScoutEdge morning.
 
 @if($name)
-Hey **{{ $name }}** — here's {{ $summary['subject_date'] }}.
+Hey **{{ $name }}**, here's {{ $summary['subject_date'] }}.
 @else
 Here's {{ $summary['subject_date'] }}.
 @endif
@@ -42,7 +42,7 @@ See the full slate
 
 Keep filing reads.
 
-— ScoutEdge
+, ScoutEdge
 
-<small>Not interested in the morning email? [Unsubscribe]({{ $summary['unsubscribe_url'] }}) — one click, no login.</small>
+<small>Not interested in the morning email? [Unsubscribe]({{ $summary['unsubscribe_url'] }}), one click, no login.</small>
 @endcomponent

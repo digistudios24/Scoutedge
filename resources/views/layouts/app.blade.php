@@ -58,7 +58,7 @@
                 {{ $slot }}
             </main>
 
-            {{-- Bottom nav (owner only) — Board | + FAB | Stats. Rendered when user is owner. --}}
+            {{-- Bottom nav (owner only), Board | + FAB | Stats. Rendered when user is owner. --}}
             @auth
                 @if (auth()->user()->role === 'owner')
                     <x-owner-bottom-nav />

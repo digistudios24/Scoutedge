@@ -170,7 +170,7 @@
     </div>
 
     {{-- ================================================================
-         Row list — this is the point of the page. observation_note is
+         Row list, this is the point of the page. observation_note is
          rendered in full (not truncated) so the review pass can see what
          the read actually said.
          ================================================================ --}}
@@ -243,7 +243,7 @@
                     class="bg-slate rounded-r12 px-4 py-3.5 border border-border {{ $rowOpacity }}"
                 >
                     <div class="flex justify-between items-start gap-3">
-                        {{-- Left column — verdict badge + player + note --}}
+                        {{-- Left column, verdict badge + player + note --}}
                         <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-2 flex-wrap mb-1.5">
                                 @if($vb)
@@ -282,7 +282,7 @@
                             @endif
                         </div>
 
-                        {{-- Right column — model + lag + odds + CLV --}}
+                        {{-- Right column, model + lag + odds + CLV --}}
                         <div class="text-right shrink-0 flex flex-col items-end gap-1.5">
                             @php
                                 $modelProb = $this->probabilityForFlag($flag->id);
@@ -311,12 +311,12 @@
                                     {{ $fmtOdds($oddsFlag) }}
                                 </span>
                             @endif
-                            {{-- Inline close-odds entry — the piece that finishes the
+                            {{-- Inline close-odds entry, the piece that finishes the
                                  CLV loop. User types the closing American line and
                                  blurs; DecidedFlags::updateCloseOdds validates +
                                  persists. Compact to fit the right-column rhythm. --}}
                             @if($oddsFlag !== null)
-                                <label class="inline-flex items-center gap-1" title="Close odds — enter the American line at puck/first-pitch">
+                                <label class="inline-flex items-center gap-1" title="Close odds, enter the American line at puck/first-pitch">
                                     <span class="font-mono text-nano uppercase text-text-dim tracking-widest">C</span>
                                     <input
                                         type="text"

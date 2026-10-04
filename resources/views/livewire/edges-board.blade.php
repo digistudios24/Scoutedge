@@ -1,5 +1,5 @@
 {{--
-    Edge Board — rank every pick on today's slate by edge over the market.
+    Edge Board, rank every pick on today's slate by edge over the market.
 
     One row per pick across all four sports. Edge = model probability −
     book implied probability, in percentage points. Rows without a book
@@ -9,7 +9,7 @@
 --}}
 @php
     /**
-     * Chip pattern — mirrors MatchupsBoard / ParlayBuilder styling so the
+     * Chip pattern, mirrors MatchupsBoard / ParlayBuilder styling so the
      * owner reads the same control affordance across every surface.
      */
     $chipClass = static function (bool $active): string {
@@ -18,7 +18,7 @@
             : 'px-3 py-1.5 rounded-r7 text-xs font-mono font-medium tracking-widest uppercase border border-border-soft bg-slate/40 text-text-mid hover:text-text hover:border-text-dim/50 transition-colors';
     };
 
-    /** Sport pill color — one chip color per league in the row's own cell. */
+    /** Sport pill color, one chip color per league in the row's own cell. */
     $sportPillClass = static function (string $sport): string {
         return match ($sport) {
             'MLB' => 'bg-amber-400/15 text-amber-300 border-amber-400/40',
@@ -29,7 +29,7 @@
         };
     };
 
-    /** Edge cell color — green for +, red for −, dim for null. */
+    /** Edge cell color, green for +, red for −, dim for null. */
     $edgeClass = static function (?float $edge): string {
         if ($edge === null) {
             return 'text-text-dim';
@@ -46,7 +46,7 @@
     /** Format an American odds integer with its leading sign. */
     $fmtOdds = static function (?int $odds): string {
         if ($odds === null) {
-            return '—';
+            return '-';
         }
         return $odds > 0 ? '+'.$odds : (string) $odds;
     };
@@ -54,7 +54,7 @@
     /** Format a probability as "22.0%" rounded to 1 decimal. */
     $fmtProb = static function (?float $p): string {
         if ($p === null) {
-            return '—';
+            return '-';
         }
         return number_format($p * 100.0, 1).'%';
     };
@@ -62,7 +62,7 @@
     /** Format an edge in pp with sign (e.g. "+5.4pp"). */
     $fmtEdge = static function (?float $pp): string {
         if ($pp === null) {
-            return '—';
+            return '-';
         }
         $sign = $pp > 0 ? '+' : '';
         return $sign.number_format($pp, 1).'pp';
@@ -71,7 +71,7 @@
     /** Format a Kelly stake percent as "1.2% bankroll". */
     $fmtKelly = static function (?float $pct): string {
         if ($pct === null) {
-            return '—';
+            return '-';
         }
         return number_format($pct, 1).'% bankroll';
     };

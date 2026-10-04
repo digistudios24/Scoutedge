@@ -1,5 +1,5 @@
 {{--
-    /watchlist — today's starred picks across every sport. Row-level
+    /watchlist, today's starred picks across every sport. Row-level
     actions are "Flag this" (jumps into FlagLog with prefills) and
     "Dismiss" (removes from the watchlist). Nightly cleanup empties
     the list at 03:00 ET so this page is a TODAY-only surface.
@@ -49,7 +49,7 @@
         Today's watchlist
     </h1>
     <p class="mt-1 text-meta text-text-mid max-w-xl">
-        Picks you're keeping an eye on — clears at midnight.
+        Picks you're keeping an eye on, clears at midnight.
     </p>
 
     @if ($totalCount === 0)
@@ -119,7 +119,7 @@
                                             $modelPct = number_format($prob * 100, 1);
                                         }
                                     } catch (\Throwable) {
-                                        // Snapshot math is best-effort — never
+                                        // Snapshot math is best-effort, never
                                         // crash the watchlist page over it.
                                     }
                                 }

@@ -5,7 +5,7 @@
 
 @php
     // Normalise the timestamp shown in the footer. We accept a Carbon, a
-    // DateTimeInterface, an ISO string, or nothing — anything unparseable
+    // DateTimeInterface, an ISO string, or nothing, anything unparseable
     // silently degrades to "just now" so the panel never crashes on a bad
     // prop from the caller.
     $stamp = (function () use ($updatedAt): string {
@@ -23,19 +23,19 @@
     })();
 
     // The DTO may be null (non-MLB flag, StatsAPI failure, no game today).
-    // We surface a single empty-state row in that case — every downstream
+    // We surface a single empty-state row in that case, every downstream
     // calc below is guarded so a partial DTO also renders cleanly.
     $ctx = $context;
     $hasCtx = $ctx !== null;
 
-    // Handedness chip glyph — displayed next to the pitcher name.
+    // Handedness chip glyph, displayed next to the pitcher name.
     $handLabel = null;
     if ($hasCtx && $ctx->starter_hand !== null) {
         $handLabel = $ctx->starter_hand === 'L' ? 'LHP' : 'RHP';
     }
 
     // Park index color pill: green ≥ 105, dim ≈ 100, red < 95. Same three
-    // colors used across the rest of ScoutEdge — never introduce a new hue
+    // colors used across the rest of ScoutEdge, never introduce a new hue
     // here.
     $parkIdx = $hasCtx ? (int) $ctx->park_hr_index : 100;
     if ($parkIdx >= 105) {
@@ -48,11 +48,11 @@
 
     // L4 delta triangle: shown when the L4 HR/9 is meaningfully worse than
     // the pitcher's season baseline (dangerous for the pitcher = green for
-    // the hitter — the flag holder is scouting the hitter).
+    // the hitter, the flag holder is scouting the hitter).
     $showL4Delta = $hasCtx && $ctx->l4WorseThanSeason();
 
     // Pre-format the two HR/9 values (or a dash) so the view stays declarative.
-    $fmtHr9 = fn (?float $v): string => $v === null ? '—' : number_format($v, 2, '.', '');
+    $fmtHr9 = fn (?float $v): string => $v === null ? '-' : number_format($v, 2, '.', '');
 @endphp
 
 <article
@@ -75,7 +75,7 @@
     </header>
 
     @if(! $hasCtx)
-        {{-- Empty state — service returned null. Keep it quiet; the flag
+        {{-- Empty state, service returned null. Keep it quiet; the flag
              form still functions without the panel. --}}
         <div class="py-6 text-center text-meta text-text-dim">
             Matchup data unavailable
@@ -164,7 +164,7 @@
                                 @endif
                             </div>
                         @else
-                            <div class="mt-1 text-meta text-text-dim">—</div>
+                            <div class="mt-1 text-meta text-text-dim">, </div>
                         @endif
                     </div>
                 @endforeach

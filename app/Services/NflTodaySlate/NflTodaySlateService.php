@@ -1089,8 +1089,20 @@ class NflTodaySlateService
      * actual gameday contributor. A rookie WR5 or a healthy scratch has
      * gamesCounted 0 → dropped from the pool. gamesCounted null means we
      * couldn't fetch — keep them in the pool as a fail-safe.
+     *
+     * CAVEAT (2026-10-04): ESPN's gamelog sometimes returns a successful
+     * response with ZERO events for a team's receivers (data lag, API
+     * freshness, or an ID collision we haven't tracked down). On BAL
+     * specifically, EVERY receiver — Flowers, Bateman, Likely, Andrews —
+     * came back with gamesCounted = 0 even mid-season, dropping all BAL
+     * pass-catchers from the slate. Lowered the floor from 1 → 0 so a
+     * genuine data-lag team isn't wiped out. The capByPosition sort still
+     * ranks by gamesCounted DESC, so real starters with populated gamelog
+     * data float to the top of their position bucket; teams with full
+     * data-lag fall through to roster-order (depth chart), which is
+     * better than returning zero receivers.
      */
-    private const DEPTH_MIN_GAMES_COUNTED = 1;
+    private const DEPTH_MIN_GAMES_COUNTED = 0;
 
     /**
      * Filter a team's skill players to the actual gameday contributors:

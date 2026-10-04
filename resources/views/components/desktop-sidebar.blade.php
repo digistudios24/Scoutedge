@@ -128,8 +128,8 @@
              (yesterday) → park today's maybes (watchlist) → commit to a
              ticket (parlay). Owner-only; route middleware + mount()
              both guard. --}}
-        @php $isWatch = request()->routeIs('watchlist'); @endphp
-        <a href="{{ route('watchlist') }}" wire:navigate
+        @php $isWatch = request()->routeIs('watchlist.index'); @endphp
+        <a href="{{ route('watchlist.index') }}" wire:navigate
            @class([
                'flex items-center gap-3 px-3 py-2.5 rounded-r7 text-[13.5px] transition-colors',
                'text-text bg-gradient-to-r from-green/[0.08] to-green/[0.02] shadow-[inset_2px_0_0_#00FF87,0_0_20px_-8px_rgba(0,255,135,0.4)]' => $isWatch,

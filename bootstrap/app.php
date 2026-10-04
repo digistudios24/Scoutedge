@@ -34,8 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Diagnostic logger — every 405 Method Not Allowed on this app
         // writes the method / URL / referrer / UA to storage/logs so
         // we can see exactly which form or wire action is POSTing to
-        // a GET-only route. Logs loudly then re-throws so the normal
-        // 405 response path still fires.
+        // a GET-only route.
         $exceptions->reportable(function (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e) {
             $r = request();
             \Log::warning('405 Method Not Allowed', [
@@ -47,5 +46,28 @@ return Application::configure(basePath: dirname(__DIR__))
                 'allow'      => $e->getHeaders()['Allow'] ?? null,
                 'is_livewire' => $r->headers->get('x-livewire') !== null,
             ]);
+        });
+
+        // Defensive 405 renderer: when a POST hits a GET-only route (e.g.
+        // Livewire JS fails to boot and a wire:click button submits as a
+        // native form POST to the current URL), redirect the user to GET
+        // of the same path instead of showing Symfony's raw error page.
+        // The reportable handler above still logs the incident so we can
+        // see the pattern in laravel.log and chase the Livewire-not-booting
+        // root cause separately.
+        //
+        // Skipped for /livewire/* paths (Livewire's own routes handle their
+        // 405s internally) and for genuine API clients that expect JSON.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e, Request $request) {
+            if ($request->is('livewire/*') || $request->expectsJson()) {
+                return null; // fall through to default handler
+            }
+            $allowed = array_map('strtoupper', explode(',', (string) ($e->getHeaders()['Allow'] ?? '')));
+            if (in_array('GET', $allowed, true)) {
+                // Preserve query string on the redirect so URL-persisted
+                // state (sport chips, filters) survives the bounce.
+                return redirect()->to($request->fullUrl(), 303);
+            }
+            return null;
         });
     })->create();

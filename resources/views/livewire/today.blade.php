@@ -349,19 +349,35 @@
              matchCount: 0,
              applyFilter() {
                  const needle = this.q.toLowerCase().trim();
-                 // Only act on pick cards — identified by aria-label containing
-                 // ' pick' (anytime HR pick, anytime goal pick, anytime TD pick,
-                 // first basket pick). Leaves game-header articles + other
-                 // articles alone so the slate structure stays intact.
-                 const picks = document.querySelectorAll('article[aria-label*=\' pick\']');
-                 let visible = 0;
-                 picks.forEach(el => {
-                     const label = (el.getAttribute('aria-label') || '').toLowerCase();
-                     const match = !needle || label.includes(needle);
-                     el.style.display = match ? '' : 'none';
-                     if (match) visible++;
+                 const searchActive = needle.length > 0;
+
+                 // Hide the Top Picks podium entirely when the user is
+                 // searching — it's a curated ranking that only makes sense
+                 // for the full slate. Restore it when the query clears.
+                 const topPicks = document.querySelector('[data-search-section=\'top-picks\']');
+                 if (topPicks) topPicks.style.display = searchActive ? 'none' : '';
+
+                 // For each game section: show pick cards whose aria-label
+                 // matches, hide the rest. Then if a section ends up with
+                 // zero matching picks visible, hide the WHOLE section (its
+                 // header, scorelines, everything) so the UI stays clean —
+                 // no empty game cards hanging around.
+                 let totalVisible = 0;
+                 document.querySelectorAll('[data-search-section=\'game\']').forEach(section => {
+                     const picks = section.querySelectorAll('article[aria-label*=\' pick\']');
+                     let sectionVisible = 0;
+                     picks.forEach(el => {
+                         const label = (el.getAttribute('aria-label') || '').toLowerCase();
+                         const match = !searchActive || label.includes(needle);
+                         el.style.display = match ? '' : 'none';
+                         if (match) sectionVisible++;
+                     });
+                     // Hide the whole game section when searching + no matches
+                     section.style.display = (searchActive && sectionVisible === 0) ? 'none' : '';
+                     totalVisible += sectionVisible;
                  });
-                 this.matchCount = needle ? visible : -1;
+
+                 this.matchCount = searchActive ? totalVisible : -1;
              }
          }"
          x-init="$watch('q', () => applyFilter())"
@@ -571,7 +587,7 @@
              ================================================================= --}}
         @php $topPicks = $this->topPicks; @endphp
         @if (! empty($topPicks))
-            <section class="top-picks-stage px-6 space-y-3">
+            <section class="top-picks-stage px-6 space-y-3" data-search-section="top-picks">
 
                 {{-- Ambient colored orbs drift behind the leaderboard. --}}
                 <div class="orb-layer" aria-hidden="true">
@@ -777,6 +793,7 @@
                 @endphp
 
                 <section wire:key="{{ $gameKey }}"
+                         data-search-section="game"
                          class="today-fade-up rounded-r14 border border-border-soft bg-slate/30 overflow-hidden"
                          style="animation-delay: {{ min($loop->index, 15) * 40 }}ms">
 

@@ -84,8 +84,22 @@ class NflTodaySlateService
     /** Skill positions considered for anytime-TD scoring. */
     private const SKILL_POSITIONS = ['WR', 'RB', 'TE', 'QB'];
 
-    /** How many players per game to surface (across BOTH teams). */
-    private const PLAYERS_PER_GAME = 10;
+    /**
+     * How many players per game to surface (across BOTH teams).
+     *
+     * Raised from 10 → 24 on 2026-10-04 after Zay Flowers (BAL WR1) and
+     * the rest of BAL's receiving corps got pushed below the cutoff by
+     * TEN's healthier gamelog data. ESPN's gamelog sometimes returns
+     * zero events for an entire team's receivers (data lag / ID weirdness),
+     * zeroing their recent-form scores → bottom of the game's sort → cut
+     * by the top-10 cap even though they're real starters.
+     *
+     * 24 covers the max roster footprint allowed by the position caps:
+     * 12 per team × 2 teams = 24. In practice most games will show 14-18
+     * since each team rarely stacks the full cap. User can prop-search any
+     * player on either side without the slate hiding them silently.
+     */
+    private const PLAYERS_PER_GAME = 24;
 
     /**
      * Teams whose home stadium is domed / retractable — weather fetch is

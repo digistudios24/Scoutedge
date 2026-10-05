@@ -40,7 +40,19 @@ class EnsureUserIsSubscriberActive
             abort(403);
         }
 
-        if (! in_array($user->subscription_status, ['active', 'trialing'], true)) {
+        // Two independent signals that this user has paid access:
+        //   (a) Cashier — a 'default' subscription that is active or on
+        //       trial. This is the authoritative post-Stripe truth and
+        //       is maintained by the StripeWebhookController.
+        //   (b) Legacy manual flag — `subscription_status` in the users
+        //       enum, set out-of-band by the owner CLI commands before
+        //       Stripe was wired up. Kept as a fallback so the manual
+        //       Phase 2 cohort (and any dev-env seeded subscriber) keeps
+        //       working during the Stripe cutover.
+        $hasCashier = method_exists($user, 'subscribed') && $user->subscribed('default');
+        $hasLegacy  = in_array($user->subscription_status, ['active', 'trialing'], true);
+
+        if (! $hasCashier && ! $hasLegacy) {
             return response()
                 ->view('errors.subscription-inactive', [], 402);
         }

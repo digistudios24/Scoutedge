@@ -821,7 +821,23 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
           <li>Line-shopping across major books</li>
           <li>Cancel anytime, no annual commitment</li>
         </ul>
-        <a href="{{ $primaryCtaHref }}" class="btn btn-g plan-cta" style="align-self:flex-start">{{ $inviteOnly ? 'Request access' : 'Get the picks' }} <span class="ar">→</span></a>
+        @php
+            // Picks plan CTA. Three states, in precedence order:
+            //   1. Guest + invite_required ON  → "Request access" (login route)
+            //      — paid signup is gated behind manual onboarding in Phase 1.
+            //   2. Guest + invite_required OFF → "Create account + subscribe"
+            //      (register with ?next=picks so post-register redirects into
+            //      Stripe Checkout).
+            //   3. Authenticated                → "Start subscription" straight
+            //      into Stripe Checkout for the picks plan.
+            $picksCtaHref  = auth()->check()
+                ? route('billing.checkout', ['plan' => 'picks'])
+                : ($inviteOnly ? route('login') : route('register', ['next' => 'picks']));
+            $picksCtaLabel = auth()->check()
+                ? 'Start subscription'
+                : ($inviteOnly ? 'Request access' : 'Create account + subscribe');
+        @endphp
+        <a href="{{ $picksCtaHref }}" class="btn btn-g plan-cta" style="align-self:flex-start">{{ $picksCtaLabel }} <span class="ar">→</span></a>
       </div>
     </div>
   </div>

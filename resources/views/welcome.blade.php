@@ -900,9 +900,13 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>
         <a href="{{ route('login') }}">Log in</a>
+        <a href="{{ route('legal.terms') }}">Terms</a>
+        <a href="{{ route('legal.privacy') }}">Privacy</a>
+        <a href="{{ route('contact') }}">Contact</a>
+        <a href="{{ route('responsible-gambling') }}">Responsible Gambling</a>
       </div>
     </div>
-    <div class="legal"><span>© {{ date('Y') }} ScoutEdge. Not a sportsbook. No bets are placed here.</span><span>21+ · Gambling problem? Call 1-800-GAMBLER</span></div>
+    <div class="legal"><span>© {{ date('Y') }} ScoutEdge. Not a sportsbook. No bets are placed here.</span><span>21+ · Gambling problem? Call <a href="tel:1-800-426-2537">1-800-GAMBLER</a></span></div>
   </div>
 </footer>
 

@@ -753,12 +753,12 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="rules" style="padding-top:40px">
   <div class="wrap">
     <div class="shead">
-      <div><span class="idx rv">(08) The rules</span><h2 class="h rv">A number only means something <span class="mut">if it can't be gamed.</span></h2></div>
+      <div><span class="idx rv">(08) House rules</span><h2 class="h rv">A number only means something <span class="mut">if it can't be gamed.</span></h2></div>
     </div>
     <div class="rules">
-      <div class="rule rv"><span class="n">Rule 01</span><h3>Nothing gets deleted.</h3><p>Every flag is permanent the moment it's filed. No hiding a bad read, no quietly trimming a bad week.</p></div>
-      <div class="rule rv"><span class="n">Rule 02</span><h3>Silence is a miss.</h3><p>If the window closes and you never made the call, it's scored as a miss. Exactly how the market would score it.</p></div>
-      <div class="rule rv"><span class="n">Rule 03</span><h3>The number is always live.</h3><p>Recomputed from every flag on every page load. No caching, no smoothing, no "as of last Friday."</p></div>
+      <div class="rule rv"><span class="n">No undo button</span><h3>Nothing gets deleted.</h3><p>Every flag is permanent the moment it's filed. No hiding a bad read, no quietly trimming a bad week. The log earns its reputation by refusing to flatter you.</p></div>
+      <div class="rule rv"><span class="n">Silence counts</span><h3>No call = a miss.</h3><p>Let a window close without filing a verdict and it books as a miss. Exactly how your sportsbook would score it. The record never gets a convenient "I meant to."</p></div>
+      <div class="rule rv"><span class="n">No stale math</span><h3>The number is always live.</h3><p>Recomputed from every flag on every page load. No caching, no smoothing, no "as of last Friday." The hit rate you see is the hit rate right now.</p></div>
     </div>
   </div>
 </section>

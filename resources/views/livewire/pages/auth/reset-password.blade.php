@@ -1,11 +1,14 @@
 <?php
 
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Volt\Component;
@@ -33,6 +36,21 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function resetPassword(): void
     {
+        // SECURITY: 3 reset submissions / 1 minute per IP.
+        // See docs/AUTH_HARDENING.md.
+        $throttleKey = 'password-reset|'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            event(new Lockout(request()));
+            $seconds = RateLimiter::availableIn($throttleKey);
+            throw ValidationException::withMessages([
+                'email' => trans('auth.throttle', [
+                    'seconds' => $seconds,
+                    'minutes' => ceil($seconds / 60),
+                ]),
+            ]);
+        }
+        RateLimiter::hit($throttleKey, 60);
+
         $this->validate([
             'token' => ['required'],
             'email' => ['required', 'string', 'email'],

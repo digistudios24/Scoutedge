@@ -52,6 +52,15 @@
 
     <div class="mb-6"></div>
 
+    {{-- Scrollable nav body. `flex-1 min-h-0` lets this fill the space
+         between the brand and the user footer at the bottom, and
+         `overflow-y-auto` enables an internal scrollbar on short
+         viewports (laptop screens where the full link list + footer
+         exceeded 100vh and clipped the last items). `-mr-2 pr-2`
+         makes the scrollbar sit in a dedicated gutter so it doesn't
+         crowd the labels. --}}
+    <div class="flex-1 min-h-0 overflow-y-auto -mr-2 pr-2">
+
     {{-- PRIMARY --}}
     <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase px-3 mb-2">Primary</div>
     <nav class="flex flex-col gap-0.5" aria-label="Primary">
@@ -248,8 +257,11 @@
         </a>
     </nav>
 
-    {{-- Footer: user + logout --}}
-    <div class="mt-auto pt-5 border-t border-border">
+    </div> {{-- end of scrollable nav body --}}
+
+    {{-- Footer: user + logout. Stays pinned at the bottom because the
+         scroll wrapper above owns the flex-1 slot. --}}
+    <div class="pt-5 border-t border-border">
         @auth
             @php
                 $u = auth()->user();

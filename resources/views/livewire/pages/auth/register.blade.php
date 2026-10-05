@@ -1,10 +1,13 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -20,6 +23,21 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function register(): void
     {
+        // SECURITY: 3 registrations / 1 minute per IP.
+        // See docs/AUTH_HARDENING.md.
+        $throttleKey = 'register|'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            event(new Lockout(request()));
+            $seconds = RateLimiter::availableIn($throttleKey);
+            throw ValidationException::withMessages([
+                'email' => trans('auth.throttle', [
+                    'seconds' => $seconds,
+                    'minutes' => ceil($seconds / 60),
+                ]),
+            ]);
+        }
+        RateLimiter::hit($throttleKey, 60);
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],

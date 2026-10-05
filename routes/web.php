@@ -110,7 +110,7 @@ Route::middleware(['auth', 'owner'])->group(function () {
 // Subscriber routes (Whop-gated in Phase 4; manual in Phase 2).
 // Subscribers see ONLY the Pick Card. Never owner surfaces.
 // ============================================================
-Route::middleware(['auth', 'subscriber.active'])->group(function () {
+Route::middleware(['auth', 'verified', 'subscriber.active'])->group(function () {
 
     // Phase 4 — Daily Pick Card.
     Route::get('/pick', PickCard::class)->name('pick.today');

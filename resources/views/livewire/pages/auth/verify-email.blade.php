@@ -1,8 +1,11 @@
 <?php
 
 use App\Livewire\Actions\Logout;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -18,6 +21,22 @@ new #[Layout('layouts.guest')] class extends Component
 
             return;
         }
+
+        // SECURITY: 3 resend requests / 1 minute per user. Prevents an
+        // authed account from spamming the mailer (Hostinger quotas).
+        // See docs/AUTH_HARDENING.md.
+        $throttleKey = 'verification-send|'.Auth::id();
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            event(new Lockout(request()));
+            $seconds = RateLimiter::availableIn($throttleKey);
+            throw ValidationException::withMessages([
+                'email' => trans('auth.throttle', [
+                    'seconds' => $seconds,
+                    'minutes' => ceil($seconds / 60),
+                ]),
+            ]);
+        }
+        RateLimiter::hit($throttleKey, 60);
 
         Auth::user()->sendEmailVerificationNotification();
 

@@ -1,6 +1,9 @@
 <?php
 
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Volt\Component;
 
@@ -13,6 +16,21 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function sendPasswordResetLink(): void
     {
+        // SECURITY: 3 requests / 1 minute per IP.
+        // See docs/AUTH_HARDENING.md.
+        $throttleKey = 'password-request|'.request()->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            event(new Lockout(request()));
+            $seconds = RateLimiter::availableIn($throttleKey);
+            throw ValidationException::withMessages([
+                'email' => trans('auth.throttle', [
+                    'seconds' => $seconds,
+                    'minutes' => ceil($seconds / 60),
+                ]),
+            ]);
+        }
+        RateLimiter::hit($throttleKey, 60);
+
         $this->validate([
             'email' => ['required', 'string', 'email'],
         ]);

@@ -46,7 +46,9 @@ class LoginForm extends Form
      */
     protected function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        // SECURITY: 6 attempts / 1 minute, keyed by lowercased email + IP
+        // (see throttleKey()). Documented in docs/AUTH_HARDENING.md.
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 6)) {
             return;
         }
 

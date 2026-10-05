@@ -31,6 +31,28 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
+        // Sentry — ship real exceptions to the error monitor. Registered
+        // first so the dedup rules below (which short-circuit via return
+        // early patterns in their own closures) still get their turn, and
+        // the native Laravel log channel still receives everything.
+        //
+        // Noisy exceptions are filtered out: 404s, unauthed owner-route
+        // hits, and normal form validation would otherwise burn through
+        // the free Sentry quota (5k events/mo) within hours.
+        //
+        // When SENTRY_LARAVEL_DSN is blank the service provider never
+        // binds 'sentry', so the guard below just no-ops locally.
+        if (app()->bound('sentry')) {
+            $exceptions->reportable(function (\Throwable $e) {
+                $skip = $e instanceof \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+                    || $e instanceof \Illuminate\Auth\AuthenticationException
+                    || $e instanceof \Illuminate\Validation\ValidationException;
+                if (! $skip) {
+                    app('sentry')->captureException($e);
+                }
+            });
+        }
+
         // Diagnostic logger — every 405 Method Not Allowed on this app
         // writes the method / URL / referrer / UA to storage/logs so
         // we can see exactly which form or wire action is POSTing to

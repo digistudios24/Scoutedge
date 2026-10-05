@@ -160,7 +160,10 @@ h1.hl .ln>span{display:inline-block;transform:translateY(105%);transition:transf
 section.s{padding:160px 0}
 @media(max-width:700px){section.s{padding:100px 0}}
 .shead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:end;margin-bottom:80px}
-.idx{font-family:var(--mono);font-size:12px;color:var(--green);letter-spacing:.06em;margin-bottom:20px;display:block}
+.idx{display:inline-flex;align-items:center;gap:12px;font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-dim);padding:7px 14px 7px 16px;border-left:2px solid var(--green);background:linear-gradient(90deg,rgba(0,255,135,.08) 0%,transparent 70%);margin-bottom:28px;position:relative}
+.idx::before{content:"";position:absolute;left:-2px;top:50%;width:8px;height:8px;background:var(--green);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 4px var(--canvas),0 0 12px rgba(0,255,135,.5)}
+.idx b{color:var(--green);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.idx s{color:var(--text-mid);text-decoration:none;font-weight:500}
 h2.h{font-size:clamp(40px,5.2vw,76px);font-weight:500;letter-spacing:-.045em;line-height:.98;text-wrap:balance}
 h2.h .mut{color:var(--text-dim)}
 .shead p{font-size:18px;color:var(--text-mid);line-height:1.55;max-width:460px;text-wrap:pretty}
@@ -304,7 +307,9 @@ h2.h .mut{color:var(--text-dim)}
 .rule:hover .seal{transform:rotate(-14deg) scale(1.06)}
 
 .final{background:var(--green);color:var(--canvas);padding:150px 0 0;overflow:hidden;position:relative}
-.final .idx{color:var(--canvas);opacity:.6}
+.final .idx{color:var(--canvas);background:rgba(5,7,14,.08);border-left-color:var(--canvas)}
+.final .idx::before{background:var(--canvas);box-shadow:0 0 0 4px var(--green),0 0 10px rgba(5,7,14,.3)}
+.final .idx b{color:var(--canvas)}
 .final h2{font-size:clamp(60px,10.5vw,176px);font-weight:600;letter-spacing:-.065em;line-height:.86}
 .final-row{display:flex;justify-content:space-between;align-items:flex-end;gap:40px;flex-wrap:wrap;margin-top:56px;padding-bottom:120px}
 .final-row p{font-size:20px;max-width:440px;line-height:1.45;font-weight:500}
@@ -502,7 +507,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="how">
   <div class="wrap">
     <div class="shead">
-      <div><span class="idx rv">(01) Filing</span><h2 class="h rv">Write it like you text it. <span class="mut">ScoutEdge knows what you mean.</span></h2></div>
+      <div><span class="idx rv"><b>CH.01</b> Filing</span><h2 class="h rv">Write it like you text it. <span class="mut">ScoutEdge knows what you mean.</span></h2></div>
       <p class="rv" style="--d:.1s"><span style="color:var(--text)">Type the read the way you'd text a friend.</span> ScoutEdge picks out the player, the market and the window, and asks once if anything's unclear. Nothing is filed until you press <span class="mono" style="color:var(--text)">↵</span>.</p>
     </div>
     <div class="how">
@@ -576,7 +581,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   <div class="wrap">
     <div class="rec-grid">
       <div class="rv" id="rateBox">
-        <span class="idx">(02) The record · sample view</span>
+        <span class="idx"><b>CH.02</b> The record <s>· sample view</s></span>
         <div class="rate"><span id="rateNum">0.0</span><small>%</small></div>
         <p class="rate-sub">Doesn't sound like much. But at an average price of <b>+310</b>, break-even is 24.4%. <b>Everything above that line is the edge.</b></p>
         <div class="edge">
@@ -604,7 +609,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="reads">
   <div class="wrap">
     <div class="shead">
-      <div><span class="idx rv">(03) Reads that paid</span><h2 class="h rv">Real flags, <span class="mut">real receipts.</span></h2></div>
+      <div><span class="idx rv"><b>CH.03</b> Reads that paid</span><h2 class="h rv">Real flags, <span class="mut">real receipts.</span></h2></div>
       <p class="rv" style="--d:.1s">Each one was filed before the market moved. The window closed, the verdict stuck. Pulled from recent weeks across every sport we cover.</p>
     </div>
     <div class="reads">
@@ -672,7 +677,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="quotes">
   <div class="wrap">
     <div class="shead" style="margin-bottom:56px">
-      <div><span class="idx rv">(04) Receipts</span><h2 class="h rv">Bettors who checked their gut. <span class="mut">Some of them didn't like the answer.</span></h2></div>
+      <div><span class="idx rv"><b>CH.04</b> Receipts</span><h2 class="h rv">Bettors who checked their gut. <span class="mut">Some of them didn't like the answer.</span></h2></div>
       <p class="rv" style="--d:.1s">That's the point. A number that can't be gamed only matters if you're willing to find out what it says.</p>
     </div>
     <div class="quotes-grid">
@@ -714,7 +719,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
   <div class="wrap">
     <div class="pick-grid">
       <div>
-        <span class="idx rv">(05) Picks</span>
+        <span class="idx rv"><b>CH.05</b> Picks</span>
         <h2 class="h rv">Picks that show<br><span class="mut">their receipts.</span></h2>
         <div class="plist rv" style="--d:.1s">
           <div><span class="n">01</span><span>Every card ships with the read it came from, in plain words.</span></div>
@@ -757,7 +762,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="rules" style="padding-top:40px">
   <div class="wrap">
     <div class="shead">
-      <div><span class="idx rv">(08) House rules</span><h2 class="h rv">A number only means something <span class="mut">if it can't be gamed.</span></h2></div>
+      <div><span class="idx rv"><b>CH.08</b> House rules</span><h2 class="h rv">A number only means something <span class="mut">if it can't be gamed.</span></h2></div>
     </div>
     <div class="rules">
       <div class="rule rv">
@@ -788,7 +793,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="pricing">
   <div class="wrap">
     <div class="shead" style="grid-template-columns:1fr;text-align:center;margin-bottom:56px">
-      <div><span class="idx rv">(06) Pricing</span><h2 class="h rv">Free to log. <span class="mut">Pay only when you want the picks.</span></h2></div>
+      <div><span class="idx rv"><b>CH.06</b> Pricing</span><h2 class="h rv">Free to log. <span class="mut">Pay only when you want the picks.</span></h2></div>
     </div>
     <div class="price-grid">
       <div class="plan rv">
@@ -825,7 +830,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 <section class="s" id="faq" style="padding-top:40px">
   <div class="wrap">
     <div class="shead" style="grid-template-columns:1fr;text-align:center;margin-bottom:48px">
-      <div><span class="idx rv">(07) FAQ</span><h2 class="h rv">Questions <span class="mut">worth asking.</span></h2></div>
+      <div><span class="idx rv"><b>CH.07</b> FAQ</span><h2 class="h rv">Questions <span class="mut">worth asking.</span></h2></div>
     </div>
     <div class="faq-list">
       <details class="faq rv">
@@ -858,7 +863,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
 
 <section class="final">
   <div class="wrap">
-    <span class="idx rv">(09) Your turn</span>
+    <span class="idx rv"><b>CH.09</b> Your turn</span>
     <h2 class="rv">Next game,<br>just call it.</h2>
     <div class="final-row rv" style="--d:.1s">
       <p>Log your first flag tonight. In sixty days you'll know something most bettors never find out.</p>

@@ -98,15 +98,15 @@ new #[Layout('layouts.guest')] class extends Component
         <!-- Password -->
         <div>
             <x-input-label for="password" :value="__('Password')" />
-            <x-text-input wire:model="password" id="password" type="password" name="password" required autocomplete="new-password" />
+            <x-password-input wire:model="password" id="password" name="password" required autocomplete="new-password" />
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
         <!-- Confirm Password -->
         <div>
             <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
-            <x-text-input wire:model="password_confirmation" id="password_confirmation"
-                          type="password" name="password_confirmation" required autocomplete="new-password" />
+            <x-password-input wire:model="password_confirmation" id="password_confirmation"
+                              name="password_confirmation" required autocomplete="new-password" />
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
         </div>
 

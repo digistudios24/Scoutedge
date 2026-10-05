@@ -44,10 +44,9 @@ new #[Layout('layouts.guest')] class extends Component
         <!-- Password -->
         <div>
             <x-input-label for="password" :value="__('Password')" />
-            <x-text-input wire:model="form.password" id="password"
-                          type="password"
-                          name="password"
-                          required autocomplete="current-password" />
+            <x-password-input wire:model="form.password" id="password"
+                              name="password"
+                              required autocomplete="current-password" />
             <x-input-error :messages="$errors->get('form.password')" class="mt-2" />
         </div>
 

@@ -18,6 +18,13 @@ new #[Layout('layouts.guest')] class extends Component
     public string $password = '';
     public string $password_confirmation = '';
 
+    // Compliance gate. Not a legal shield on its own but the industry-
+    // standard age attestation; Stripe's underwriting also asks whether
+    // the product collects it. Server-side `accepted` enforces the box
+    // is actually checked (unchecked Livewire boolean reaches the server
+    // as false → validation blocks). See docs/AUTH_HARDENING.md.
+    public bool $age_confirmed = false;
+
     /**
      * Handle an incoming registration request.
      */
@@ -42,7 +49,15 @@ new #[Layout('layouts.guest')] class extends Component
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'string', 'confirmed', Rules\Password::defaults()],
+            'age_confirmed' => ['accepted'],
+        ], [
+            'age_confirmed.accepted' => 'You must confirm you are 21 or older.',
         ]);
+
+        // The attestation is just a gate; the User table doesn't need
+        // a dedicated column for it — the fact that the row exists at
+        // all means the box was checked.
+        unset($validated['age_confirmed']);
 
         $validated['password'] = Hash::make($validated['password']);
 
@@ -103,6 +118,29 @@ new #[Layout('layouts.guest')] class extends Component
             <x-text-input wire:model="password_confirmation" id="password_confirmation"
                           type="password" name="password_confirmation" required autocomplete="new-password" />
             <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
+        </div>
+
+        {{-- 21+ attestation — compliance gate. Required by Stripe
+             underwriting and by every US sportsbook-adjacent product. --}}
+        <div>
+            <label for="age_confirmed" class="flex items-start gap-3 cursor-pointer group">
+                <input wire:model="age_confirmed" id="age_confirmed" name="age_confirmed"
+                       type="checkbox" required
+                       class="mt-0.5 h-5 w-5 rounded border-border-soft bg-slate text-green
+                              focus:ring-2 focus:ring-green focus:ring-offset-0
+                              focus:ring-offset-canvas cursor-pointer shrink-0" />
+                <span class="text-meta text-text-mid leading-snug group-hover:text-text transition-colors">
+                    I confirm I am 21 or older and in a jurisdiction where
+                    accessing sports-wagering information is legal. I agree
+                    to the
+                    <a href="{{ route('legal.terms') }}" target="_blank" rel="noopener"
+                       class="text-text underline decoration-border-soft hover:decoration-green">Terms</a>
+                    and
+                    <a href="{{ route('legal.privacy') }}" target="_blank" rel="noopener"
+                       class="text-text underline decoration-border-soft hover:decoration-green">Privacy Policy</a>.
+                </span>
+            </label>
+            <x-input-error :messages="$errors->get('age_confirmed')" class="mt-2" />
         </div>
 
         <div class="pt-2 space-y-3">

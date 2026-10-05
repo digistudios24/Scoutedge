@@ -91,6 +91,49 @@ class Today extends Component
      * skill position, rushing yards means RB/QB, receptions means WR/TE.
      * Called from both topPicks() and the game-grouped render helper.
      */
+    /**
+     * Cache key for the current sport's slate "first-built" timestamp.
+     * Lives next to the slate itself (<slate_key>:t) and TTLs together.
+     * Used by `slateFreshness()` to render the "updated N ago" chip
+     * on /today; silently returns a null freshness when the sibling
+     * entry doesn't exist yet (e.g. first load after cache clear).
+     */
+    private function slateStampCacheKey(): string
+    {
+        $day = now(config('app.timezone'))->format('Ymd');
+        $prefix = match ($this->sport) {
+            'NBA'   => 'nba.today_slate',
+            'NFL'   => 'nfl.slate',
+            'NHL'   => 'nhl.today_slate',
+            default => 'today_slate.mlb',
+        };
+        return \App\Support\CacheSchema::key($prefix, $day).':t';
+    }
+
+    /**
+     * Human-readable age of the current slate's cache entry. Reads the
+     * sibling `:t` key stamped on first build. Returns null when the
+     * slate hasn't been built yet (empty state) or the sibling key
+     * never got written (e.g. pre-feature cache). The view's chip is
+     * guarded on this being non-null.
+     */
+    #[Computed]
+    public function slateFreshness(): ?string
+    {
+        try {
+            $t = \Illuminate\Support\Facades\Cache::get($this->slateStampCacheKey());
+        } catch (\Throwable) {
+            return null;
+        }
+        if (! is_int($t)) {
+            return null;
+        }
+        $diff = max(0, time() - $t);
+        if ($diff < 60)   return 'just now';
+        if ($diff < 3600) return floor($diff / 60).'m ago';
+        return floor($diff / 3600).'h ago';
+    }
+
     private function matchesNflMarket(array $player): bool
     {
         $pos = strtoupper((string) ($player['position'] ?? ''));
@@ -214,7 +257,7 @@ class Today extends Component
     public function rawSlate(): array
     {
         try {
-            return match ($this->sport) {
+            $slate = match ($this->sport) {
                 'MLB' => app(TodaySlateService::class)->slateFor(),
                 'NBA' => (bool) config('scoutedge.features.nba_slate', true)
                             ? app(NbaTodaySlateService::class)->slateFor()
@@ -223,6 +266,24 @@ class Today extends Component
                 'NHL' => app(NhlTodaySlateService::class)->slateFor(),
                 default => [],
             };
+
+            // Stamp first-load time for the "updated N min ago" indicator.
+            // Cache::add respects an existing value, so repeated loads
+            // within the slate's natural TTL don't drift the number —
+            // once a day's slate is cached, the stamp sticks with it.
+            // Fail-soft: a cache driver that errors here never breaks
+            // the slate itself.
+            try {
+                \Illuminate\Support\Facades\Cache::add(
+                    $this->slateStampCacheKey(),
+                    time(),
+                    7200, // ~2h, aligned with slate TTLs
+                );
+            } catch (\Throwable) {
+                // Stamping is optional UX. Never let it break rendering.
+            }
+
+            return $slate;
         } catch (\Throwable $e) {
             // Loud log so we can grep for this exact prefix and see WHY the
             // slate blanked. Includes exception class, file, line, and the

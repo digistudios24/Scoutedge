@@ -295,6 +295,14 @@
         ? 'Slate empty'
         : $gameCount.' '.\Illuminate\Support\Str::plural('game', $gameCount).' · '.$dateLabel;
     $desktopSub  = strtoupper($dateLabel).' · '.$gameCount.' '.\Illuminate\Support\Str::plural('game', $gameCount);
+
+    // Append a slate-freshness marker when the sibling cache stamp
+    // exists. Hidden on first-load (empty slate) and on cache drivers
+    // where the stamp didn't survive — the chip just doesn't render.
+    $freshness = $this->slateFreshness;
+    if ($freshness !== null && $gameCount > 0) {
+        $desktopSub .= ' · UPDATED '.strtoupper($freshness);
+    }
 @endphp
 
 <div>

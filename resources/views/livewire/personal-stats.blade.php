@@ -796,7 +796,7 @@
 
             <section class="mt-6 rounded-r14 border border-border-soft bg-slate/50 p-5">
                 {{-- Header --}}
-                <div class="flex items-start justify-between gap-3">
+                <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                     <div class="min-w-0">
                         <div class="font-mono text-[10px] text-text-dim tracking-[0.16em] uppercase">
                             The Scouting Log · Engine
@@ -811,7 +811,7 @@
                     </div>
 
                     {{-- Sport toggle --}}
-                    <div class="inline-flex items-center gap-1 rounded-r10 bg-slate-mid/60 border border-border-soft p-1 shrink-0">
+                    <div class="inline-flex items-center gap-1 rounded-r10 bg-slate-mid/60 border border-border-soft p-1 shrink-0 self-start">
                         @foreach(['mlb' => 'MLB', 'nba' => 'NBA', 'nfl' => 'NFL', 'nhl' => 'NHL'] as $key => $label)
                             <button
                                 type="button"

@@ -417,7 +417,7 @@
                     autocapitalize="none"
                     spellcheck="false"
                     class="flex-1 min-w-0 bg-transparent border-0 outline-none
-                           text-meta text-text placeholder:text-text-dim py-0.5"
+                           text-[16px] md:text-meta text-text placeholder:text-text-dim py-0.5"
                 >
                 <button
                     type="button"

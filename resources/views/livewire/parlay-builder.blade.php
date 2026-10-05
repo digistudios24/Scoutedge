@@ -1,4 +1,4 @@
-<div class="space-y-6 md:space-y-8">
+<div class="space-y-6 md:space-y-8 px-4 md:px-0">
 
     {{-- ====================================================
          Header

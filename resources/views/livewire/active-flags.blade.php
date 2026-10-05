@@ -148,7 +148,7 @@
                                 href="{{ route('flags.edit', $flag) }}"
                                 wire:navigate
                                 aria-label="Edit read for {{ $flag->player_name }}"
-                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                class="flex items-center justify-center gap-1.5 py-2 min-h-11 rounded-r10
                                     border border-border-soft bg-slate text-text-mid
                                     text-nano uppercase tracking-widest font-semibold
                                     hover:text-text hover:border-border-soft/80 transition-colors"
@@ -163,7 +163,7 @@
                                 wire:click="markHit({{ $flag->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
-                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                class="flex items-center justify-center gap-1.5 py-2 min-h-11 rounded-r10
                                     border border-green/30 bg-green/10 text-green
                                     text-nano uppercase tracking-widest font-bold
                                     hover:bg-green/15 transition-colors
@@ -177,7 +177,7 @@
                                 wire:click="markMiss({{ $flag->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
-                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                class="flex items-center justify-center gap-1.5 py-2 min-h-11 rounded-r10
                                     border border-red/25 bg-red/[0.05] text-red
                                     text-nano uppercase tracking-widest font-bold
                                     hover:bg-red/10 transition-colors
@@ -255,7 +255,7 @@
                                 href="{{ route('flags.edit', $flag) }}"
                                 wire:navigate
                                 aria-label="Edit read for {{ $flag->player_name }}"
-                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                class="flex items-center justify-center gap-1.5 py-2 min-h-11 rounded-r10
                                     border border-border-soft bg-slate text-text-mid
                                     text-nano uppercase tracking-widest font-semibold
                                     hover:text-text hover:border-border-soft/80 transition-colors"
@@ -270,7 +270,7 @@
                                 wire:click="markHit({{ $flag->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
-                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                class="flex items-center justify-center gap-1.5 py-2 min-h-11 rounded-r10
                                     border border-green/30 bg-green/10 text-green
                                     text-nano uppercase tracking-widest font-bold
                                     hover:bg-green/15 transition-colors
@@ -283,7 +283,7 @@
                                 wire:click="markMiss({{ $flag->id }})"
                                 wire:loading.attr="disabled"
                                 wire:target="markHit({{ $flag->id }}),markMiss({{ $flag->id }})"
-                                class="flex items-center justify-center gap-1.5 py-2 rounded-r10
+                                class="flex items-center justify-center gap-1.5 py-2 min-h-11 rounded-r10
                                     border border-red/25 bg-red/[0.05] text-red
                                     text-nano uppercase tracking-widest font-bold
                                     hover:bg-red/10 transition-colors

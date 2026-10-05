@@ -288,16 +288,20 @@ h2.h .mut{color:var(--text-dim)}
 .clv b{color:var(--green);font-weight:600}
 @media(max-width:980px){.pick-grid{grid-template-columns:1fr;gap:56px}}
 
-.rules{border-top:1px solid var(--line)}
-.rule{display:grid;grid-template-columns:120px minmax(0,1.2fr) minmax(0,1fr);gap:40px;padding:48px 0;border-bottom:1px solid var(--line);align-items:baseline;position:relative;transition:padding .4s var(--ease)}
-.rule::before{content:"";position:absolute;left:0;top:-1px;height:1px;width:0;background:var(--green);transition:width .6s var(--ease)}
-.rule:hover::before{width:100%}
-.rule:hover{padding-left:12px}
-.rule .n{font-family:var(--mono);font-size:13px;color:var(--text-dim);transition:color .3s}
-.rule:hover .n{color:var(--green)}
-.rule h3{font-size:clamp(28px,3.4vw,48px);font-weight:500;letter-spacing:-.04em;line-height:1.05}
-.rule p{font-size:16px;color:var(--text-mid);line-height:1.6;max-width:420px}
-@media(max-width:860px){.rule{grid-template-columns:1fr;gap:14px;padding:36px 0}}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+@media(max-width:900px){.rules{grid-template-columns:1fr}}
+.rule{position:relative;padding:40px 32px 36px;border-radius:18px;background:linear-gradient(180deg,#0D1424 0%,#07090F 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 0 0 1px var(--line);display:flex;flex-direction:column;gap:22px;overflow:hidden;transition:transform .4s var(--ease),box-shadow .4s var(--ease),border-color .4s}
+.rule::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent 0%,var(--green) 50%,transparent 100%);opacity:.4;transition:opacity .3s}
+.rule::after{content:"";position:absolute;inset:0;background:radial-gradient(220px 160px at 85% -10%,rgba(0,255,135,.08),transparent 70%);pointer-events:none;opacity:0;transition:opacity .5s var(--ease)}
+.rule:hover{transform:translateY(-6px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(0,255,135,.35),0 32px 70px -30px rgba(0,255,135,.3)}
+.rule:hover::before{opacity:1}
+.rule:hover::after{opacity:1}
+.rule .num{font-family:var(--mono);font-size:clamp(72px,8vw,108px);font-weight:500;letter-spacing:-.08em;line-height:.9;background:linear-gradient(180deg,#F0F4FF 15%,#4A5468 110%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rule .n{align-self:flex-start;font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--green);padding:5px 10px;border-radius:4px;background:rgba(0,255,135,.08);box-shadow:inset 0 0 0 1px rgba(0,255,135,.28)}
+.rule h3{font-size:clamp(21px,2.1vw,26px);font-weight:500;letter-spacing:-.025em;line-height:1.2;color:var(--text);max-width:none}
+.rule p{font-size:14px;color:var(--text-mid);line-height:1.65;max-width:none}
+.rule .seal{position:absolute;right:24px;top:24px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:var(--green);background:rgba(0,255,135,.06);box-shadow:inset 0 0 0 1.5px rgba(0,255,135,.35);font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.14em;transform:rotate(-6deg);transition:transform .4s var(--ease)}
+.rule:hover .seal{transform:rotate(-14deg) scale(1.06)}
 
 .final{background:var(--green);color:var(--canvas);padding:150px 0 0;overflow:hidden;position:relative}
 .final .idx{color:var(--canvas);opacity:.6}
@@ -756,9 +760,27 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
       <div><span class="idx rv">(08) House rules</span><h2 class="h rv">A number only means something <span class="mut">if it can't be gamed.</span></h2></div>
     </div>
     <div class="rules">
-      <div class="rule rv"><span class="n">No undo button</span><h3>Nothing gets deleted.</h3><p>Every flag is permanent the moment it's filed. No hiding a bad read, no quietly trimming a bad week. The log earns its reputation by refusing to flatter you.</p></div>
-      <div class="rule rv"><span class="n">Silence counts</span><h3>No call = a miss.</h3><p>Let a window close without filing a verdict and it books as a miss. Exactly how your sportsbook would score it. The record never gets a convenient "I meant to."</p></div>
-      <div class="rule rv"><span class="n">No stale math</span><h3>The number is always live.</h3><p>Recomputed from every flag on every page load. No caching, no smoothing, no "as of last Friday." The hit rate you see is the hit rate right now.</p></div>
+      <div class="rule rv">
+        <div class="num">01</div>
+        <span class="n">No undo button</span>
+        <h3>Nothing gets deleted.</h3>
+        <p>Every flag is permanent the moment it's filed. No hiding a bad read, no quietly trimming a bad week. The log earns its reputation by refusing to flatter you.</p>
+        <div class="seal">SIGNED</div>
+      </div>
+      <div class="rule rv" style="--d:.08s">
+        <div class="num">02</div>
+        <span class="n">Silence counts</span>
+        <h3>No call = a miss.</h3>
+        <p>Let a window close without filing a verdict and it books as a miss. Exactly how your sportsbook would score it. The record never gets a convenient "I meant to."</p>
+        <div class="seal">SIGNED</div>
+      </div>
+      <div class="rule rv" style="--d:.16s">
+        <div class="num">03</div>
+        <span class="n">No stale math</span>
+        <h3>The number is always live.</h3>
+        <p>Recomputed from every flag on every page load. No caching, no smoothing, no "as of last Friday." The hit rate you see is the hit rate right now.</p>
+        <div class="seal">SIGNED</div>
+      </div>
     </div>
   </div>
 </section>

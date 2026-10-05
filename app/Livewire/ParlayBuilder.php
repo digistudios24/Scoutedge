@@ -13,6 +13,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -34,7 +35,10 @@ use Livewire\Component;
 #[Title('Parlay Builder · ScoutEdge')]
 class ParlayBuilder extends Component
 {
+    #[Url(as: 'sport', keep: false)]
     public string $sport = 'MLB';
+
+    #[Url(as: 'mode', keep: false)]
     public string $mode  = ParlayStrategyService::MODE_CHALK;
 
     private const SUPPORTED_SPORTS = ['MLB', 'NFL', 'NHL'];
@@ -49,6 +53,16 @@ class ParlayBuilder extends Component
     public function mount(): void
     {
         abort_unless(auth()->user()?->role === 'owner', 403);
+
+        // Sanitize URL-bound inputs — a visitor can type anything into the
+        // ?sport= / ?mode= query string, so clamp them back to a supported
+        // value before Livewire renders. Prevents a 500 inside slate() and
+        // keeps the UI tolerant of share-link typos.
+        $s = strtoupper($this->sport);
+        $this->sport = in_array($s, self::SUPPORTED_SPORTS, true) ? $s : 'MLB';
+        if (! in_array($this->mode, self::SUPPORTED_MODES, true)) {
+            $this->mode = ParlayStrategyService::MODE_CHALK;
+        }
     }
 
     public function setSport(string $sport): void

@@ -21,17 +21,20 @@
     <div class="flex gap-2" role="tablist" aria-label="Sport">
         @foreach (['MLB', 'NFL', 'NHL'] as $s)
             @php $active = $sport === $s; @endphp
-            <button type="button"
-                    wire:click="setSport('{{ $s }}')"
+            {{-- Rendered as a link with wire:click overlay — Livewire intercepts
+                 the click for a fast partial update when JS is booted, and the
+                 href is the no-JS fallback (query-string sport-switch). --}}
+            <a href="{{ route('parlay.builder', ['sport' => $s, 'mode' => $mode]) }}"
+                    wire:click.prevent="setSport('{{ $s }}')"
                     role="tab"
                     aria-selected="{{ $active ? 'true' : 'false' }}"
                     @class([
-                        'px-4 py-2 rounded-r7 text-sm font-medium font-mono tracking-widest uppercase transition-colors border',
+                        'px-4 py-2 rounded-r7 text-sm font-medium font-mono tracking-widest uppercase transition-colors border no-underline',
                         'border-green/60 bg-green/[0.08] text-green shadow-[0_0_20px_-8px_rgba(0,255,135,0.5)]' => $active,
                         'border-border-soft bg-slate/40 text-text-mid hover:text-text hover:border-text-dim/50' => ! $active,
                     ])>
                 {{ $s }}
-            </button>
+            </a>
         @endforeach
     </div>
 
@@ -41,10 +44,10 @@
     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
         @foreach ($this->strategies as $key => $meta)
             @php $active = $mode === $key; @endphp
-            <button type="button"
-                    wire:click="setMode('{{ $key }}')"
+            <a href="{{ route('parlay.builder', ['sport' => $sport, 'mode' => $key]) }}"
+                    wire:click.prevent="setMode('{{ $key }}')"
                     @class([
-                        'text-left px-4 py-3 rounded-r7 border transition-colors',
+                        'text-left px-4 py-3 rounded-r7 border transition-colors no-underline block',
                         'border-green/60 bg-gradient-to-br from-green/[0.08] to-green/[0.02] shadow-[inset_2px_0_0_#00FF87]' => $active,
                         'border-border-soft bg-slate/40 hover:border-text-dim/50 hover:bg-slate/60' => ! $active,
                     ])>
@@ -56,7 +59,7 @@
                 <div class="mt-1 text-[11.5px] text-text-mid leading-snug">
                     {{ $meta['blurb'] }}
                 </div>
-            </button>
+            </a>
         @endforeach
     </div>
 

@@ -59,7 +59,7 @@
          exceeded 100vh and clipped the last items). `-mr-2 pr-2`
          makes the scrollbar sit in a dedicated gutter so it doesn't
          crowd the labels. --}}
-    <div class="flex-1 min-h-0 overflow-y-auto -mr-2 pr-2">
+    <div class="flex-1 min-h-0 overflow-y-auto scrollbar-rail -mr-2 pr-2">
 
     {{-- PRIMARY --}}
     <div class="font-mono text-[10px] text-text-dim tracking-[0.14em] uppercase px-3 mb-2">Primary</div>

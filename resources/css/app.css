@@ -7,6 +7,35 @@
    icons on first paint. */
 [x-cloak] { display: none !important; }
 
+/* Thin, nearly invisible scrollbar used by in-app rails (sidebar nav,
+   long drawers). Lives alongside the default scrollbar styling for the
+   rest of the page so marketing surfaces keep OS behaviour. Firefox
+   uses the standard properties; WebKit (Chrome, Edge, Safari, Arc) gets
+   the custom pseudo-elements. Thumb brightens on hover so it's
+   discoverable but doesn't dominate. */
+.scrollbar-rail {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(136, 146, 164, 0.25) transparent;
+}
+.scrollbar-rail::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.scrollbar-rail::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-rail::-webkit-scrollbar-thumb {
+  background: rgba(136, 146, 164, 0.25);
+  border-radius: 2px;
+  transition: background 0.2s;
+}
+.scrollbar-rail:hover::-webkit-scrollbar-thumb {
+  background: rgba(136, 146, 164, 0.45);
+}
+.scrollbar-rail::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /*
  * Livewire's default navigation progress bar renders as a bright blue
  * strip at the top of the page during wire:navigate transitions. That

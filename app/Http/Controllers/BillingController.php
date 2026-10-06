@@ -29,29 +29,20 @@ class BillingController extends Controller
      * or if its price_id env var is unset — a misconfigured prod should
      * fail loudly at the checkout boundary, not silently invoice $0.
      */
-    public function checkout(Request $request, string $plan): SymfonyRedirect
+    public function checkout(Request $request, string $plan)
     {
-        \Log::info('[billing-debug] checkout entered plan='.$plan.' user='.($request->user()?->id ?? 'null').' email='.($request->user()?->email ?? 'null'));
-
         $priceId = config("cashier.plans.{$plan}");
-
-        \Log::info('[billing-debug] priceId='.($priceId ?: 'EMPTY'));
-
         abort_if(empty($priceId), 404);
 
-        try {
-            $redirect = $request->user()
-                ->newSubscription('default', $priceId)
-                ->checkout([
-                    'success_url' => route('billing.success').'?session_id={CHECKOUT_SESSION_ID}',
-                    'cancel_url'  => route('billing.cancel'),
-                ]);
-            \Log::info('[billing-debug] checkout session created class='.get_class($redirect));
-            return $redirect;
-        } catch (\Throwable $e) {
-            \Log::error('[billing-debug] checkout threw '.$e::class.': '.$e->getMessage());
-            throw $e;
-        }
+        // Cashier's ->checkout() returns a Laravel\Cashier\Checkout which
+        // implements Responsable — Laravel's router converts it to a
+        // RedirectResponse to Stripe when the controller returns it.
+        return $request->user()
+            ->newSubscription('default', $priceId)
+            ->checkout([
+                'success_url' => route('billing.success').'?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url'  => route('billing.cancel'),
+            ]);
     }
 
     /**

@@ -25,6 +25,17 @@ new #[Layout('layouts.guest')] class extends Component
     // as false → validation blocks). See docs/AUTH_HARDENING.md.
     public bool $age_confirmed = false;
 
+    // Post-register destination hint. Captured on initial GET of the
+    // page from the query string (?next=picks) because by the time
+    // register() runs, Livewire's POST hits /livewire/update and
+    // request()->query('next') is empty.
+    public string $next = '';
+
+    public function mount(): void
+    {
+        $this->next = (string) request()->query('next', '');
+    }
+
     /**
      * Handle an incoming registration request.
      */
@@ -78,10 +89,10 @@ new #[Layout('layouts.guest')] class extends Component
         // Honor ?next=picks on the register URL — the Pricing page's
         // "Create account + subscribe" CTA sends users here with that
         // marker and expects to land in Stripe Checkout, not /dashboard.
-        // Any other `next` value falls through to the role-aware
-        // dashboard router.
-        $next = (string) request()->query('next', '');
-        if ($next === 'picks') {
+        // `$this->next` is captured in mount() from the GET query
+        // string; reading request()->query('next') here would be empty
+        // because Livewire's POST hits /livewire/update, not /register.
+        if ($this->next === 'picks') {
             $this->redirect(route('billing.checkout', ['plan' => 'picks'], absolute: false), navigate: false);
             return;
         }

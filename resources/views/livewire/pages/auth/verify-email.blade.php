@@ -12,6 +12,20 @@ use Livewire\Volt\Component;
 new #[Layout('layouts.guest')] class extends Component
 {
     /**
+     * Poll handler. Runs every few seconds via wire:poll on the view.
+     * The moment the user clicks the verification link in their email
+     * (which may be on a totally different device), the DB row flips
+     * and the next poll here catches it + bounces the active browser
+     * to its intended destination. No manual refresh needed.
+     */
+    public function checkVerified(): void
+    {
+        if (Auth::user()?->hasVerifiedEmail()) {
+            $this->redirectIntended(default: route('dashboard', absolute: false), navigate: true);
+        }
+    }
+
+    /**
      * Send an email verification notification to the user.
      */
     public function sendVerification(): void
@@ -54,7 +68,11 @@ new #[Layout('layouts.guest')] class extends Component
     }
 }; ?>
 
-<div>
+{{-- wire:poll fires checkVerified every 3s. The moment the DB row for
+     this user flips email_verified_at (which the signed-URL click on
+     any device sets), the poll handler bounces this browser onward
+     without the user having to refresh. --}}
+<div wire:poll.3s="checkVerified">
     <div class="text-center mb-6">
         <x-eyebrow color="green" class="mb-2">Verify</x-eyebrow>
         <h2 class="text-card-lg text-text">Check your inbox.</h2>
@@ -62,6 +80,11 @@ new #[Layout('layouts.guest')] class extends Component
 
     <div class="mb-4 text-body text-text-mid leading-normal">
         {{ __('Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn\'t receive the email, we will gladly send you another.') }}
+    </div>
+
+    <div class="mb-4 text-meta text-text-dim flex items-center gap-2">
+        <span class="inline-block w-1.5 h-1.5 rounded-full bg-green animate-pulse"></span>
+        <span>Waiting for you to click the link — this page updates automatically.</span>
     </div>
 
     @if (session('status') == 'verification-link-sent')

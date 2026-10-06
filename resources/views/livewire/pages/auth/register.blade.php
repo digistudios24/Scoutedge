@@ -75,6 +75,17 @@ new #[Layout('layouts.guest')] class extends Component
 
         Auth::login($user);
 
+        // Honor ?next=picks on the register URL — the Pricing page's
+        // "Create account + subscribe" CTA sends users here with that
+        // marker and expects to land in Stripe Checkout, not /dashboard.
+        // Any other `next` value falls through to the role-aware
+        // dashboard router.
+        $next = (string) request()->query('next', '');
+        if ($next === 'picks') {
+            $this->redirect(route('billing.checkout', ['plan' => 'picks'], absolute: false), navigate: false);
+            return;
+        }
+
         $this->redirect(route('dashboard', absolute: false), navigate: true);
     }
 }; ?>

@@ -34,6 +34,7 @@ new #[Layout('layouts.guest')] class extends Component
     public function mount(): void
     {
         $this->next = (string) request()->query('next', '');
+        \Log::info('[register-debug] mount captured next='.$this->next.' from url='.request()->fullUrl());
     }
 
     /**
@@ -92,11 +93,14 @@ new #[Layout('layouts.guest')] class extends Component
         // `$this->next` is captured in mount() from the GET query
         // string; reading request()->query('next') here would be empty
         // because Livewire's POST hits /livewire/update, not /register.
+        \Log::info('[register-debug] register handler checking next='.var_export($this->next, true));
         if ($this->next === 'picks') {
+            \Log::info('[register-debug] redirecting to billing.checkout');
             $this->redirect(route('billing.checkout', ['plan' => 'picks'], absolute: false), navigate: false);
             return;
         }
 
+        \Log::info('[register-debug] falling through to dashboard');
         $this->redirect(route('dashboard', absolute: false), navigate: true);
     }
 }; ?>

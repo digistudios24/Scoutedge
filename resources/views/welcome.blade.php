@@ -729,7 +729,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         @if(! $inviteOnly)
           <div class="price rv" style="--d:.2s">
             <div class="amt">$29<small>/ month</small></div>
-            <a href="{{ route('register') }}" class="tlink">Get the picks →</a>
+            <a href="{{ auth()->check() ? route('billing.checkout', ['plan' => 'picks']) : route('register', ['next' => 'picks']) }}" class="tlink">Get the picks →</a>
           </div>
         @else
           <div class="price rv" style="--d:.2s">

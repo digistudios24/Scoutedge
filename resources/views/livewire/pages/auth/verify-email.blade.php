@@ -20,9 +20,20 @@ new #[Layout('layouts.guest')] class extends Component
      */
     public function checkVerified(): void
     {
-        if (Auth::user()?->hasVerifiedEmail()) {
-            $this->redirectIntended(default: route('dashboard', absolute: false), navigate: true);
+        if (! Auth::user()?->hasVerifiedEmail()) {
+            return;
         }
+
+        // Honour an explicit post-verify target first (set by register.blade
+        // when the user signed up through the Picks CTA). Falls through to
+        // redirectIntended() for everything else, which handles the generic
+        // "they tried to view a verified-gated page before confirming" case.
+        if ($target = Session::pull('post_verify_redirect')) {
+            $this->redirect($target, navigate: false);
+            return;
+        }
+
+        $this->redirectIntended(default: route('dashboard', absolute: false), navigate: true);
     }
 
     /**

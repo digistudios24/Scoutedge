@@ -92,7 +92,16 @@ new #[Layout('layouts.guest')] class extends Component
         // `$this->next` is captured in mount() from the GET query
         // string; reading request()->query('next') here would be empty
         // because Livewire's POST hits /livewire/update, not /register.
+        // Persist the Picks intent across the whole verification detour.
+        // The register handler can't just redirect to billing.checkout and
+        // rely on the verified middleware stashing it as "intended" —
+        // Livewire's wire:poll on /verify-email runs its own request
+        // context where redirect()->intended() may not resolve back to
+        // the pre-register URL. Instead we drop a signal in session and
+        // the verify-email page's checkVerified() reads it first before
+        // falling back to redirectIntended().
         if ($this->next === 'picks') {
+            session(['post_verify_redirect' => route('billing.checkout', ['plan' => 'picks'], absolute: false)]);
             $this->redirect(route('billing.checkout', ['plan' => 'picks'], absolute: false), navigate: false);
             return;
         }

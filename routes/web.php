@@ -53,8 +53,12 @@ Route::get('/dashboard', function () {
 
 // ============================================================
 // Owner-only routes (the personal scouting instrument)
+// `verified` gates the whole surface — every new signup lands on
+// /verify-email first and only reaches /flags etc. after clicking
+// the signed link in their inbox. Matches the subscriber route group
+// below so the paid and free paths both require a confirmed email.
 // ============================================================
-Route::middleware(['auth', 'owner'])->group(function () {
+Route::middleware(['auth', 'verified', 'owner'])->group(function () {
 
     // Phase 1 — Daily Flag Log (the 30-second logging form).
     Route::get('/flags/new', FlagLog::class)->name('flags.new');

@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Route;
 // then resolves the session (because /login IS in the web group), logs
 // the user in, and bounces them to /dashboard. The user never actually
 // reaches the billing controller.
-Route::middleware(['web', 'auth'])->prefix('billing')->name('billing.')->group(function () {
+Route::middleware(['web', 'auth', 'verified'])->prefix('billing')->name('billing.')->group(function () {
     Route::get('/checkout/{plan}', [BillingController::class, 'checkout'])->name('checkout');
     Route::get('/portal', [BillingController::class, 'portal'])->name('portal');
     Route::get('/success', [BillingController::class, 'success'])->name('success');

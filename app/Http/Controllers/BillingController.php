@@ -31,16 +31,27 @@ class BillingController extends Controller
      */
     public function checkout(Request $request, string $plan): SymfonyRedirect
     {
+        \Log::info('[billing-debug] checkout entered plan='.$plan.' user='.($request->user()?->id ?? 'null').' email='.($request->user()?->email ?? 'null'));
+
         $priceId = config("cashier.plans.{$plan}");
+
+        \Log::info('[billing-debug] priceId='.($priceId ?: 'EMPTY'));
 
         abort_if(empty($priceId), 404);
 
-        return $request->user()
-            ->newSubscription('default', $priceId)
-            ->checkout([
-                'success_url' => route('billing.success').'?session_id={CHECKOUT_SESSION_ID}',
-                'cancel_url'  => route('billing.cancel'),
-            ]);
+        try {
+            $redirect = $request->user()
+                ->newSubscription('default', $priceId)
+                ->checkout([
+                    'success_url' => route('billing.success').'?session_id={CHECKOUT_SESSION_ID}',
+                    'cancel_url'  => route('billing.cancel'),
+                ]);
+            \Log::info('[billing-debug] checkout session created class='.get_class($redirect));
+            return $redirect;
+        } catch (\Throwable $e) {
+            \Log::error('[billing-debug] checkout threw '.$e::class.': '.$e->getMessage());
+            throw $e;
+        }
     }
 
     /**

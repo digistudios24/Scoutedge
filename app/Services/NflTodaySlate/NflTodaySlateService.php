@@ -170,18 +170,60 @@ class NflTodaySlateService
 
         $cacheKey = \App\Support\CacheSchema::key('nfl.slate', $target->format('Ymd'));
 
-        return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($target) {
-            try {
-                return $this->buildSlate($target);
-            } catch (Throwable $e) {
-                Log::warning('NflTodaySlateService: slate build failed', [
-                    'date'  => $target->toDateString(),
-                    'error' => $e->getMessage(),
-                ]);
+        // Only a NON-EMPTY slate is cached. Cache::remember() used to store
+        // `[]` for 30 minutes whenever ESPN hiccupped (timeout, 5xx, a
+        // roster blip), so one transient failure showed "No games on the
+        // NFL slate" for half an hour even on game day.
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached) && $cached !== []) {
+            return $cached;
+        }
 
-                return [];
+        try {
+            $slate = $this->buildSlateWithFallback($target, $now);
+        } catch (Throwable $e) {
+            Log::warning('NflTodaySlateService: slate build failed', [
+                'date'  => $target->toDateString(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return [];
+        }
+
+        if ($slate !== []) {
+            Cache::put($cacheKey, $slate, self::CACHE_TTL_SECONDS);
+        }
+
+        return $slate;
+    }
+
+    /**
+     * Build the slate for $target; when that day yields no games (bye-week
+     * Thursday, off-day routing, ESPN returned nothing for that date) walk
+     * forward up to 6 more days and use the first day that has a slate.
+     * On a Saturday, today's games are tried first when any kickoff is
+     * still ahead (late-season Saturday doubleheaders).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildSlateWithFallback(CarbonImmutable $target, CarbonImmutable $now): array
+    {
+        $candidates = [];
+        if ((int) $now->dayOfWeek === 6) {
+            $candidates[] = $now->startOfDay();
+        }
+        for ($i = 0; $i <= 6; $i++) {
+            $candidates[] = $target->startOfDay()->addDays($i);
+        }
+
+        foreach ($candidates as $day) {
+            $slate = $this->buildSlate($day, $now);
+            if ($slate !== []) {
+                return $slate;
             }
-        });
+        }
+
+        return [];
     }
 
     /**
@@ -214,7 +256,12 @@ class NflTodaySlateService
             $endDay->format('Ymd'),
         );
 
-        return Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($startDay, $endDay) {
+        $cachedSchedule = Cache::get($cacheKey);
+        if (is_array($cachedSchedule) && $cachedSchedule !== []) {
+            return $cachedSchedule;
+        }
+
+        $build = function () use ($startDay, $endDay) {
             $out = [];
             // Walk the window day-by-day. ESPN's scoreboard endpoint is per
             // date; a 7-day window is at most 7 HTTP calls, which the shared
@@ -232,7 +279,16 @@ class NflTodaySlateService
                 }
             }
             return $out;
-        });
+        };
+
+        // Don't cache an empty schedule — a transient ESPN failure would
+        // otherwise hide the week's games for 30 minutes.
+        $result = $build();
+        if ($result !== []) {
+            Cache::put($cacheKey, $result, self::CACHE_TTL_SECONDS);
+        }
+
+        return $result;
     }
 
     /**
@@ -263,11 +319,25 @@ class NflTodaySlateService
      *
      * @return array<int, array<string, mixed>>
      */
-    private function buildSlate(CarbonImmutable $target): array
+    private function buildSlate(CarbonImmutable $target, ?CarbonImmutable $now = null): array
     {
         $games = $this->fetchScheduleFor($target);
         if ($games === []) {
             return [];
+        }
+
+        // When previewing ahead (Saturday visit), skip a day whose games
+        // have all kicked off already so we roll forward to Sunday.
+        if ($now !== null && $target->isSameDay($now) && (int) $now->dayOfWeek === 6) {
+            $upcoming = array_filter($games, static function ($g) use ($now) {
+                $t = ($g['game_date'] ?? '') !== '' && ($g['game_time'] ?? '') !== ''
+                    ? CarbonImmutable::parse($g['game_date'].' '.$g['game_time'], config('app.timezone'))
+                    : null;
+                return $t === null || $t->gt($now);
+            });
+            if ($upcoming === []) {
+                return [];
+            }
         }
 
         // One-shot Vegas map for the whole day. Fail-soft to empty.
@@ -920,7 +990,7 @@ class NflTodaySlateService
             $code = strtoupper((string) $code);
             $cacheKey = \App\Support\CacheSchema::key('nfl.roster', $code);
             $cached = Cache::get($cacheKey);
-            if (is_array($cached)) {
+            if (is_array($cached) && $cached !== []) {
                 $result[$code] = $cached;
                 continue;
             }
@@ -964,7 +1034,11 @@ class NflTodaySlateService
                 $players = $this->parseRoster($resp->json(), $code);
             }
             $result[$code] = $players;
-            Cache::put(\App\Support\CacheSchema::key('nfl.roster', $code), $players, self::ROSTER_CACHE_TTL_SECONDS);
+            // Never cache an empty roster: a single failed ESPN call used to
+            // poison the team for 24h, which skipped every game it was in.
+            if ($players !== []) {
+                Cache::put(\App\Support\CacheSchema::key('nfl.roster', $code), $players, self::ROSTER_CACHE_TTL_SECONDS);
+            }
         }
 
         return $result;
@@ -1032,10 +1106,14 @@ class NflTodaySlateService
             if ($activeFlag === false) {
                 continue;
             }
-            $statusType = strtolower((string) (data_get($a, 'status.type')
+            $rawStatus = data_get($a, 'status.type')
                 ?? data_get($a, 'status.name')
                 ?? data_get($a, 'status')
-                ?? ''));
+                ?? '';
+            // `status` can be an object with neither key; casting that array
+            // to string throws under Laravel's error handler and blanked
+            // the whole slate. Treat non-scalars as "unknown" → keep.
+            $statusType = is_scalar($rawStatus) ? strtolower((string) $rawStatus) : '';
             if ($statusType !== '' && ! in_array($statusType, ['active', 'a'], true)) {
                 // Explicitly non-active (IR / practice squad / suspended /
                 // PUP / NFI / etc.) → drop.

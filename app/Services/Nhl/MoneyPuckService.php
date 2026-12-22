@@ -218,6 +218,7 @@ final class MoneyPuckService
                 'ixg'            => round($ixg, 2),
                 'goals_above_x'  => round($goals - $ixg, 2),
                 'pp_goal_share'  => $goals > 0 && $pp !== null ? round((float) $pp['I_F_goals'] / $goals, 3) : null,
+                'toi_per_game'   => round((float) $all['icetime'] / $gp, 1),
                 'pp_toi_per_game'=> $pp !== null ? round((float) $pp['icetime'] / $gp, 1) : null,
                 'ozs_pct'        => ($oz + $dz) > 0 ? round($oz / ($oz + $dz), 3) : null,
             ];

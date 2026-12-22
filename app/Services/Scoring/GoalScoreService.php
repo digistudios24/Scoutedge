@@ -110,10 +110,53 @@ final class GoalScoreService
         $ppRole = $skater->ppTime !== null
             ? $this->ppRoleFor($skater->ppTime)
             : $this->ppRoleFor($adv?->ppToiPerGame, 150.0);
+
+        // Last-5 PP time (all strengths) overrides the season role when it
+        // clearly disagrees: coaches reshuffle units and the season average
+        // takes weeks to notice.
+        $ppNote = '';
+        if ($adv !== null && $adv->recentPpToiPerGame !== null && (int) $adv->recentGames >= 3) {
+            $recentPp = $adv->recentPpToiPerGame;
+            // Recent time counts 5-on-3s and season time is 5-on-4 only, so a
+            // promotion needs a clear jump, not a borderline season figure.
+            $seasonPp = $skater->ppTime ?? $adv->ppToiPerGame;
+            if ($ppRole !== 'PP1' && $recentPp >= 150 && ($seasonPp === null || $recentPp - $seasonPp >= 60)) {
+                $ppRole = 'PP1';
+                $ppNote = ', promoted ('.self::mmss($recentPp).' PP last '.$adv->recentGames.')';
+            } elseif ($ppRole === 'PP1' && $recentPp < 60) {
+                $ppRole = $recentPp >= 25 ? 'PP2' : null;
+                $ppNote = ', dropped ('.self::mmss($recentPp).' PP last '.$adv->recentGames.')';
+            } elseif ($ppRole === null && $recentPp >= 75) {
+                $ppRole = 'PP2';
+                $ppNote = ', new to the PP';
+            }
+        }
         if ($ppRole === 'PP1') {
-            $add('pp', 'role', 'Power play role', 'PP1 unit', 8);
+            $add('pp', 'role', 'Power play role', 'PP1 unit'.$ppNote, 8);
         } elseif ($ppRole === 'PP2') {
-            $add('pp', 'role', 'Power play role', 'PP2 unit', 3);
+            $add('pp', 'role', 'Power play role', 'PP2 unit'.$ppNote, 3);
+        } elseif ($ppNote !== '') {
+            $add('pp', 'role', 'Power play role', 'Off the PP'.$ppNote, -3);
+        }
+
+        // Ice-time trend: last 5 games against his season average. Minutes
+        // move before the season numbers do (line promotions, demotions,
+        // playing hurt). Needs a real season baseline and 3+ recent games.
+        if ($adv !== null && $adv->recentToiPerGame !== null && $adv->seasonToiPerGame !== null
+            && (int) $adv->recentGames >= 3 && (int) $adv->gamesPlayed >= 10) {
+            $diff = $adv->recentToiPerGame - $adv->seasonToiPerGame;
+            $delta = match (true) {
+                $diff >= 150  => 5,
+                $diff >= 90   => 3,
+                $diff <= -150 => -5,
+                $diff <= -90  => -3,
+                default       => 0,
+            };
+            if ($isDefense) {
+                $delta = (int) round($delta / 2);
+            }
+            $add('toi_trend', 'role', 'Ice-time trend',
+                self::mmss($adv->recentToiPerGame).' last '.$adv->recentGames.' vs '.self::mmss($adv->seasonToiPerGame).' season', $delta);
         }
 
         // PP matchup only matters for players who actually skate on it.
@@ -251,6 +294,12 @@ final class GoalScoreService
     private function goalieDetail(?GoalieContext $goalie, string $suffix): string
     {
         return $goalie?->name ? $goalie->name.' · '.$suffix : $suffix;
+    }
+
+    private static function mmss(float $seconds): string
+    {
+        $s = (int) round($seconds);
+        return intdiv($s, 60).':'.str_pad((string) ($s % 60), 2, '0', STR_PAD_LEFT);
     }
 
     private function ppRoleFor(?float $ppSeconds, float $pp1Seconds = self::PP1_SECONDS): ?string

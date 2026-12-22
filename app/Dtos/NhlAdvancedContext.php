@@ -18,6 +18,12 @@ final class NhlAdvancedContext
         public readonly ?float $goalsAboveExpected = null,
         public readonly ?float $ppGoalShare = null,
         public readonly ?float $ppToiPerGame = null,
+        /** Season all-situations TOI, seconds per game (MoneyPuck). */
+        public readonly ?float $seasonToiPerGame = null,
+        /** Last-5 TOI and full PP TOI (all strengths), seconds per game. */
+        public readonly ?float $recentToiPerGame = null,
+        public readonly ?float $recentPpToiPerGame = null,
+        public readonly ?int $recentGames = null,
         public readonly ?float $ozsPct = null,
         public readonly ?float $oppXgaPerGame = null,
         public readonly ?float $oppPkMinPerGame = null,

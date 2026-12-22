@@ -13,6 +13,7 @@ use App\Dtos\VegasImplied;
 use App\Services\Betting\VegasImpliedService;
 use App\Services\Nhl\MoneyPuckService;
 use App\Services\Nhl\NhlInjuryService;
+use App\Services\Nhl\NhlUsageService;
 use App\Services\Nhl\NhlLineChemistryService;
 use App\Services\Nhl\NhlPowerPlayUnitsService;
 use App\Services\NhlRecentFormService;
@@ -90,6 +91,7 @@ class NhlTodaySlateService
         private readonly MoneyPuckService $moneyPuck,
         private readonly PickInsightService $insights,
         private readonly NhlInjuryService $injuries,
+        private readonly NhlUsageService $usage,
     ) {}
 
     /**
@@ -817,6 +819,7 @@ class NhlTodaySlateService
     private function advancedContext(int $nhlId, array $side, ?float $gamePace, array $league): ?NhlAdvancedContext
     {
         $sk = $this->moneyPuck->skater($nhlId);
+        $recent = $this->usage->recent($nhlId, CarbonImmutable::now(config('app.timezone')));
         $goalieId = (int) ($side['goalie']?->nhlId ?? 0);
         $g = $goalieId > 0 ? $this->moneyPuck->goalie($goalieId) : null;
         // A goalie with a handful of starts has a GSAx that is mostly noise.
@@ -836,6 +839,10 @@ class NhlTodaySlateService
             goalsAboveExpected:   $sk['goals_above_x'] ?? null,
             ppGoalShare:          $sk['pp_goal_share'] ?? null,
             ppToiPerGame:         $sk['pp_toi_per_game'] ?? null,
+            seasonToiPerGame:     $sk['toi_per_game'] ?? null,
+            recentToiPerGame:     $recent['toi'] ?? null,
+            recentPpToiPerGame:   $recent['pp'] ?? null,
+            recentGames:          $recent['games'] ?? null,
             ozsPct:               $sk['ozs_pct'] ?? null,
             oppXgaPerGame:        $opp['xga_per_game'] ?? null,
             oppPkMinPerGame:      $opp['pk_min_per_game'] ?? null,

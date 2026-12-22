@@ -369,7 +369,9 @@ final class PickInsightService
                 'hd'         => 'lives in the slot ('.$d.')',
                 'ixg'        => 'top chance quality ('.$d.')',
                 'goals'      => 'scoring at '.$d,
-                'pp'         => $d === 'PP1 unit' ? 'runs the top power play' : 'gets second-unit PP time',
+                'pp'         => str_contains($d, 'promoted') ? 'just promoted to the top power play'
+                                  : (str_starts_with($d, 'PP1') ? 'runs the top power play' : 'gets second-unit PP time'),
+                'toi_trend'  => 'his minutes are up ('.$d.')',
                 'pp_chances' => 'opponent takes a lot of penalties',
                 'pk_quality' => 'faces a leaky penalty kill',
                 'ozs'        => 'deployed for offense ('.$d.')',
@@ -395,6 +397,8 @@ final class PickInsightService
                 'chemistry'  => 'his line has gone cold',
                 'pk_quality' => 'the opposing PK is strong',
                 'injury_dtd' => 'he is listed day-to-day',
+                'toi_trend'  => 'his minutes are down ('.$d.')',
+                'pp'         => 'he lost his top power-play spot',
                 default      => null,
             };
         }
@@ -465,6 +469,9 @@ final class PickInsightService
                     $r['key'] === 'opp_def' && $good              => 'SOFT D',
                     $r['key'] === 'skater_b2b'                    => 'B2B',
                     $r['key'] === 'injury_dtd'                    => 'DTD',
+                    $r['key'] === 'toi_trend' && $good            => 'ROLE UP',
+                    $r['key'] === 'toi_trend' && $bad             => 'ROLE DOWN',
+                    $r['key'] === 'pp' && $bad                    => 'OFF PP1',
                     default                                       => null,
                 }
                 : match (true) {

@@ -326,7 +326,9 @@
     {{-- Fair-odds strip. Same mechanic as the MLB card, model probability
          + fair odds so the anytime-TD score reads as a concrete
          "shop for anything better than -140" instruction. --}}
-    @if(is_numeric($score))
+    @if(! empty($item['insight']))
+        <x-pick-insight :insight="$item['insight']" sport="NFL" />
+    @elseif(is_numeric($score))
         @php
             $modelProb = \App\Support\MoneylineMath::nflTdProbability((int) $score);
             $fairOdds  = \App\Support\MoneylineMath::probabilityToAmericanOdds($modelProb);

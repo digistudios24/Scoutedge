@@ -176,6 +176,9 @@
                         @if(! empty($oppGoalie['savePct']))
                             <span class="font-mono text-text-dim">· {{ number_format((float) $oppGoalie['savePct'], 3) }}</span>
                         @endif
+                        @if(is_numeric($oppGoalie['gsaxPerGame'] ?? null))
+                            <span class="font-mono text-text-dim" title="Goals saved above expected per game">· {{ sprintf('%+.2f', (float) $oppGoalie['gsaxPerGame']) }} GSAx/g</span>
+                        @endif
                     </span>
                     <span class="inline-flex items-center px-1.5 rounded-r7 border text-nano font-semibold
                         {{ $oppGoalie['tag'] === 'ATTACK' ? 'text-green border-green/30 bg-green/10'
@@ -235,7 +238,9 @@
     @endif
 
     {{-- Fair-odds strip --}}
-    @if(is_numeric($score))
+    @if(! empty($item['insight']))
+        <x-pick-insight :insight="$item['insight']" sport="NHL" />
+    @elseif(is_numeric($score))
         @php
             $modelProb = \App\Support\MoneylineMath::nhlGoalProbability((int) $score);
             $fairOdds  = \App\Support\MoneylineMath::probabilityToAmericanOdds($modelProb);

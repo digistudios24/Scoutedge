@@ -776,6 +776,53 @@ class Today extends Component
     }
 
     /**
+     * Lock / Chalk / Dark Horse rows stamped by PickInsightService, in that
+     * order, each with the flat index the analysis drawer expects.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    #[Computed]
+    public function slateLabels(): array
+    {
+        if (! in_array($this->sport, ['NFL', 'NHL'], true)) {
+            return [];
+        }
+
+        $found = [];
+        $flat = 0;
+        foreach ($this->slate as $game) {
+            foreach (is_array($game['players'] ?? null) ? $game['players'] : [] as $player) {
+                $label = is_array($player) ? ($player['insight']['label'] ?? null) : null;
+                if (is_string($label) && ! isset($found[$label])) {
+                    $found[$label] = $player + ['_flatIndex' => $flat, '_game' => $game];
+                }
+                $flat++;
+            }
+        }
+
+        return array_values(array_filter([
+            $found['LOCK'] ?? null,
+            $found['CHALK'] ?? null,
+            $found['DARK HORSE'] ?? null,
+        ]));
+    }
+
+    /**
+     * Graded hit rate by tier over the last 90 days, for the banner above
+     * the leaderboard.
+     *
+     * @return array<string, array{hits:int, samples:int, rate:float}>
+     */
+    #[Computed]
+    public function modelRecord(): array
+    {
+        if (! in_array($this->sport, ['NFL', 'NHL'], true)) {
+            return [];
+        }
+        return app(\App\Services\Picks\PickInsightService::class)->tierRecord(strtolower($this->sport));
+    }
+
+    /**
      * The pick currently in the analysis drawer, or null when the drawer
      * is closed / the stored index is out of range. Returns the pick's own
      * payload with a `_game` sub-array attached carrying the enclosing

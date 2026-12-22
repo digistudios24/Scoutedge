@@ -2,6 +2,7 @@
 
 namespace App\Services\Scoring;
 
+use App\Dtos\NflAdvancedContext;
 use App\Dtos\NflDefenseEpa;
 use App\Dtos\NflDefenseProfile;
 use App\Dtos\NflRecentForm;
@@ -101,6 +102,7 @@ class TdScoreService
         bool $gameScriptFits,
         ?NflRedZoneProfile $redZone = null,
         ?NflDefenseEpa $defenseEpa = null,
+        ?NflAdvancedContext $advanced = null,
     ): TdScore {
         $pos = strtoupper(trim($position));
 
@@ -113,7 +115,7 @@ class TdScoreService
 
         /** @var array<int, array{label: string, delta: float}> $breakdown */
         $breakdown = [
-            ['label' => "Base rate ({$pos})", 'delta' => (float) $base],
+            ['key' => 'base', 'kind' => 'base', 'label' => "Base rate ({$pos})", 'detail' => $pos.' baseline', 'delta' => (float) $base],
         ];
 
         // 2. Opponent defense modifier — signed lift from the position rank.
@@ -121,8 +123,11 @@ class TdScoreService
         $defDelta = $this->defenseDelta($rank);
         if ($defDelta !== 0) {
             $breakdown[] = [
-                'label' => "Opponent defense (rank #{$rank})",
-                'delta' => (float) $defDelta,
+                'key'    => 'def_rank',
+                'kind'   => 'matchup',
+                'label'  => "Opponent defense (rank #{$rank})",
+                'detail' => "#{$rank} vs {$pos}",
+                'delta'  => (float) $defDelta,
             ];
             $score += $defDelta;
         }
@@ -135,8 +140,11 @@ class TdScoreService
         $formDelta = $this->recentFormDelta($recentForm);
         if ($formDelta !== 0) {
             $breakdown[] = [
-                'label' => "Recent form ({$recentTd} TD L3)",
-                'delta' => (float) $formDelta,
+                'key'    => 'form',
+                'kind'   => 'form',
+                'label'  => "Recent form ({$recentTd} TD L3)",
+                'detail' => "{$recentTd} TD in L3",
+                'delta'  => (float) $formDelta,
             ];
             $score += $formDelta;
         }
@@ -144,17 +152,25 @@ class TdScoreService
         // 4. Home advantage.
         if ($isHome) {
             $breakdown[] = [
-                'label' => 'Home advantage',
-                'delta' => (float) self::HOME_ADVANTAGE_DELTA,
+                'key'    => 'home',
+                'kind'   => 'context',
+                'label'  => 'Home advantage',
+                'detail' => 'Home game',
+                'delta'  => (float) self::HOME_ADVANTAGE_DELTA,
             ];
             $score += self::HOME_ADVANTAGE_DELTA;
         }
 
-        // 5. Game-script fit.
-        if ($gameScriptFits) {
+        // 5. Game-script fit. The binary home-favorite proxy only runs when
+        //    there is no Vegas line; with a line, applyAdvanced() grades the
+        //    team total and spread instead.
+        if ($gameScriptFits && $advanced?->teamImpliedPoints === null) {
             $breakdown[] = [
-                'label' => 'Game script fit',
-                'delta' => (float) self::GAME_SCRIPT_DELTA,
+                'key'    => 'script',
+                'kind'   => 'context',
+                'label'  => 'Game script fit',
+                'detail' => 'Favorable script',
+                'delta'  => (float) self::GAME_SCRIPT_DELTA,
             ];
             $score += self::GAME_SCRIPT_DELTA;
         }
@@ -173,8 +189,11 @@ class TdScoreService
             };
             if ($rzDelta !== 0) {
                 $breakdown[] = [
-                    'label' => 'Red-zone role ('.number_format($touches, 1).'/g)',
-                    'delta' => (float) $rzDelta,
+                    'key'    => 'redzone',
+                    'kind'   => 'role',
+                    'label'  => 'Red-zone role ('.number_format($touches, 1).'/g)',
+                    'detail' => number_format($touches, 1).' RZ touches/g',
+                    'delta'  => (float) $rzDelta,
                 ];
                 $score += $rzDelta;
             }
@@ -196,6 +215,8 @@ class TdScoreService
             };
             if ($epaDelta !== 0) {
                 $breakdown[] = [
+                    'key'    => 'epa',
+                    'kind'   => 'matchup',
                     'label'  => 'Opponent EPA',
                     'detail' => $defenseEpa->difficultyTag,
                     'delta'  => (float) $epaDelta,
@@ -204,8 +225,25 @@ class TdScoreService
             }
         }
 
-        // 8. Clamp.
+        if ($advanced instanceof NflAdvancedContext) {
+            foreach ($this->advancedRows($pos, $advanced) as $row) {
+                $breakdown[] = $row;
+                $score += (int) $row['delta'];
+            }
+        }
+
+        // 8. Clamp, recording the clamp so the rows reconcile with the score.
+        $raw = $score;
         $score = max(0, min(100, $score));
+        if ($score !== $raw) {
+            $breakdown[] = [
+                'key'    => 'cap',
+                'kind'   => 'base',
+                'label'  => 'Score cap',
+                'detail' => $score > $raw ? 'Floored at 0' : 'Capped at 100',
+                'delta'  => (float) ($score - $raw),
+            ];
+        }
 
         // 9. Tier from final score.
         $tier = $this->tierFor($score);
@@ -222,6 +260,111 @@ class TdScoreService
             defenseTag:      $defenseTag,
             breakdown:       $breakdown,
         );
+    }
+
+    /**
+     * Role, environment and matchup rows from nflverse usage, Vegas,
+     * kickoff weather and the opponent injury report. Thresholds come
+     * from the 2026 season distribution (players with 6+ games).
+     *
+     * @return array<int, array{key:string, kind:string, label:string, detail:string, delta:float}>
+     */
+    private function advancedRows(string $pos, NflAdvancedContext $a): array
+    {
+        $rows = [];
+        $add = static function (string $key, string $kind, string $label, string $detail, int $delta) use (&$rows): void {
+            if ($delta !== 0) {
+                $rows[] = ['key' => $key, 'kind' => $kind, 'label' => $label, 'detail' => $detail, 'delta' => (float) $delta];
+            }
+        };
+        $league = $a->league;
+        $isPassCatcher = in_array($pos, ['WR', 'TE'], true);
+        $sample = ($a->gamesPlayed ?? 0) >= 3;
+
+        // Role: the share of the offense that runs through this player.
+        if ($sample && $pos === 'WR' && $a->wopr !== null) {
+            $delta = $a->wopr >= 0.60 ? 6 : ($a->wopr >= 0.45 ? 3 : ($a->wopr <= 0.15 ? -4 : 0));
+            $add('role', 'role', 'Target role (WOPR)', number_format($a->wopr, 2).' WOPR', $delta);
+        } elseif ($sample && $pos === 'TE' && $a->wopr !== null) {
+            $delta = $a->wopr >= 0.40 ? 5 : ($a->wopr >= 0.28 ? 2 : ($a->wopr <= 0.08 ? -3 : 0));
+            $add('role', 'role', 'Target role (WOPR)', number_format($a->wopr, 2).' WOPR', $delta);
+        } elseif ($sample && $pos === 'RB' && $a->carryShare !== null) {
+            $delta = $a->carryShare >= 0.55 ? 6 : ($a->carryShare >= 0.40 ? 3 : ($a->carryShare <= 0.15 ? -4 : 0));
+            $add('role', 'role', 'Backfield share', (int) round($a->carryShare * 100).'% of team carries', $delta);
+            if (($a->targetShare ?? 0) >= 0.12) {
+                $add('rb_targets', 'role', 'Receiving back', (int) round($a->targetShare * 100).'% target share', 2);
+            }
+        }
+
+        // Depth of target: deep and end-zone targets convert to TDs more
+        // often than checkdowns. Only meaningful with real volume.
+        if ($pos === 'WR' && $a->adot !== null && ($a->targetsPerGame ?? 0) >= 5) {
+            $delta = $a->adot >= 13.5 ? 2 : ($a->adot <= 8.0 ? -2 : 0);
+            $add('adot', 'role', 'Target depth', number_format($a->adot, 1).' aDOT', $delta);
+        }
+
+        // Role trend: last 3 games against the season.
+        if (($a->gamesPlayed ?? 0) >= 5) {
+            if ($pos === 'RB' && $a->oppShareL3 !== null && $a->oppShare !== null) {
+                $diff = $a->oppShareL3 - $a->oppShare;
+                $delta = $diff >= 0.06 ? 3 : ($diff <= -0.06 ? -3 : 0);
+                $add('trend', 'role', $delta > 0 ? 'Role rising' : 'Role shrinking', sprintf('%+d pts opportunity share L3', (int) round($diff * 100)), $delta);
+            } elseif ($isPassCatcher && $a->targetShareL3 !== null && $a->targetShare !== null) {
+                $diff = $a->targetShareL3 - $a->targetShare;
+                $delta = $diff >= 0.05 ? 3 : ($diff <= -0.05 ? -3 : 0);
+                $add('trend', 'role', $delta > 0 ? 'Role rising' : 'Role shrinking', sprintf('%+d pts target share L3', (int) round($diff * 100)), $delta);
+            }
+        }
+
+        // Volume of the whole game: more snaps, more scoring chances.
+        if ($a->teamPlaysPerGame !== null && isset($league['plays_per_game'])) {
+            $pace = $a->oppPlaysPerGame !== null ? ($a->teamPlaysPerGame + $a->oppPlaysPerGame) / 2 : $a->teamPlaysPerGame;
+            $delta = max(-3, min(3, (int) round(($pace - $league['plays_per_game']) / 2)));
+            $add('pace', 'context', 'Game pace', number_format($pace, 1).' plays/g', $delta);
+        }
+
+        // Ground game matchup for runners: this team's rushing efficiency
+        // plus what the defense gives up, both against league average.
+        if (in_array($pos, ['RB', 'QB'], true) && $a->teamRushEpa !== null && $a->oppRushEpaAllowed !== null
+            && isset($league['rush_epa'], $league['rush_epa_allowed'])) {
+            $edge = ($a->teamRushEpa - $league['rush_epa']) + ($a->oppRushEpaAllowed - $league['rush_epa_allowed']);
+            $delta = $edge >= 0.08 ? 4 : ($edge >= 0.04 ? 2 : ($edge <= -0.08 ? -4 : ($edge <= -0.04 ? -2 : 0)));
+            $add('rush_matchup', 'matchup', 'Run-game matchup', sprintf('%+.2f EPA/carry edge', $edge), $delta);
+        }
+
+        // Vegas: team total is the market's own TD expectation.
+        if ($a->teamImpliedPoints !== null) {
+            $p = $a->teamImpliedPoints;
+            $delta = $p >= 27.5 ? 6 : ($p >= 24.0 ? 3 : ($p <= 17.0 ? -5 : ($p <= 20.0 ? -2 : 0)));
+            $add('implied', 'context', 'Team implied points', number_format($p, 1).' pts', $delta);
+        }
+        if ($a->teamSpread !== null) {
+            $s = $a->teamSpread;
+            $delta = 0;
+            if ($pos === 'RB') {
+                $delta = $s <= -6.5 ? 3 : ($s >= 6.5 ? -2 : 0);
+            } elseif ($isPassCatcher) {
+                $delta = $s >= 6.5 ? 2 : 0;
+            }
+            $add('spread', 'context', $s < 0 ? 'Favored script' : 'Catch-up script', sprintf('%+.1f spread', $s), $delta);
+        }
+
+        // Weather at kickoff (outdoor only; null indoors).
+        if ($a->windMph !== null && $a->windMph >= 15) {
+            $delta = in_array($pos, ['WR', 'TE', 'QB'], true)
+                ? ($a->windMph >= 20 ? -6 : -3)
+                : 1;
+            $add('wind', 'context', 'Wind', (int) round($a->windMph).' mph at kickoff', $delta);
+        }
+        if ($a->precipMm !== null && $a->precipMm >= 1.0 && in_array($pos, ['WR', 'TE', 'QB'], true)) {
+            $add('precip', 'context', 'Precipitation', number_format($a->precipMm, 1).' mm/h at kickoff', -2);
+        }
+
+        if ($isPassCatcher && $a->oppKeyDbsOut > 0) {
+            $add('secondary', 'matchup', 'Secondary banged up', $a->oppKeyDbsOut.' regular DB'.($a->oppKeyDbsOut > 1 ? 's' : '').' out', $a->oppKeyDbsOut >= 2 ? 3 : 1);
+        }
+
+        return $rows;
     }
 
     /**

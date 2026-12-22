@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace App\Services\NhlTodaySlate;
 
 use App\Dtos\GoalieContext;
+use App\Dtos\NhlAdvancedContext;
 use App\Dtos\NhlLineChemistry;
 use App\Dtos\NhlPowerPlayUnits;
 use App\Dtos\SkaterProfile;
 use App\Dtos\VegasImplied;
 use App\Services\Betting\VegasImpliedService;
+use App\Services\Nhl\MoneyPuckService;
 use App\Services\Nhl\NhlLineChemistryService;
 use App\Services\Nhl\NhlPowerPlayUnitsService;
 use App\Services\NhlRecentFormService;
+use App\Services\Picks\PickInsightService;
 use App\Services\Reads\CareerBaselineService;
 use App\Services\Reads\ReadGeneratorService;
 use App\Services\Scoring\GoalScoreService;
@@ -83,6 +86,8 @@ class NhlTodaySlateService
         private readonly NhlPowerPlayUnitsService $powerPlayUnits,
         private readonly CareerBaselineService $careerBaseline,
         private readonly ReadGeneratorService $readGenerator,
+        private readonly MoneyPuckService $moneyPuck,
+        private readonly PickInsightService $insights,
     ) {}
 
     /**
@@ -138,10 +143,11 @@ class NhlTodaySlateService
         // Shared across every game in the slate; pulled once per slate
         // build so no extra HTTP cost per team.
         $yesterdayGoalieIds = $this->fetchYesterdayGoalieIds($target->subDay());
+        $yesterdayTeams = $this->fetchYesterdayTeams($target->subDay());
 
         $assembled = [];
         foreach ($games as $game) {
-            $built = $this->buildGame($game, $vegasMap, $yesterdayGoalieIds);
+            $built = $this->buildGame($game, $vegasMap, $yesterdayGoalieIds, $yesterdayTeams);
             if ($built !== null) {
                 $assembled[] = $built;
             }
@@ -152,6 +158,7 @@ class NhlTodaySlateService
         // Historical hit-rate badge — see PickHistoricalRateService.
         app(\App\Services\Backtest\PickHistoricalRateService::class)
             ->attachToSlate($assembled, 'nhl');
+        $this->insights->apply($assembled, 'nhl');
         return $assembled;
     }
 
@@ -275,6 +282,45 @@ class NhlTodaySlateService
                 break;
             }
             return $ids;
+        });
+    }
+
+    /**
+     * Team codes that played on the given date, for skater fatigue.
+     * Fail-soft to an empty set (no fatigue rows).
+     *
+     * @return array<string, true>
+     */
+    private function fetchYesterdayTeams(CarbonImmutable $date): array
+    {
+        $key = CacheSchema::key('nhl.yesterday_teams', $date->toDateString());
+        return Cache::remember($key, self::CACHE_TTL, function () use ($date) {
+            try {
+                $response = Http::timeout(self::TIMEOUT)
+                    ->acceptJson()
+                    ->get(self::SCHEDULE_URL.'/'.$date->toDateString());
+            } catch (Throwable) {
+                return [];
+            }
+            if (! $response->successful()) {
+                return [];
+            }
+            $teams = [];
+            foreach ($response->json('gameWeek') ?? [] as $day) {
+                if (($day['date'] ?? null) !== $date->toDateString()) {
+                    continue;
+                }
+                foreach ($day['games'] ?? [] as $game) {
+                    foreach (['homeTeam', 'awayTeam'] as $side) {
+                        $code = strtoupper((string) ($game[$side]['abbrev'] ?? ''));
+                        if ($code !== '') {
+                            $teams[$code] = true;
+                        }
+                    }
+                }
+                break;
+            }
+            return $teams;
         });
     }
 
@@ -440,9 +486,10 @@ class NhlTodaySlateService
      *
      * @param  array<string, VegasImplied>  $vegasMap
      * @param  array<int, true>             $yesterdayGoalieIds
+     * @param  array<string, true>          $yesterdayTeams
      * @return array<string, mixed>|null
      */
-    private function buildGame(array $game, array $vegasMap = [], array $yesterdayGoalieIds = []): ?array
+    private function buildGame(array $game, array $vegasMap = [], array $yesterdayGoalieIds = [], array $yesterdayTeams = []): ?array
     {
         $homeCode = (string) $game['home_team'];
         $awayCode = (string) $game['away_team'];
@@ -453,12 +500,22 @@ class NhlTodaySlateService
             return null;
         }
 
-        // Opposing goalies — pick the first goalie in each team's goalie
-        // list as the probable starter. The nhle "roster" endpoint
-        // doesn't carry starter confirmation; absent a dedicated
-        // starter feed this is the best proxy we have.
-        $homeGoalie = $this->goalieContext($homeRoster['goalies'][0] ?? null, $yesterdayGoalieIds);
-        $awayGoalie = $this->goalieContext($awayRoster['goalies'][0] ?? null, $yesterdayGoalieIds);
+        // No starter feed exists, so project one: the roster goalie with
+        // the most starts, unless he played last night and the backup has
+        // a real workload (coaches almost always split back-to-backs).
+        $homeGoalie = $this->goalieContext($this->projectedStarter($homeRoster['goalies'] ?? [], $yesterdayGoalieIds), $yesterdayGoalieIds);
+        $awayGoalie = $this->goalieContext($this->projectedStarter($awayRoster['goalies'] ?? [], $yesterdayGoalieIds), $yesterdayGoalieIds);
+
+        $league   = $this->moneyPuck->league();
+        $homeTeam = $this->moneyPuck->team($homeCode);
+        $awayTeam = $this->moneyPuck->team($awayCode);
+        $gamePace = isset($homeTeam['pace'], $awayTeam['pace'])
+            ? ((float) $homeTeam['pace'] + (float) $awayTeam['pace']) / 2
+            : null;
+        $matchup = [
+            'home' => ['opp' => $awayTeam, 'goalie' => $awayGoalie, 'b2b' => isset($yesterdayTeams[strtoupper($homeCode)])],
+            'away' => ['opp' => $homeTeam, 'goalie' => $homeGoalie, 'b2b' => isset($yesterdayTeams[strtoupper($awayCode)])],
+        ];
 
         // Vegas implied goals for each side (NHL totals run ~6.0 so
         // halves land near 3.0).
@@ -523,11 +580,13 @@ class NhlTodaySlateService
 
         $scored = [];
         foreach ($homeRoster['skaters'] as $sk) {
-            $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true, $awayCode, $homeCode);
+            $adv = $this->advancedContext((int) $sk['nhl_id'], $matchup['home'], $gamePace, $league);
+            $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true, $awayCode, $homeCode, $adv);
             if ($row !== null) { $scored[] = $row; }
         }
         foreach ($awayRoster['skaters'] as $sk) {
-            $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false, $homeCode, $awayCode);
+            $adv = $this->advancedContext((int) $sk['nhl_id'], $matchup['away'], $gamePace, $league);
+            $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false, $homeCode, $awayCode, $adv);
             if ($row !== null) { $scored[] = $row; }
         }
 
@@ -552,8 +611,8 @@ class NhlTodaySlateService
             'venue'              => (string) $game['venue'],
             'home_team'          => $homeCode,
             'away_team'          => $awayCode,
-            'home_goalie'        => $homeGoalie ? ['name' => $homeGoalie->name, 'savePct' => $homeGoalie->savePct, 'tag' => $homeGoalie->tag, 'isBackToBack' => $homeGoalie->isBackToBack] : null,
-            'away_goalie'        => $awayGoalie ? ['name' => $awayGoalie->name, 'savePct' => $awayGoalie->savePct, 'tag' => $awayGoalie->tag, 'isBackToBack' => $awayGoalie->isBackToBack] : null,
+            'home_goalie'        => $homeGoalie ? ['name' => $homeGoalie->name, 'savePct' => $homeGoalie->savePct, 'tag' => $homeGoalie->tag, 'isBackToBack' => $homeGoalie->isBackToBack, 'gsaxPerGame' => $this->moneyPuck->goalie((int) $homeGoalie->nhlId)['gsax_per_game'] ?? null] : null,
+            'away_goalie'        => $awayGoalie ? ['name' => $awayGoalie->name, 'savePct' => $awayGoalie->savePct, 'tag' => $awayGoalie->tag, 'isBackToBack' => $awayGoalie->isBackToBack, 'gsaxPerGame' => $this->moneyPuck->goalie((int) $awayGoalie->nhlId)['gsax_per_game'] ?? null] : null,
             'vegas_total'        => $vegas?->total,
             'vegas_home_implied' => $homeImplied,
             'vegas_away_implied' => $awayImplied,
@@ -576,6 +635,7 @@ class NhlTodaySlateService
         bool $isHome,
         string $opponentCode,
         string $teamCode = '',
+        ?NhlAdvancedContext $advanced = null,
     ): ?array {
         $id = (int) $sk['nhl_id'];
         $profile = $profiles[$id] ?? null;
@@ -612,6 +672,7 @@ class NhlTodaySlateService
             isHome:          $isHome,
             recentGoalsL5:   $recentL5,
             lineChemistry:   $chemistryDto,
+            advanced:        $advanced,
         );
 
         $chemistryPayload = $chemistryDto instanceof NhlLineChemistry ? [
@@ -634,6 +695,13 @@ class NhlTodaySlateService
             'xg_per_shot'     => $profile->xgPerShot,
             'xg_sample_games' => $profile->xgSampleGames,
             'line_chemistry'  => $chemistryPayload,
+            'shot_quality'    => $advanced?->ixgPerGame === null ? null : [
+                'hd_per_game'    => $advanced->hdShotsPerGame,
+                'ixg_per_game'   => $advanced->ixgPerGame,
+                'goals_above_x'  => $advanced->goalsAboveExpected,
+                'pp_goal_share'  => $advanced->ppGoalShare,
+                'ozs_pct'        => $advanced->ozsPct,
+            ],
             'goalScore'  => [
                 'score'        => $score->score,
                 'tier'         => $score->tier,
@@ -645,6 +713,66 @@ class NhlTodaySlateService
                 'breakdown'    => $score->breakdown,
             ],
         ];
+    }
+
+    /**
+     * @param  array<int, array{nhl_id:int, name:string}>  $goalies
+     * @param  array<int, true>  $yesterdayGoalieIds
+     * @return array{nhl_id:int, name:string, projected_from_b2b?:bool}|null
+     */
+    private function projectedStarter(array $goalies, array $yesterdayGoalieIds): ?array
+    {
+        if ($goalies === []) {
+            return null;
+        }
+        $withGp = array_map(fn ($g) => $g + ['gp' => (int) ($this->moneyPuck->goalie((int) $g['nhl_id'])['gp'] ?? 0)], $goalies);
+        usort($withGp, static fn ($a, $b) => $b['gp'] <=> $a['gp']);
+
+        $starter = $withGp[0];
+        $backup  = $withGp[1] ?? null;
+        if ($backup !== null && isset($yesterdayGoalieIds[(int) $starter['nhl_id']]) && $backup['gp'] >= 5) {
+            return $backup;
+        }
+        return $starter;
+    }
+
+    /**
+     * @param  array{opp: ?array<string, mixed>, goalie: ?GoalieContext, b2b: bool}  $side
+     * @param  array<string, float>  $league
+     */
+    private function advancedContext(int $nhlId, array $side, ?float $gamePace, array $league): ?NhlAdvancedContext
+    {
+        $sk = $this->moneyPuck->skater($nhlId);
+        $goalieId = (int) ($side['goalie']?->nhlId ?? 0);
+        $g = $goalieId > 0 ? $this->moneyPuck->goalie($goalieId) : null;
+        // A goalie with a handful of starts has a GSAx that is mostly noise.
+        if ($g !== null && (int) $g['gp'] < 4) {
+            $g = null;
+        }
+        $opp = $side['opp'];
+
+        if ($sk === null && $g === null && $opp === null) {
+            return null;
+        }
+
+        return new NhlAdvancedContext(
+            gamesPlayed:          $sk['gp'] ?? null,
+            hdShotsPerGame:       $sk['hd_per_game'] ?? null,
+            ixgPerGame:           $sk['ixg_per_game'] ?? null,
+            goalsAboveExpected:   $sk['goals_above_x'] ?? null,
+            ppGoalShare:          $sk['pp_goal_share'] ?? null,
+            ppToiPerGame:         $sk['pp_toi_per_game'] ?? null,
+            ozsPct:               $sk['ozs_pct'] ?? null,
+            oppXgaPerGame:        $opp['xga_per_game'] ?? null,
+            oppPkMinPerGame:      $opp['pk_min_per_game'] ?? null,
+            oppPkXgaPer60:        $opp['pk_xga_per_60'] ?? null,
+            gamePace:             $gamePace,
+            goalieGsaxPerGame:    $g['gsax_per_game'] ?? null,
+            goalieHdSv:           $g['hd_sv'] ?? null,
+            goalieLdMdSv:         $g['ldmd_sv'] ?? null,
+            skaterTeamBackToBack: $side['b2b'],
+            league:               $league,
+        );
     }
 
     /**
@@ -887,7 +1015,8 @@ class NhlTodaySlateService
             }
             $body = $resp->json();
             $feat = $body['featuredStats']['regularSeason']['subSeason'] ?? [];
-            return isset($feat['savePercentage']) ? (float) $feat['savePercentage'] : null;
+            $sv = $feat['savePctg'] ?? $feat['savePercentage'] ?? null;
+            return is_numeric($sv) ? (float) $sv : null;
         });
 
         // B2B lookup: goalie id present in yesterday's winning/losing

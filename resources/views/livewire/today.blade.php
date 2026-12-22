@@ -630,6 +630,61 @@
                     </div>
                 </div>
 
+                {{-- Today's three: the slate pre-sorted into one pick per
+                     appetite, so nobody has to compare 20 "elite" cards. --}}
+                @php $slateLabels = $this->slateLabels; @endphp
+                @if (! empty($slateLabels))
+                    <div class="grid gap-2 sm:grid-cols-3" aria-label="Today's three">
+                        @foreach ($slateLabels as $lp)
+                            @php
+                                $li = $lp['insight'];
+                                $lLabel = $li['label'];
+                                $lTone = match ($lLabel) {
+                                    'LOCK'  => 'border-green/50 text-green',
+                                    'CHALK' => 'border-amber/40 text-amber',
+                                    default => 'border-text-dim/50 text-text',
+                                };
+                                $lBlurb = match ($lLabel) {
+                                    'LOCK'  => 'Best chance with 4+ signals agreeing',
+                                    'CHALK' => 'Best raw chance on the slate',
+                                    default => 'Long shot the signals love',
+                                };
+                            @endphp
+                            <button type="button"
+                                    wire:click="analyze({{ (int) $lp['_flatIndex'] }})"
+                                    class="text-left rounded-r10 border bg-slate/60 px-3 py-2.5 hover:bg-slate-mid/40 transition-colors
+                                           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green {{ explode(' ', $lTone)[0] }}">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-nano font-bold uppercase tracking-widest {{ explode(' ', $lTone)[1] }}">{{ $lLabel }}</span>
+                                    <span class="font-mono text-mono-lg leading-none tabular-nums text-text">{{ (int) round($li['prob'] * 100) }}%</span>
+                                </div>
+                                <div class="mt-1 text-card text-text font-semibold truncate">{{ $lp['name'] ?? '' }}</div>
+                                <div class="text-nano uppercase tracking-widest text-text-dim truncate">
+                                    <span class="font-mono">{{ $lp['team'] ?? '' }}</span> · {{ $lp['position'] ?? '' }} · {{ $lBlurb }}
+                                </div>
+                                @if (! empty($li['verdict']))
+                                    <div class="mt-1.5 text-nano text-text-mid leading-snug line-clamp-2">{{ $li['verdict'] }}</div>
+                                @endif
+                            </button>
+                        @endforeach
+                    </div>
+                @endif
+
+                @php $modelRecord = $this->modelRecord; @endphp
+                @if (! empty($modelRecord))
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 font-mono text-mono-xs text-text-mid tracking-[0.04em]"
+                         aria-label="Model record by tier, last 90 days">
+                        <span class="text-nano uppercase tracking-widest text-text-dim font-sans">Model record · 90d</span>
+                        @foreach ($modelRecord as $tierName => $rec)
+                            <span>
+                                <span class="uppercase">{{ $tierName }}</span>
+                                <span class="{{ $tierName === 'elite' ? 'text-green' : ($tierName === 'target' ? 'text-amber' : 'text-text') }}">{{ (int) round($rec['rate'] * 100) }}%</span>
+                                <span class="text-text-dim">({{ $rec['hits'] }}/{{ $rec['samples'] }})</span>
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
+
                 <div class="space-y-3">
                     @foreach ($topPicks as $topPick)
                         @php

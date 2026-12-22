@@ -2,6 +2,7 @@
 
 namespace App\Services\NflTodaySlate;
 
+use App\Dtos\NflAdvancedContext;
 use App\Dtos\NflDefenseEpa;
 use App\Dtos\NflDefenseProfile;
 use App\Dtos\NflRecentForm;
@@ -14,8 +15,10 @@ use App\Services\NflInactivesService;
 use App\Services\NflInjuryReportService;
 use App\Services\Nfl\NflDefenseEpaService;
 use App\Services\Nfl\NflUsageTrendService;
+use App\Services\Nfl\NflverseStatsService;
 use App\Services\NflRecentFormService;
 use App\Services\NflRedZoneService;
+use App\Services\Picks\PickInsightService;
 use App\Services\Reads\CareerBaselineService;
 use App\Services\Reads\ReadGeneratorService;
 use App\Services\Scoring\TdScoreService;
@@ -60,9 +63,9 @@ use Throwable;
  */
 class NflTodaySlateService
 {
-    private const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+    private const ESPN_SCOREBOARD = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 
-    private const ESPN_ROSTER_BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams';
+    private const ESPN_ROSTER_BASE = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/teams';
 
     private const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 
@@ -153,6 +156,8 @@ class NflTodaySlateService
         private readonly NflDefenseEpaService $defenseEpa,
         private readonly CareerBaselineService $careerBaseline,
         private readonly ReadGeneratorService $readGenerator,
+        private readonly NflverseStatsService $nflverse,
+        private readonly PickInsightService $insights,
     ) {
     }
 
@@ -366,6 +371,7 @@ class NflTodaySlateService
         // docblock. Picks beyond the top-8 pool silently skip.
         app(\App\Services\Backtest\PickHistoricalRateService::class)
             ->attachToSlate($assembled, 'nfl');
+        $this->insights->apply($assembled, 'nfl');
 
         return $assembled;
     }
@@ -448,6 +454,7 @@ class NflTodaySlateService
     {
         try {
             $response = Http::timeout(self::TIMEOUT_SECONDS)
+                ->withUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36')
                 ->acceptJson()
                 ->get(self::ESPN_SCOREBOARD, [
                     'dates' => $target->format('Ymd'),
@@ -586,10 +593,8 @@ class NflTodaySlateService
         }
 
         $isIndoor = in_array($homeCode, self::DOME_TEAMS, true);
-        $weatherSummary = null;
-        if (! $isIndoor) {
-            $weatherSummary = $this->weatherSummaryFor($homeCode);
-        }
+        $weather = $isIndoor ? null : $this->weatherFor($homeCode, $game);
+        $weatherSummary = $weather['summary'] ?? null;
 
         $scriptHint = (string) ($game['game_script_hint'] ?? 'Neutral');
 
@@ -673,12 +678,23 @@ class NflTodaySlateService
         $awayInactives = array_flip($inactivesMap[$awayCode] ?? []);
         $inactivesConfirmed = $inactivesMap !== [];
 
+        $homeSpread = $vegas?->spread_home;
+        $envFor = fn (string $team, string $opp, bool $home, ?float $implied, array $oppInjuries, array $oppInactives) => [
+            'implied'   => $implied,
+            'spread'    => $homeSpread === null ? null : ($home ? $homeSpread : -$homeSpread),
+            'wind'      => $weather['wind'] ?? null,
+            'precip'    => $weather['precip'] ?? null,
+            'dbs_out'   => $this->keyDbsOut($opp, $oppInjuries, $oppInactives),
+        ];
+        $homeEnv = $envFor($homeCode, $awayCode, true, $homeImplied, $awayInjuries, $awayInactives);
+        $awayEnv = $envFor($awayCode, $homeCode, false, $awayImplied, $homeInjuries, $homeInactives);
+
         // Score every surviving skill player on both teams; keep top-N combined.
         $scored = [];
         foreach ($homePool as $p) {
             $row = $this->scorePlayerFull(
                 $p, $homeCode, $awayCode, true, $scriptHint,
-                $homeInjuries, $homeInactives, $inactivesConfirmed,
+                $homeInjuries, $homeInactives, $inactivesConfirmed, $homeEnv,
             );
             if ($row !== null) {
                 $scored[] = $row;
@@ -687,7 +703,7 @@ class NflTodaySlateService
         foreach ($awayPool as $p) {
             $row = $this->scorePlayerFull(
                 $p, $awayCode, $homeCode, false, $scriptHint,
-                $awayInjuries, $awayInactives, $inactivesConfirmed,
+                $awayInjuries, $awayInactives, $inactivesConfirmed, $awayEnv,
             );
             if ($row !== null) {
                 $scored[] = $row;
@@ -725,6 +741,7 @@ class NflTodaySlateService
             'away_team_espn_id'  => $game['away_team_espn_id'] ?? null,
             'is_indoor'          => $isIndoor,
             'weather_summary'    => $weatherSummary,
+            'weather'            => $weather,
             'game_script_hint'   => $scriptHint,
             'vegas_total'        => $vegas?->total,
             'vegas_spread_home'  => $vegas?->spread_home,
@@ -754,6 +771,7 @@ class NflTodaySlateService
         array $teamInjuries,
         array $inactiveEspnIds,
         bool $inactivesConfirmed,
+        array $env = [],
     ): ?array {
         $espnId = (int) ($player['espn_id'] ?? 0);
 
@@ -770,14 +788,22 @@ class NflTodaySlateService
             return null;
         }
 
-        $row = $this->scorePlayer($player, $team, $opponent, $isHome, $scriptHint);
+        $row = $this->scorePlayer($player, $team, $opponent, $isHome, $scriptHint, $env);
         if ($row === null) {
             return null;
         }
 
         // Q — apply 0.75x haircut. Play probability ~75% per sportsbook pricing.
         if ($designation === 'Questionable' && isset($row['tdScore']['score'])) {
-            $row['tdScore']['score'] = (int) round(((int) $row['tdScore']['score']) * 0.75);
+            $before = (int) $row['tdScore']['score'];
+            $row['tdScore']['score'] = (int) round($before * 0.75);
+            $row['tdScore']['breakdown'][] = [
+                'key'    => 'injury_q',
+                'kind'   => 'context',
+                'label'  => 'Questionable',
+                'detail' => 'Injury designation, 0.75x',
+                'delta'  => (float) ($row['tdScore']['score'] - $before),
+            ];
         }
 
         // Payload extensions
@@ -819,6 +845,7 @@ class NflTodaySlateService
         string $opponent,
         bool $isHome,
         string $scriptHint,
+        array $env = [],
     ): ?array {
         $name = (string) ($player['name'] ?? '');
         $position = strtoupper((string) ($player['position'] ?? ''));
@@ -884,6 +911,7 @@ class NflTodaySlateService
                 gameScriptFits: $gameScriptFits,
                 redZone: $redZoneProfile instanceof NflRedZoneProfile ? $redZoneProfile : null,
                 defenseEpa: $defenseEpaDto instanceof NflDefenseEpa ? $defenseEpaDto : null,
+                advanced: $this->advancedContext($espnId, $team, $opponent, $env),
             );
         } catch (Throwable $e) {
             $tdScore = null;
@@ -951,6 +979,58 @@ class NflTodaySlateService
     }
 
     /**
+     * @param  array{implied?:?float, spread?:?float, wind?:?float, precip?:?float, dbs_out?:int}  $env
+     */
+    private function advancedContext(int $espnId, string $team, string $opponent, array $env): NflAdvancedContext
+    {
+        $p = $espnId > 0 ? $this->nflverse->player($espnId) : null;
+        $t = $this->nflverse->team($team);
+        $o = $this->nflverse->team($opponent);
+
+        return new NflAdvancedContext(
+            gamesPlayed:       $p['gp'] ?? null,
+            wopr:              $p['wopr'] ?? null,
+            targetShare:       $p['tgt_share'] ?? null,
+            targetShareL3:     $p['tgt_share_l3'] ?? null,
+            carryShare:        $p['carry_share'] ?? null,
+            carryShareL3:      $p['carry_share_l3'] ?? null,
+            oppShare:          $p['opp_share'] ?? null,
+            oppShareL3:        $p['opp_share_l3'] ?? null,
+            adot:              $p['adot'] ?? null,
+            targetsPerGame:    $p['targets_per_game'] ?? null,
+            teamPlaysPerGame:  $t['plays_per_game'] ?? null,
+            oppPlaysPerGame:   $o['plays_per_game'] ?? null,
+            teamRushEpa:       $t['rush_epa'] ?? null,
+            oppRushEpaAllowed: $o['rush_epa_allowed'] ?? null,
+            teamImpliedPoints: $env['implied'] ?? null,
+            teamSpread:        $env['spread'] ?? null,
+            windMph:           $env['wind'] ?? null,
+            precipMm:          $env['precip'] ?? null,
+            oppKeyDbsOut:      (int) ($env['dbs_out'] ?? 0),
+            league:            $this->nflverse->league(),
+        );
+    }
+
+    /**
+     * Regular defensive backs on `$team` who are out (injury report or
+     * game-day inactive).
+     *
+     * @param  array<int, \App\Dtos\NflInjuryStatus>  $injuries
+     * @param  array<int, int>  $inactives  array_flip'd espn ids
+     */
+    private function keyDbsOut(string $team, array $injuries, array $inactives): int
+    {
+        $out = 0;
+        foreach ($this->nflverse->keyDefensiveBacks($team) as $id) {
+            $designation = $injuries[$id]->designation ?? null;
+            if (isset($inactives[$id]) || in_array($designation, ['Out', 'Doubtful', 'IR', 'PUP', 'Suspended'], true)) {
+                $out++;
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Rough game-script proxy — WR/TE benefit when their team is a home
      * underdog (playing from behind = more pass volume); RB benefits when
      * their team is a home favorite (grinding out clock = more goal-line
@@ -1007,6 +1087,7 @@ class NflTodaySlateService
                 $requests = [];
                 foreach ($need as $code) {
                     $requests[] = $pool->as('roster:'.$code)
+                        ->withUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36')
                         ->timeout(self::TIMEOUT_SECONDS)
                         ->acceptJson()
                         ->get(self::ESPN_ROSTER_BASE.'/'.strtolower($code).'/roster');
@@ -1325,15 +1406,27 @@ class NflTodaySlateService
     }
 
     /**
-     * Fetch current weather for the home stadium and format it as the short
-     * summary string the /today card renders. Domes short-circuit before we
-     * get here. Any failure → null.
+     * Forecast for the home stadium at the kickoff hour (falls back to
+     * current conditions when the kickoff is unknown or past the forecast
+     * window). Domes short-circuit before we get here. Any failure → null.
+     *
+     * @param  array<string, mixed>  $game
+     * @return array{summary:string, temp:int, wind:float, precip:?float}|null
      */
-    private function weatherSummaryFor(string $homeCode): ?string
+    private function weatherFor(string $homeCode, array $game): ?array
     {
         $coords = self::OUTDOOR_COORDS[$homeCode] ?? null;
         if ($coords === null) {
             return null;
+        }
+
+        $kickoff = null;
+        if (($game['game_date'] ?? '') !== '' && ($game['game_time'] ?? '') !== '') {
+            try {
+                $kickoff = CarbonImmutable::parse($game['game_date'].' '.$game['game_time'], config('app.timezone'))->utc();
+            } catch (Throwable) {
+                $kickoff = null;
+            }
         }
 
         try {
@@ -1342,7 +1435,10 @@ class NflTodaySlateService
                 ->get(self::OPEN_METEO_ENDPOINT, [
                     'latitude'         => $coords['lat'],
                     'longitude'        => $coords['lon'],
-                    'current'          => 'temperature_2m,wind_speed_10m,wind_direction_10m',
+                    'current'          => 'temperature_2m,wind_speed_10m,wind_direction_10m,precipitation',
+                    'hourly'           => 'temperature_2m,wind_speed_10m,wind_direction_10m,precipitation',
+                    'forecast_days'    => 16,
+                    'timezone'         => 'UTC',
                     'temperature_unit' => 'fahrenheit',
                     'wind_speed_unit'  => 'mph',
                 ]);
@@ -1354,14 +1450,31 @@ class NflTodaySlateService
             return null;
         }
 
-        $current = data_get($response->json(), 'current');
-        if (! is_array($current)) {
+        $body = $response->json();
+        $reading = is_array($body['current'] ?? null) ? $body['current'] : null;
+
+        $times = data_get($body, 'hourly.time');
+        if ($kickoff !== null && is_array($times)) {
+            $target = $kickoff->startOfHour()->format('Y-m-d\TH:i');
+            $idx = array_search($target, $times, true);
+            if ($idx !== false) {
+                $reading = [
+                    'temperature_2m'     => data_get($body, "hourly.temperature_2m.{$idx}"),
+                    'wind_speed_10m'     => data_get($body, "hourly.wind_speed_10m.{$idx}"),
+                    'wind_direction_10m' => data_get($body, "hourly.wind_direction_10m.{$idx}"),
+                    'precipitation'      => data_get($body, "hourly.precipitation.{$idx}"),
+                ];
+            }
+        }
+
+        if (! is_array($reading)) {
             return null;
         }
 
-        $temp = data_get($current, 'temperature_2m');
-        $wind = data_get($current, 'wind_speed_10m');
-        $dir  = data_get($current, 'wind_direction_10m');
+        $temp = $reading['temperature_2m'] ?? null;
+        $wind = $reading['wind_speed_10m'] ?? null;
+        $dir  = $reading['wind_direction_10m'] ?? null;
+        $rain = $reading['precipitation'] ?? null;
 
         if (! is_numeric($temp) || ! is_numeric($wind)) {
             return null;
@@ -1373,8 +1486,14 @@ class NflTodaySlateService
         // Cardinal direction the wind is coming FROM (Open-Meteo convention).
         $compass = is_numeric($dir) ? $this->compassFor((float) $dir) : '';
         $tail = $compass !== '' ? " out {$compass}" : '';
+        $rainTail = is_numeric($rain) && (float) $rain >= 0.5 ? ' · rain' : '';
 
-        return "{$tempF}°F · wind {$windMph}mph{$tail}";
+        return [
+            'summary' => "{$tempF}°F · wind {$windMph}mph{$tail}{$rainTail}",
+            'temp'    => $tempF,
+            'wind'    => (float) $wind,
+            'precip'  => is_numeric($rain) ? (float) $rain : null,
+        ];
     }
 
     /**

@@ -675,7 +675,12 @@
                             @endphp
                             @if($label !== '')
                                 <li class="flex items-center justify-between px-3 py-2">
-                                    <span class="text-meta text-text-strong">{{ $label }}</span>
+                                    <span class="min-w-0 pr-3">
+                                        <span class="block text-meta text-text-strong">{{ $label }}</span>
+                                        @if (is_array($row) && ! empty($row['detail']))
+                                            <span class="block font-mono text-mono-xs text-text-dim truncate">{{ $row['detail'] }}</span>
+                                        @endif
+                                    </span>
                                     <span class="font-mono text-mono-sm {{ is_numeric($delta) && (float) $delta > 0 ? 'text-green' : ((float) ($delta ?? 0) < 0 ? 'text-red' : 'text-text-mid') }}">
                                         {{ $fmtDelta($delta) }}
                                     </span>
@@ -810,7 +815,12 @@
                             @endphp
                             @if($label !== '')
                                 <li class="flex items-center justify-between px-3 py-2">
-                                    <span class="text-meta text-text-strong">{{ $label }}</span>
+                                    <span class="min-w-0 pr-3">
+                                        <span class="block text-meta text-text-strong">{{ $label }}</span>
+                                        @if (is_array($row) && ! empty($row['detail']))
+                                            <span class="block font-mono text-mono-xs text-text-dim truncate">{{ $row['detail'] }}</span>
+                                        @endif
+                                    </span>
                                     <span class="font-mono text-mono-sm {{ is_numeric($delta) && (float) $delta > 0 ? 'text-green' : ((float) ($delta ?? 0) < 0 ? 'text-red' : 'text-text-mid') }}">
                                         {{ $fmtDelta($delta) }}
                                     </span>
@@ -979,7 +989,12 @@
                             $deltaTone = $isNeg ? 'text-red' : ($isPos ? 'text-green' : 'text-text');
                         @endphp
                         <div class="flex items-center justify-between px-3 py-2 text-meta">
-                            <span class="text-text-strong truncate pr-3">{{ $label }}</span>
+                            <span class="min-w-0 pr-3">
+                                <span class="block text-text-strong truncate">{{ $label }}</span>
+                                @if (! empty($row['detail']))
+                                    <span class="block font-mono text-mono-xs text-text-dim truncate">{{ $row['detail'] }}</span>
+                                @endif
+                            </span>
                             <span class="font-mono {{ $deltaTone }}">{{ $fmtDelta($delta) }}</span>
                         </div>
                     @endforeach

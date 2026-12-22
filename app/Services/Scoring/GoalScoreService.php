@@ -6,6 +6,7 @@ namespace App\Services\Scoring;
 
 use App\Dtos\GoalieContext;
 use App\Dtos\GoalScore;
+use App\Dtos\NhlAdvancedContext;
 use App\Dtos\NhlLineChemistry;
 use App\Dtos\SkaterProfile;
 
@@ -13,24 +14,18 @@ use App\Dtos\SkaterProfile;
  * Compute an anytime-goal composite score (0-100) for a skater on
  * tonight's slate. Mirrors HrScoreService + TdScoreService in shape.
  *
- * Formula:
- *   base             (per position)
- * + volume modifier  (shots/game vs. league avg)
- * + role modifier    (power-play usage)
- * + goals rate       (season goals/game relative to position tier)
- * + goalie modifier  (opposing goalie save %)
- * + context modifier (team-implied goals from Vegas, home-ice edge)
- * + recent form      (goals in L5)
+ * Signals, in breakdown order:
+ *   base, shot volume, high-danger chances, individual xG, goal rate,
+ *   PP role, PP matchup, zone deployment, opposing goalie (GSAx + zone
+ *   save% when MoneyPuck has him, season SV% tag otherwise), goalie
+ *   fatigue, opponent shot suppression, game pace, Vegas team total,
+ *   home ice, recent form, finishing luck, line chemistry, skater fatigue.
  *
- * Position bases (goals/game runs forward > defense ~5x):
- *   C/L/R  : 32
- *   D      : 14
+ * Every breakdown row carries `key` (stable id) and `kind`
+ * (base | role | matchup | form | context) so PickInsightService can
+ * phrase a verdict and tell volume-driven picks from matchup-driven ones.
  *
- * Tier cuts:
- *   elite   ≥ 60
- *   target  ≥ 48
- *   watch   ≥ 36
- *   avoid   < 36
+ * Tier cuts: elite ≥ 60, target ≥ 48, watch ≥ 36, avoid < 36.
  */
 final class GoalScoreService
 {
@@ -41,12 +36,15 @@ final class GoalScoreService
     private const TARGET = 48;
     private const WATCH  = 36;
 
-    // Power-play role thresholds (seconds of PP TOI/game).
-    //   PP1 ≥ 180 (3:00/g = clearly top unit)
-    //   PP2 ≥ 60  (1:00/g = second unit)
-    //   none< 60
+    // Power-play TOI/game thresholds in seconds.
     private const PP1_SECONDS = 180.0;
     private const PP2_SECONDS = 60.0;
+
+    // Forward medians from MoneyPuck 2026-27 (skaters with 10+ GP).
+    private const FWD_HD_MEDIAN  = 0.16;
+    private const FWD_IXG_MEDIAN = 0.20;
+    private const DEF_HD_MEDIAN  = 0.03;
+    private const DEF_IXG_MEDIAN = 0.06;
 
     public function compute(
         SkaterProfile $skater,
@@ -55,184 +53,187 @@ final class GoalScoreService
         bool $isHome,
         ?int $recentGoalsL5 = null,
         ?NhlLineChemistry $lineChemistry = null,
+        ?NhlAdvancedContext $advanced = null,
     ): GoalScore {
-        $breakdown = [];
+        $rows = [];
+        $add = static function (string $key, string $kind, string $label, string $detail, int $delta) use (&$rows): void {
+            if ($delta === 0 && $key !== 'base') {
+                return;
+            }
+            $rows[] = ['key' => $key, 'kind' => $kind, 'label' => $label, 'detail' => $detail, 'delta' => $delta];
+        };
 
-        // --- base from position ---
         $pos = strtoupper(trim($skater->position));
         $isDefense = $pos === 'D';
-        $score = $isDefense ? self::BASE_DEFENSE : self::BASE_FORWARD;
-        $breakdown[] = [
-            'label' => 'Position base',
-            'detail' => $pos.' baseline',
-            'delta' => $score,
-        ];
+        $adv = $advanced;
+        $league = $adv?->league ?? [];
+        $hasShotQuality = $adv?->ixgPerGame !== null && ($adv->gamesPlayed ?? 0) >= 3;
 
-        // --- shots/game volume modifier ---
-        // League avg ~2.3 shots/game across all skaters. Elite shooters
-        // 3.5+. Each 1.0 shots/game above baseline = +8 pts, capped.
+        $add('base', 'base', 'Position base', $pos.' baseline', $isDefense ? self::BASE_DEFENSE : self::BASE_FORWARD);
+
+        // Raw volume. Half weight once shot-quality data exists, because a
+        // point shot from 60 feet counts the same as a slot rebound here.
         if ($skater->shotsPerGame !== null) {
-            $shotsDelta = max(-10, min(18, (int) round(($skater->shotsPerGame - 2.3) * 8.0)));
-            $score += $shotsDelta;
-            $breakdown[] = [
-                'label' => 'Shots per game',
-                'detail' => number_format((float) $skater->shotsPerGame, 1).' SH/g',
-                'delta' => $shotsDelta,
-            ];
+            $raw = ($skater->shotsPerGame - 2.3) * 8.0;
+            $delta = $hasShotQuality
+                ? max(-5, min(9, (int) round($raw / 2)))
+                : max(-10, min(18, (int) round($raw)));
+            $add('shots', 'role', 'Shots per game', number_format($skater->shotsPerGame, 1).' SH/g', $delta);
         }
 
-        // --- goals/game rate ---
-        // The raw predictor. 0.4 g/game = +12, 0.2 = +4, 0.1 = 0.
+        if ($hasShotQuality) {
+            if ($adv->hdShotsPerGame !== null) {
+                $delta = $isDefense
+                    ? max(-1, min(3, (int) round(($adv->hdShotsPerGame - self::DEF_HD_MEDIAN) * 40)))
+                    : max(-3, min(9, (int) round(($adv->hdShotsPerGame - self::FWD_HD_MEDIAN) * 30)));
+                $add('hd', 'role', 'High-danger chances', number_format($adv->hdShotsPerGame, 2).' HD shots/g', $delta);
+            }
+            $delta = $isDefense
+                ? max(-2, min(5, (int) round(($adv->ixgPerGame - self::DEF_IXG_MEDIAN) * 40)))
+                : max(-4, min(10, (int) round(($adv->ixgPerGame - self::FWD_IXG_MEDIAN) * 40)));
+            $add('ixg', 'role', 'Expected goals', number_format($adv->ixgPerGame, 2).' ixG/g', $delta);
+        } elseif ($skater->xgPerGame !== null) {
+            $delta = $skater->xgPerGame >= 0.6 ? 4 : ($skater->xgPerGame <= 0.2 ? -3 : 0);
+            $add('ixg', 'role', 'Expected goals', number_format($skater->xgPerGame, 2).' xG/g', $delta);
+        }
+
+        // Goal rate. Halved when ixG is present: goals are the noisy
+        // outcome, ixG is the repeatable process behind them.
         if ($skater->goalsPerGame !== null) {
-            $goalsDelta = max(-8, min(18, (int) round($skater->goalsPerGame * 40.0 - 4.0)));
-            $score += $goalsDelta;
-            $breakdown[] = [
-                'label' => 'Goals per game',
-                'detail' => number_format((float) $skater->goalsPerGame, 2).' G/g',
-                'delta' => $goalsDelta,
-            ];
+            $raw = max(-8, min(18, (int) round($skater->goalsPerGame * 40.0 - 4.0)));
+            $add('goals', 'role', 'Goals per game', number_format($skater->goalsPerGame, 2).' G/g', $hasShotQuality ? (int) round($raw / 2) : $raw);
         }
 
-        // --- power-play role modifier ---
-        $ppRole = $this->ppRoleFor($skater->ppTime);
+        // The NHL landing feed stopped carrying PP ice time; MoneyPuck's
+        // 5-on-4 time fills in. 5-on-4 alone excludes 5-on-3 and 4-on-3, so
+        // its PP1 bar is lower (~5 skaters a team clear 150s/g).
+        $ppRole = $skater->ppTime !== null
+            ? $this->ppRoleFor($skater->ppTime)
+            : $this->ppRoleFor($adv?->ppToiPerGame, 150.0);
         if ($ppRole === 'PP1') {
-            $score += 8;
-            $breakdown[] = ['label' => 'Power play role', 'detail' => 'PP1 unit', 'delta' => 8];
+            $add('pp', 'role', 'Power play role', 'PP1 unit', 8);
         } elseif ($ppRole === 'PP2') {
-            $score += 3;
-            $breakdown[] = ['label' => 'Power play role', 'detail' => 'PP2 unit', 'delta' => 3];
+            $add('pp', 'role', 'Power play role', 'PP2 unit', 3);
         }
 
-        // --- opposing goalie modifier ---
-        if ($opposingGoalie !== null) {
-            $goalieDelta = match ($opposingGoalie->tag) {
-                'ATTACK'  => 10,
-                'TARGET'  => 5,
-                'AVOID'   => -8,
-                default   => 0,
+        // PP matchup only matters for players who actually skate on it.
+        if ($ppRole !== null && $adv !== null) {
+            if ($adv->oppPkMinPerGame !== null && isset($league['pk_min_per_game'])) {
+                $diff = $adv->oppPkMinPerGame - $league['pk_min_per_game'];
+                $delta = $diff >= 0.4 ? 2 : ($diff <= -0.4 ? -2 : 0);
+                $add('pp_chances', 'matchup', 'Opponent discipline', number_format($adv->oppPkMinPerGame, 1).' PK min/g', $delta);
+            }
+            if ($adv->oppPkXgaPer60 !== null && isset($league['pk_xga_per_60']) && $league['pk_xga_per_60'] > 0) {
+                $ratio = $adv->oppPkXgaPer60 / $league['pk_xga_per_60'];
+                $delta = $ratio >= 1.15 ? 3 : ($ratio <= 0.85 ? -2 : 0);
+                if ($ppRole === 'PP2') {
+                    $delta = (int) round($delta / 2);
+                }
+                $add('pk_quality', 'matchup', 'Opponent penalty kill', number_format($adv->oppPkXgaPer60, 1).' xGA/60 on PK', $delta);
+            }
+        }
+
+        if (! $isDefense && $adv?->ozsPct !== null && ($adv->gamesPlayed ?? 0) >= 5) {
+            $delta = $adv->ozsPct >= 0.70 ? 2 : ($adv->ozsPct <= 0.35 ? -2 : 0);
+            $add('ozs', 'role', 'Zone deployment', (int) round($adv->ozsPct * 100).'% O-zone starts', $delta);
+        }
+
+        // Opposing goalie. GSAx (goals saved above expected) separates a
+        // goalie who faces easy shots from one who actually stops hard
+        // ones, so it replaces the raw SV% tag whenever it's available.
+        if ($adv?->goalieGsaxPerGame !== null) {
+            $delta = max(-8, min(8, (int) round(-$adv->goalieGsaxPerGame * 12)));
+            $add('goalie', 'matchup', 'Opposing goalie', $this->goalieDetail($opposingGoalie, sprintf('%+.2f GSAx/g', $adv->goalieGsaxPerGame)), $delta);
+
+            // Zone weakness: forwards shoot from the slot, defensemen from
+            // the point, so each is matched to the goalie's save% there.
+            if (! $isDefense && $adv->goalieHdSv !== null && isset($league['hd_sv'])) {
+                $delta = max(-3, min(3, (int) round(($league['hd_sv'] - $adv->goalieHdSv) * 30)));
+                $add('goalie_zone', 'matchup', 'Goalie in close', number_format($adv->goalieHdSv, 3).' HD SV%', $delta);
+            } elseif ($isDefense && $adv->goalieLdMdSv !== null && isset($league['ldmd_sv'])) {
+                $delta = max(-2, min(2, (int) round(($league['ldmd_sv'] - $adv->goalieLdMdSv) * 150)));
+                $add('goalie_zone', 'matchup', 'Goalie from distance', number_format($adv->goalieLdMdSv, 3).' low/mid SV%', $delta);
+            }
+        } elseif ($opposingGoalie !== null) {
+            $delta = match ($opposingGoalie->tag) {
+                'ATTACK' => 10,
+                'TARGET' => 5,
+                'AVOID'  => -8,
+                default  => 0,
             };
-            if ($goalieDelta !== 0) {
-                $score += $goalieDelta;
-                $breakdown[] = [
-                    'label' => 'Opposing goalie',
-                    'detail' => $opposingGoalie->name
-                        ? $opposingGoalie->name.' · '.$opposingGoalie->tag
-                        : $opposingGoalie->tag,
-                    'delta' => $goalieDelta,
-                ];
-            }
-
-            // Goalie B2B fatigue — a goalie on their 2nd game in 2 nights
-            // historically bleeds ~30pp of save%. Public pools don't
-            // price this in, so bump the opposing skater +4.
-            if ($opposingGoalie->isBackToBack === true) {
-                $score += 4;
-                $breakdown[] = [
-                    'label' => 'Goalie fatigue',
-                    'detail' => 'B2B start',
-                    'delta' => 4,
-                ];
-            }
+            $add('goalie', 'matchup', 'Opposing goalie', $this->goalieDetail($opposingGoalie, $opposingGoalie->tag), $delta);
         }
 
-        // --- xG / game context ---
-        // Rudebets markets expected-goals as a core signal; a skater
-        // generating >= 0.6 xG/g is a shot-quality monster worth +4,
-        // while <= 0.2 is low-danger volume → -3. Null (upstream didn't
-        // ship the field) applies no delta.
-        if ($skater->xgPerGame !== null) {
-            $xgDelta = 0;
-            if ($skater->xgPerGame >= 0.6) {
-                $xgDelta = 4;
-            } elseif ($skater->xgPerGame <= 0.2) {
-                $xgDelta = -3;
-            }
-            if ($xgDelta !== 0) {
-                $score += $xgDelta;
-                $breakdown[] = [
-                    'label'  => 'Expected goals',
-                    'detail' => number_format((float) $skater->xgPerGame, 2).' xG/g',
-                    'delta'  => $xgDelta,
-                ];
-            }
+        if ($opposingGoalie?->isBackToBack === true) {
+            $add('goalie_b2b', 'matchup', 'Goalie fatigue', 'B2B start', 4);
         }
 
-        // --- Vegas implied team-goal context ---
-        // Baseline team-implied ~3.0 goals. Each full goal above = +4.
+        if ($adv?->oppXgaPerGame !== null && isset($league['xga_per_game'])) {
+            $delta = max(-4, min(4, (int) round(($adv->oppXgaPerGame - $league['xga_per_game']) * 8)));
+            $add('opp_def', 'matchup', 'Opponent defense', number_format($adv->oppXgaPerGame, 2).' xGA/g allowed', $delta);
+        }
+
+        if ($adv?->gamePace !== null && isset($league['pace'])) {
+            $delta = max(-2, min(2, (int) round(($adv->gamePace - $league['pace']) / 3)));
+            $add('pace', 'context', 'Game pace', number_format($adv->gamePace, 0).' shot attempts/g', $delta);
+        }
+
         if ($teamImpliedGoals !== null) {
-            $impliedDelta = max(-6, min(10, (int) round(($teamImpliedGoals - 3.0) * 4.0)));
-            if ($impliedDelta !== 0) {
-                $score += $impliedDelta;
-                $breakdown[] = [
-                    'label' => 'Team implied goals',
-                    'detail' => number_format((float) $teamImpliedGoals, 1).' goals',
-                    'delta' => $impliedDelta,
-                ];
+            $delta = max(-6, min(10, (int) round(($teamImpliedGoals - 3.0) * 4.0)));
+            $add('implied', 'context', 'Team implied goals', number_format($teamImpliedGoals, 1).' goals', $delta);
+        }
+
+        if ($isHome) {
+            $add('home', 'context', 'Home ice', 'Home game', 2);
+        }
+
+        if ($recentGoalsL5 !== null && $recentGoalsL5 >= 2) {
+            $add('form', 'form', 'Recent form', $recentGoalsL5.' G in L5', min(8, $recentGoalsL5 * 2));
+        }
+
+        // Finishing luck. A skater scoring far above his chances regresses;
+        // one far below them is getting the looks and is due. The 1.6x bar
+        // leaves elite finishers alone (McDavid-types beat xG by ~1.4x
+        // every season) and catches genuine heaters.
+        if ($adv?->goalsAboveExpected !== null && ($adv->gamesPlayed ?? 0) >= 15) {
+            $gax = $adv->goalsAboveExpected;
+            $ixgTotal = ($adv->ixgPerGame ?? 0) * $adv->gamesPlayed;
+            if ($gax >= 5 && $ixgTotal > 0 && ($ixgTotal + $gax) / $ixgTotal >= 1.6) {
+                $add('finish_hot', 'form', 'Finishing above expected', sprintf('%+.1f G vs xG', $gax), -3);
+            } elseif ($gax <= -3) {
+                $add('finish_due', 'form', 'Finishing below expected', sprintf('%+.1f G vs xG', $gax), 3);
             }
         }
 
-        // --- home ice edge ---
-        if ($isHome) {
-            $score += 2;
-            $breakdown[] = ['label' => 'Home ice', 'detail' => 'Home game', 'delta' => 2];
-        }
-
-        // --- recent form bump ---
-        if ($recentGoalsL5 !== null && $recentGoalsL5 >= 2) {
-            $recentDelta = min(8, $recentGoalsL5 * 2);
-            $score += $recentDelta;
-            $breakdown[] = [
-                'label' => 'Recent form',
-                'detail' => $recentGoalsL5.' G in L5',
-                'delta' => $recentDelta,
-            ];
-        }
-
-        // --- Line chemistry nudge ---
-        // Rudebets projects each skater independently; a hot top line
-        // moves goal probability for every member before the public
-        // pool reprices. See NhlLineChemistryService for the proxy
-        // provenance. Null (no linemates resolved) is a no-op so a
-        // rookie call-up with no shared sample never gets a false
-        // signal. Applied pre-clamp so the "Score cap" row at the
-        // bottom still reconciles with the final displayed score.
         if ($lineChemistry instanceof NhlLineChemistry) {
-            $chemDelta = match ($lineChemistry->chemistryTag) {
+            $delta = match ($lineChemistry->chemistryTag) {
                 'ELITE'  => 4,
                 'STRONG' => 2,
                 'COLD'   => -3,
                 default  => 0,
             };
-            if ($chemDelta !== 0) {
-                $score += $chemDelta;
-                $breakdown[] = [
-                    'label'  => 'Line chemistry',
-                    'detail' => $lineChemistry->chemistryTag,
-                    'delta'  => $chemDelta,
-                ];
-            }
+            $add('chemistry', 'form', 'Line chemistry', $lineChemistry->chemistryTag, $delta);
         }
 
-        // Clamp 0-100 and derive tier. Record the clamp in the breakdown so
-        // the audit lines sum to the final displayed score — otherwise the
-        // user sees breakdown deltas totaling e.g. 106 while the score tile
-        // reads 100.
-        $rawScore = $score;
-        $score = max(0, min(100, $score));
-        $clampDelta = $score - $rawScore;
-        if ($clampDelta !== 0) {
-            $breakdown[] = [
-                'label'  => 'Score cap',
-                'detail' => $clampDelta > 0 ? 'Floored at 0' : 'Capped at 100',
-                'delta'  => $clampDelta,
+        if ($adv?->skaterTeamBackToBack === true) {
+            $add('skater_b2b', 'context', 'Skater fatigue', 'Team played last night', -2);
+        }
+
+        $raw = array_sum(array_column($rows, 'delta'));
+        $score = max(0, min(100, $raw));
+        if ($score !== $raw) {
+            $rows[] = [
+                'key' => 'cap', 'kind' => 'base', 'label' => 'Score cap',
+                'detail' => $score > $raw ? 'Floored at 0' : 'Capped at 100',
+                'delta' => $score - $raw,
             ];
         }
 
         $tier = match (true) {
-            $score >= self::ELITE   => 'elite',
-            $score >= self::TARGET  => 'target',
-            $score >= self::WATCH   => 'watch',
-            default                 => 'avoid',
+            $score >= self::ELITE  => 'elite',
+            $score >= self::TARGET => 'target',
+            $score >= self::WATCH  => 'watch',
+            default                => 'avoid',
         };
 
         return new GoalScore(
@@ -243,16 +244,21 @@ final class GoalScoreService
             shotsPerGame: $skater->shotsPerGame,
             goalieTag:    $opposingGoalie?->tag ?? 'NEUTRAL',
             ppRole:       $ppRole,
-            breakdown:    $breakdown,
+            breakdown:    $rows,
         );
     }
 
-    private function ppRoleFor(?float $ppSeconds): ?string
+    private function goalieDetail(?GoalieContext $goalie, string $suffix): string
+    {
+        return $goalie?->name ? $goalie->name.' · '.$suffix : $suffix;
+    }
+
+    private function ppRoleFor(?float $ppSeconds, float $pp1Seconds = self::PP1_SECONDS): ?string
     {
         if ($ppSeconds === null) {
             return null;
         }
-        if ($ppSeconds >= self::PP1_SECONDS) {
+        if ($ppSeconds >= $pp1Seconds) {
             return 'PP1';
         }
         if ($ppSeconds >= self::PP2_SECONDS) {

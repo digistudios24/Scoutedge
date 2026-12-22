@@ -108,7 +108,7 @@ class NhlTodaySlateService
 
         $cacheKey = CacheSchema::key('nhl.today_slate', $dateStr);
 
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
+        $slate = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
             try {
                 return $this->buildSlate($target);
             } catch (Throwable $e) {
@@ -119,6 +119,34 @@ class NhlTodaySlateService
                 return [];
             }
         });
+
+        return $this->dropNewlyOut($slate);
+    }
+
+    /**
+     * The slate is cached for two hours but injuries land all day. Re-check
+     * every served slate against the 30-minute injury map and re-rank the
+     * insights (Lock, best legs) if anyone was pulled.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     * @return array<int, array<string, mixed>>
+     */
+    private function dropNewlyOut(array $slate): array
+    {
+        $dropped = false;
+        foreach ($slate as $gi => $game) {
+            $players = is_array($game['players'] ?? null) ? $game['players'] : [];
+            $kept = array_values(array_filter($players, function ($p) use (&$dropped) {
+                $out = is_array($p) && $this->injuries->isOut((string) ($p['team'] ?? ''), (string) ($p['name'] ?? ''));
+                $dropped = $dropped || $out;
+                return ! $out;
+            }));
+            $slate[$gi]['players'] = $kept;
+        }
+        if ($dropped) {
+            $this->insights->apply($slate, 'nhl');
+        }
+        return $slate;
     }
 
     /**

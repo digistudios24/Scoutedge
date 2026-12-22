@@ -18,7 +18,13 @@ use Throwable;
  */
 final class NhlInjuryService
 {
-    private const URL = 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries';
+    /** The web host answers from Hostinger; site.api.espn.com is the fallback. */
+    private const URLS = [
+        'https://site.web.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries',
+        'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries',
+    ];
+
+    private const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
     private const TTL = 1800;
 
@@ -59,32 +65,41 @@ final class NhlInjuryService
             return $this->memo = $cached;
         }
 
-        $map = [];
-        try {
-            $response = Http::timeout(8)
-                ->withUserAgent('Mozilla/5.0 (compatible; ScoutEdge/1.0)')
-                ->acceptJson()
-                ->get(self::URL);
-            if (! $response->successful()) {
-                return $this->memo = [];
+        $teams = null;
+        foreach (self::URLS as $url) {
+            try {
+                $response = Http::timeout(15)->withUserAgent(self::USER_AGENT)->acceptJson()->get($url);
+                $teams = $response->successful() ? $response->json('injuries') : null;
+            } catch (Throwable $e) {
+                Log::warning('NhlInjuryService: fetch failed', ['url' => $url, 'error' => $e->getMessage()]);
             }
-            foreach ($response->json('injuries') ?? [] as $team) {
-                foreach ($team['injuries'] ?? [] as $row) {
-                    $athlete = $row['athlete'] ?? [];
-                    $code = strtoupper((string) ($athlete['team']['abbreviation'] ?? ''));
-                    $name = (string) ($athlete['displayName'] ?? '');
-                    if ($code === '' || $name === '') {
-                        continue;
-                    }
-                    $map[self::key(self::TEAM_MAP[$code] ?? $code, $name)] = [
-                        'status'  => (string) ($row['status'] ?? ''),
-                        'comment' => (string) ($row['shortComment'] ?? ''),
-                    ];
-                }
+            if (is_array($teams) && $teams !== []) {
+                break;
             }
-        } catch (Throwable $e) {
-            Log::info('NhlInjuryService: fetch failed', ['error' => $e->getMessage()]);
+            $teams = null;
+        }
+        if ($teams === null) {
+            // Short negative cache so a dead feed doesn't stall every page
+            // load on two timeouts; retried in five minutes.
+            Log::warning('NhlInjuryService: no injury feed, nobody filtered');
+            Cache::put($key, [], 300);
             return $this->memo = [];
+        }
+
+        $map = [];
+        foreach ($teams as $team) {
+            foreach ($team['injuries'] ?? [] as $row) {
+                $athlete = $row['athlete'] ?? [];
+                $code = strtoupper((string) ($athlete['team']['abbreviation'] ?? ''));
+                $name = (string) ($athlete['displayName'] ?? '');
+                if ($code === '' || $name === '') {
+                    continue;
+                }
+                $map[self::key(self::TEAM_MAP[$code] ?? $code, $name)] = [
+                    'status'  => (string) ($row['status'] ?? ''),
+                    'comment' => (string) ($row['shortComment'] ?? ''),
+                ];
+            }
         }
 
         Cache::put($key, $map, self::TTL);

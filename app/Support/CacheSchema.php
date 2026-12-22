@@ -148,7 +148,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v27';
+    public const VERSION = 'v28';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

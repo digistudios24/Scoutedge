@@ -2,6 +2,8 @@
 
 namespace App\Livewire;
 
+use App\Support\MoneylineMath;
+use App\Services\Picks\PickInsightService;
 use App\Services\Correlation\CorrelationService;
 use App\Services\NbaTodaySlate\NbaTodaySlateService;
 use App\Services\NflTodaySlate\NflTodaySlateService;
@@ -639,7 +641,7 @@ class Today extends Component
         app(WatchlistService::class)->toggle($user, $pick, $this->sport);
 
         // Invalidate the computed so the star glyphs re-render.
-        unset($this->watchedKeys);
+        unset($this->watchedKeys, $this->mySlip);
 
         // Soft signal for anything else on the page listening for a
         // watchlist change (e.g. a future "N on watch" badge).
@@ -805,6 +807,108 @@ class Today extends Component
             $found['CHALK'] ?? null,
             $found['DARK HORSE'] ?? null,
         ]));
+    }
+
+    /**
+     * Ready-made one-leg-per-game parlays: the games whose best leg is
+     * strongest, one player each, at 3 and 4 legs. Each leg carries the
+     * game's runner-up as a swap. Legs from different games are close to
+     * independent, so the combined chance is the plain product.
+     *
+     * @return array<int, array{games: array<int, array<string, mixed>>, prob: float, fair: string}>
+     */
+    #[Computed]
+    public function gameParlays(): array
+    {
+        if (! $this->parlayReady()) {
+            return [];
+        }
+
+        $games = [];
+        foreach ($this->parlayRows() as $rows) {
+            usort($rows, static fn ($a, $b) => $b['_value'] <=> $a['_value']);
+            if ($rows !== []) {
+                $games[] = ['best' => $rows[0], 'alt' => $rows[1] ?? null];
+            }
+        }
+        usort($games, static fn ($a, $b) => $b['best']['_value'] <=> $a['best']['_value']);
+
+        $out = [];
+        foreach ([3, 4] as $n) {
+            if (count($games) < $n) {
+                continue;
+            }
+            $pick = array_slice($games, 0, $n);
+            $prob = array_product(array_map(static fn ($g) => (float) $g['best']['insight']['prob'], $pick));
+            $out[$n] = ['games' => $pick, 'prob' => $prob, 'fair' => MoneylineMath::probabilityToAmericanOdds(max(0.001, $prob))];
+        }
+        return $out;
+    }
+
+    /**
+     * The user's own parlay: every starred pick on tonight's slate, with
+     * the combined chance and a flag when two legs share a game.
+     *
+     * @return array{legs: array<int, array<string, mixed>>, prob: float, fair: string, same_game: bool}|null
+     */
+    #[Computed]
+    public function mySlip(): ?array
+    {
+        if (! $this->parlayReady()) {
+            return null;
+        }
+        $keys = array_flip($this->watchedKeys);
+        $legs = [];
+        foreach ($this->parlayRows() as $rows) {
+            foreach ($rows as $r) {
+                if (isset($keys[$this->sport.'|'.(string) ($r['name'] ?? '')])) {
+                    $legs[] = $r;
+                }
+            }
+        }
+        if ($legs === []) {
+            return ['legs' => [], 'prob' => 0.0, 'fair' => '', 'same_game' => false];
+        }
+        $prob = array_product(array_map(static fn ($r) => (float) $r['insight']['prob'], $legs));
+        return [
+            'legs'      => $legs,
+            'prob'      => $prob,
+            'fair'      => MoneylineMath::probabilityToAmericanOdds(max(0.001, min(0.999, $prob))),
+            'same_game' => count(array_unique(array_column($legs, '_gameIndex'))) < count($legs),
+        ];
+    }
+
+    private function parlayReady(): bool
+    {
+        return in_array($this->sport, ['NFL', 'NHL'], true)
+            && ($this->sport !== 'NFL' || $this->nflMarket === 'ANY_TD');
+    }
+
+    /**
+     * Slate players with an insight, grouped by game, carrying the indexes
+     * the drawer (flat) and the watch star (game, player) resolve against.
+     *
+     * @return array<int, array<int, array<string, mixed>>>
+     */
+    private function parlayRows(): array
+    {
+        $out = [];
+        $flat = 0;
+        foreach ($this->slate as $gi => $game) {
+            foreach (is_array($game['players'] ?? null) ? $game['players'] : [] as $pi => $p) {
+                if (is_array($p) && is_array($p['insight'] ?? null)) {
+                    $out[$gi][] = $p + [
+                        '_flatIndex'   => $flat,
+                        '_gameIndex'   => $gi,
+                        '_playerIndex' => $pi,
+                        '_matchup'     => ($game['away_team'] ?? '').' @ '.($game['home_team'] ?? ''),
+                        '_value'       => PickInsightService::legValue($p),
+                    ];
+                }
+                $flat++;
+            }
+        }
+        return $out;
     }
 
     /**

@@ -77,8 +77,49 @@ final class PickInsightService
             }
 
             $this->assignLabels($slate, $ranked);
+            $this->assignLegs($slate);
         } catch (Throwable $e) {
             Log::warning('PickInsightService::apply fail-soft', ['sport' => $sport, 'error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * How good a player is as ONE leg of a parlay. A parlay dies on its
+     * weakest leg, so raw chance is tilted toward agreement (dots) and
+     * volume-driven (SAFE) picks over matchup-dependent ones.
+     *
+     * @param  array<string, mixed>  $p
+     */
+    public static function legValue(array $p): float
+    {
+        $in = $p['insight'] ?? null;
+        if (! is_array($in)) {
+            return 0.0;
+        }
+        return (float) $in['prob']
+            * (1 + 0.04 * ((int) $in['dots'] - 3))
+            * (($in['risk'] ?? '') === 'SAFE' ? 1.05 : 1.0);
+    }
+
+    /**
+     * Stamp insight.leg = BEST / ALT on the top two parlay legs of each
+     * game, for the one-leg-per-game parlay workflow.
+     *
+     * @param  array<int, array<string, mixed>>  $slate
+     */
+    private function assignLegs(array &$slate): void
+    {
+        foreach ($slate as $gi => $game) {
+            $cands = [];
+            foreach ($game['players'] ?? [] as $pi => $p) {
+                if (is_array($p['insight'] ?? null)) {
+                    $cands[] = [$pi, self::legValue($p)];
+                }
+            }
+            usort($cands, static fn ($a, $b) => $b[1] <=> $a[1]);
+            foreach (array_slice($cands, 0, 2) as $rank => [$pi]) {
+                $slate[$gi]['players'][$pi]['insight']['leg'] = $rank === 0 ? 'BEST' : 'ALT';
+            }
         }
     }
 

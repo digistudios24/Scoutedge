@@ -38,6 +38,10 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+            @if (($insight['leg'] ?? null) === 'BEST')
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-r7 border border-green/40 text-green text-nano font-bold uppercase tracking-widest"
+                      title="The pick to take from this game if you're building a one-leg-per-game parlay">Best leg</span>
+            @endif
             @if ($label)
                 <span class="inline-flex items-center px-2 py-0.5 rounded-r7 border text-nano font-bold uppercase tracking-widest {{ $labelClass }}"
                       title="{{ $labelTitle }}">{{ $label }}</span>

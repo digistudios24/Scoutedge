@@ -12,6 +12,7 @@ use App\Dtos\SkaterProfile;
 use App\Dtos\VegasImplied;
 use App\Services\Betting\VegasImpliedService;
 use App\Services\Nhl\MoneyPuckService;
+use App\Services\Nhl\NhlInjuryService;
 use App\Services\Nhl\NhlLineChemistryService;
 use App\Services\Nhl\NhlPowerPlayUnitsService;
 use App\Services\NhlRecentFormService;
@@ -88,6 +89,7 @@ class NhlTodaySlateService
         private readonly ReadGeneratorService $readGenerator,
         private readonly MoneyPuckService $moneyPuck,
         private readonly PickInsightService $insights,
+        private readonly NhlInjuryService $injuries,
     ) {}
 
     /**
@@ -500,6 +502,10 @@ class NhlTodaySlateService
             return null;
         }
 
+        // Injured goalies can't start.
+        $homeRoster['goalies'] = array_values(array_filter($homeRoster['goalies'] ?? [], fn ($g) => ! $this->injuries->isOut($homeCode, (string) $g['name'])));
+        $awayRoster['goalies'] = array_values(array_filter($awayRoster['goalies'] ?? [], fn ($g) => ! $this->injuries->isOut($awayCode, (string) $g['name'])));
+
         // No starter feed exists, so project one: the roster goalie with
         // the most starts, unless he played last night and the backup has
         // a real workload (coaches almost always split back-to-backs).
@@ -530,6 +536,9 @@ class NhlTodaySlateService
         foreach ($homeRoster['skaters'] as $s) { $allSkaterIds[] = (int) $s['nhl_id']; }
         foreach ($awayRoster['skaters'] as $s) { $allSkaterIds[] = (int) $s['nhl_id']; }
         $profiles = $this->fetchSkaterProfilesBatch($allSkaterIds);
+
+        $homeRoster['skaters'] = $this->availableSkaters($homeRoster['skaters'], $homeCode, $profiles);
+        $awayRoster['skaters'] = $this->availableSkaters($awayRoster['skaters'], $awayCode, $profiles);
 
         // Pre-warm the line-chemistry cache for every skater on this
         // game. Each per-player resolve costs 2-3 HTTP calls (schedule
@@ -582,12 +591,12 @@ class NhlTodaySlateService
         foreach ($homeRoster['skaters'] as $sk) {
             $adv = $this->advancedContext((int) $sk['nhl_id'], $matchup['home'], $gamePace, $league);
             $row = $this->scoreSkater($sk, $profiles, $awayGoalie, $homeImplied, true, $awayCode, $homeCode, $adv);
-            if ($row !== null) { $scored[] = $row; }
+            if ($row !== null) { $scored[] = $this->withInjuryStatus($row, $homeCode); }
         }
         foreach ($awayRoster['skaters'] as $sk) {
             $adv = $this->advancedContext((int) $sk['nhl_id'], $matchup['away'], $gamePace, $league);
             $row = $this->scoreSkater($sk, $profiles, $homeGoalie, $awayImplied, false, $homeCode, $awayCode, $adv);
-            if ($row !== null) { $scored[] = $row; }
+            if ($row !== null) { $scored[] = $this->withInjuryStatus($row, $awayCode); }
         }
 
         // Sort by goal-score DESC, take top-N.
@@ -713,6 +722,71 @@ class NhlTodaySlateService
                 'breakdown'    => $score->breakdown,
             ],
         ];
+    }
+
+    /**
+     * Drop skaters who won't play: listed Out / IR / suspended on the
+     * injury report, or absent from both of the team's last two games
+     * (healthy scratches and injuries the report hasn't caught up to).
+     * The team's game dates are the ones at least five roster skaters
+     * share, so a recent trade's old-team dates don't count.
+     *
+     * @param  array<int, array<string, mixed>>  $skaters
+     * @param  array<int, ?SkaterProfile>  $profiles
+     * @return array<int, array<string, mixed>>
+     */
+    private function availableSkaters(array $skaters, string $team, array $profiles): array
+    {
+        $counts = [];
+        foreach ($skaters as $s) {
+            $p = $profiles[(int) $s['nhl_id']] ?? null;
+            if ($p instanceof SkaterProfile) {
+                foreach (array_unique($p->recentGameDates) as $d) {
+                    $counts[$d] = ($counts[$d] ?? 0) + 1;
+                }
+            }
+        }
+        $teamDates = array_keys(array_filter($counts, static fn ($c) => $c >= 5));
+        rsort($teamDates);
+        $lastTwo = array_slice($teamDates, 0, 2);
+
+        return array_values(array_filter($skaters, function ($s) use ($team, $profiles, $lastTwo) {
+            if ($this->injuries->isOut($team, (string) $s['name'])) {
+                return false;
+            }
+            $p = $profiles[(int) $s['nhl_id']] ?? null;
+            if (count($lastTwo) === 2 && $p instanceof SkaterProfile
+                && array_intersect($lastTwo, $p->recentGameDates) === []) {
+                return false;
+            }
+            return true;
+        }));
+    }
+
+    /**
+     * Day-to-day skaters stay on the board with a 15% haircut, a breakdown
+     * row that explains it, and the status on the payload for the card.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function withInjuryStatus(array $row, string $team): array
+    {
+        $status = $this->injuries->statusFor($team, (string) $row['name']);
+        if ($status === null) {
+            return $row;
+        }
+        $row['injury'] = $status;
+        if ($status['status'] === 'Day-To-Day') {
+            $before = (int) $row['goalScore']['score'];
+            $after = (int) round($before * 0.85);
+            $row['goalScore']['score'] = $after;
+            $row['goalScore']['breakdown'][] = [
+                'key' => 'injury_dtd', 'kind' => 'context', 'label' => 'Day-to-day',
+                'detail' => 'Injury report, 0.85x', 'delta' => $after - $before,
+            ];
+        }
+        return $row;
     }
 
     /**
@@ -972,6 +1046,10 @@ class NhlTodaySlateService
             xgPerGame:     $xgPerGame,
             xgPerShot:     $xgPerShot,
             xgSampleGames: $xgSample,
+            recentGameDates: array_values(array_filter(array_map(
+                static fn ($g) => is_array($g) ? (string) ($g['gameDate'] ?? '') : '',
+                $body['last5Games'] ?? [],
+            ))),
         );
     }
 

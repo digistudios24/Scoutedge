@@ -394,6 +394,7 @@ final class PickInsightService
                 'implied'    => 'the team total is low',
                 'chemistry'  => 'his line has gone cold',
                 'pk_quality' => 'the opposing PK is strong',
+                'injury_dtd' => 'he is listed day-to-day',
                 default      => null,
             };
         }
@@ -463,6 +464,7 @@ final class PickInsightService
                     $r['key'] === 'pk_quality' && $good           => 'LEAKY PK',
                     $r['key'] === 'opp_def' && $good              => 'SOFT D',
                     $r['key'] === 'skater_b2b'                    => 'B2B',
+                    $r['key'] === 'injury_dtd'                    => 'DTD',
                     default                                       => null,
                 }
                 : match (true) {

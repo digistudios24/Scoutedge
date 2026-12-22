@@ -45,6 +45,8 @@ final class SkaterProfile implements Wireable
         public readonly ?float $xgPerGame = null,
         public readonly ?float $xgPerShot = null,
         public readonly ?int $xgSampleGames = null,
+        /** @var array<int, string> Y-m-d dates of his last five games, newest first */
+        public readonly array $recentGameDates = [],
     ) {}
 
     public function toLivewire(): array
@@ -62,6 +64,7 @@ final class SkaterProfile implements Wireable
             'xgPerGame'     => $this->xgPerGame,
             'xgPerShot'     => $this->xgPerShot,
             'xgSampleGames' => $this->xgSampleGames,
+            'recentGameDates' => $this->recentGameDates,
         ];
     }
 
@@ -80,6 +83,7 @@ final class SkaterProfile implements Wireable
             xgPerGame:     isset($value['xgPerGame']) ? (float) $value['xgPerGame'] : null,
             xgPerShot:     isset($value['xgPerShot']) ? (float) $value['xgPerShot'] : null,
             xgSampleGames: isset($value['xgSampleGames']) ? (int) $value['xgSampleGames'] : null,
+            recentGameDates: is_array($value['recentGameDates'] ?? null) ? $value['recentGameDates'] : [],
         );
     }
 }

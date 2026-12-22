@@ -24,6 +24,12 @@ final class NhlAdvancedContext
         public readonly ?float $recentToiPerGame = null,
         public readonly ?float $recentPpToiPerGame = null,
         public readonly ?int $recentGames = null,
+        /** Play-by-play xG per game over his last 10, and the sample. */
+        public readonly ?float $recentIxgPerGame = null,
+        public readonly ?int $recentIxgGames = null,
+        /** Opposing goalie GSAx per start over his last 8, and the sample. */
+        public readonly ?float $goalieRecentGsaxPerGame = null,
+        public readonly ?int $goalieRecentStarts = null,
         public readonly ?float $ozsPct = null,
         public readonly ?float $oppXgaPerGame = null,
         public readonly ?float $oppPkMinPerGame = null,

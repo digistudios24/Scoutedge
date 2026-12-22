@@ -13,6 +13,7 @@ use App\Dtos\VegasImplied;
 use App\Services\Betting\VegasImpliedService;
 use App\Services\Nhl\MoneyPuckService;
 use App\Services\Nhl\NhlInjuryService;
+use App\Services\Nhl\NhlRecentChancesService;
 use App\Services\Nhl\NhlUsageService;
 use App\Services\Nhl\NhlLineChemistryService;
 use App\Services\Nhl\NhlPowerPlayUnitsService;
@@ -92,6 +93,7 @@ class NhlTodaySlateService
         private readonly PickInsightService $insights,
         private readonly NhlInjuryService $injuries,
         private readonly NhlUsageService $usage,
+        private readonly NhlRecentChancesService $chanceForm,
     ) {}
 
     /**
@@ -847,8 +849,11 @@ class NhlTodaySlateService
     private function advancedContext(int $nhlId, array $side, ?float $gamePace, array $league): ?NhlAdvancedContext
     {
         $sk = $this->moneyPuck->skater($nhlId);
-        $recent = $this->usage->recent($nhlId, CarbonImmutable::now(config('app.timezone')));
+        $today = CarbonImmutable::now(config('app.timezone'));
+        $recent = $this->usage->recent($nhlId, $today);
+        $recentChances = $this->chanceForm->skater($nhlId, $today);
         $goalieId = (int) ($side['goalie']?->nhlId ?? 0);
+        $goalieForm = $goalieId > 0 ? $this->chanceForm->goalie($goalieId, $today) : null;
         $g = $goalieId > 0 ? $this->moneyPuck->goalie($goalieId) : null;
         // A goalie with a handful of starts has a GSAx that is mostly noise.
         if ($g !== null && (int) $g['gp'] < 4) {
@@ -871,6 +876,10 @@ class NhlTodaySlateService
             recentToiPerGame:     $recent['toi'] ?? null,
             recentPpToiPerGame:   $recent['pp'] ?? null,
             recentGames:          $recent['games'] ?? null,
+            recentIxgPerGame:     $recentChances['ixg_per_game'] ?? null,
+            recentIxgGames:       $recentChances['games'] ?? null,
+            goalieRecentGsaxPerGame: $goalieForm['gsax_per_game'] ?? null,
+            goalieRecentStarts:   $goalieForm['starts'] ?? null,
             ozsPct:               $sk['ozs_pct'] ?? null,
             oppXgaPerGame:        $opp['xga_per_game'] ?? null,
             oppPkMinPerGame:      $opp['pk_min_per_game'] ?? null,

@@ -2,6 +2,7 @@
 
 namespace App\Services\Scoring;
 
+use App\Services\Learning\LearnedWeights;
 use App\Dtos\NflAdvancedContext;
 use App\Dtos\NflDefenseEpa;
 use App\Dtos\NflDefenseProfile;
@@ -230,6 +231,13 @@ class TdScoreService
                 $breakdown[] = $row;
                 $score += (int) $row['delta'];
             }
+        }
+
+        // Learned per-signal multipliers (identity until enough graded
+        // games exist); each row keeps its unweighted value in `raw`.
+        $breakdown = LearnedWeights::apply($breakdown, 'nfl');
+        if (LearnedWeights::model('nfl') !== null) {
+            $score = (int) round(array_sum(array_column($breakdown, 'delta')));
         }
 
         // 8. Clamp, recording the clamp so the rows reconcile with the score.

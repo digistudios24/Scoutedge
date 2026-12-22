@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Scoring;
 
+use App\Services\Learning\LearnedWeights;
 use App\Dtos\GoalieContext;
 use App\Dtos\GoalScore;
 use App\Dtos\NhlAdvancedContext;
@@ -211,6 +212,24 @@ final class GoalScoreService
             $add('goalie_b2b', 'matchup', 'Goalie fatigue', 'B2B start', 4);
         }
 
+        // Goalie form: GSAx per start over his last 8 against his season
+        // rate (or league average when he has no season baseline). Shrunk by
+        // n / (n + 8): eight starts of GSAx are roughly half signal.
+        if ($adv !== null && $adv->goalieRecentGsaxPerGame !== null && (int) $adv->goalieRecentStarts >= 5) {
+            $n = (int) $adv->goalieRecentStarts;
+            $season = $adv->goalieGsaxPerGame ?? 0.0;
+            $diff = ($adv->goalieRecentGsaxPerGame - $season) * $n / ($n + 8);
+            $delta = match (true) {
+                $diff <= -0.6  => 5,
+                $diff <= -0.35 => 3,
+                $diff >= 0.6   => -5,
+                $diff >= 0.35  => -3,
+                default        => 0,
+            };
+            $add('goalie_form', 'matchup', 'Goalie form',
+                $this->goalieDetail($opposingGoalie, sprintf('%+.2f GSAx/g last %d vs %+.2f season', $adv->goalieRecentGsaxPerGame, $n, $season)), $delta);
+        }
+
         if ($adv?->oppXgaPerGame !== null && isset($league['xga_per_game'])) {
             $delta = max(-4, min(4, (int) round(($adv->oppXgaPerGame - $league['xga_per_game']) * 8)));
             $add('opp_def', 'matchup', 'Opponent defense', number_format($adv->oppXgaPerGame, 2).' xGA/g allowed', $delta);
@@ -230,8 +249,34 @@ final class GoalScoreService
             $add('home', 'context', 'Home ice', 'Home game', 2);
         }
 
+        // Recent chance quality (play-by-play xG, last 10) against his
+        // season xG. Shrunk toward zero by sample (n / (n + 5)) because ten
+        // games of xG still carry real noise. When this exists it is the
+        // better read on form, so the goals-based form row is halved.
+        $hasChanceTrend = false;
+        if ($adv !== null && $adv->recentIxgPerGame !== null && $adv->ixgPerGame !== null
+            && (int) $adv->recentIxgGames >= 6 && (int) $adv->gamesPlayed >= 15 && $adv->ixgPerGame > 0) {
+            $hasChanceTrend = true;
+            $n = (int) $adv->recentIxgGames;
+            $diff = ($adv->recentIxgPerGame - $adv->ixgPerGame) * $n / ($n + 5);
+            $ratio = $adv->recentIxgPerGame / $adv->ixgPerGame;
+            $delta = match (true) {
+                $diff >= 0.08 && $ratio >= 1.35  => 4,
+                $diff >= 0.05 && $ratio >= 1.2   => 2,
+                $diff <= -0.08 && $ratio <= 0.7  => -4,
+                $diff <= -0.05 && $ratio <= 0.8  => -2,
+                default                          => 0,
+            };
+            if ($isDefense) {
+                $delta = (int) round($delta / 2);
+            }
+            $add('chance_trend', 'form', 'Recent chances',
+                number_format($adv->recentIxgPerGame, 2).' xG/g last '.$n.' vs '.number_format($adv->ixgPerGame, 2).' season', $delta);
+        }
+
         if ($recentGoalsL5 !== null && $recentGoalsL5 >= 2) {
-            $add('form', 'form', 'Recent form', $recentGoalsL5.' G in L5', min(8, $recentGoalsL5 * 2));
+            $formDelta = min(8, $recentGoalsL5 * 2);
+            $add('form', 'form', 'Recent form', $recentGoalsL5.' G in L5', $hasChanceTrend ? (int) round($formDelta / 2) : $formDelta);
         }
 
         // Finishing luck. A skater scoring far above his chances regresses;
@@ -261,6 +306,10 @@ final class GoalScoreService
         if ($adv?->skaterTeamBackToBack === true) {
             $add('skater_b2b', 'context', 'Skater fatigue', 'Team played last night', -2);
         }
+
+        // Learned per-signal multipliers (identity until enough graded
+        // games exist); each row keeps its unweighted value in `raw`.
+        $rows = LearnedWeights::apply($rows, 'nhl');
 
         $raw = array_sum(array_column($rows, 'delta'));
         $score = max(0, min(100, $raw));

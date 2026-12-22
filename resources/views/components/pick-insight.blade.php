@@ -82,6 +82,10 @@
         @else
             model estimate
         @endif
+        @if (! empty($insight['learned_n']))
+            <span class="text-slate-edge" aria-hidden="true">&middot;</span>
+            weights learned from {{ number_format((int) $insight['learned_n']) }} games
+        @endif
         <span class="text-slate-edge" aria-hidden="true">&middot;</span>
         beat this at your book
     </div>

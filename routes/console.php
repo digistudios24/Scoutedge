@@ -145,6 +145,30 @@ Schedule::command('slate:grade --sport=nhl')
     ->onOneServer()
     ->withoutOverlapping();
 
+// NHL learning loop. Log every slate skater with raw signal values twice
+// before puck drop (17:30 after morning skates and injury updates, 18:45
+// for late scratches; reruns overwrite), grade them from box scores the
+// next morning, and refit the per-signal weights every Monday. The fit
+// stays a no-op until 2,000 graded player-games exist and only saves
+// weights that beat the current ones on a holdout.
+foreach (['17:30', '18:45'] as $time) {
+    Schedule::command('picks:log-features --sport=nhl')
+        ->dailyAt($time)
+        ->timezone(config('scoutedge.timezone'))
+        ->onOneServer()
+        ->withoutOverlapping();
+}
+Schedule::command('picks:grade-features --sport=nhl')
+    ->dailyAt('07:15')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+Schedule::command('picks:learn-weights --sport=nhl')
+    ->weeklyOn(1, '08:30')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
+
 // Daily morning digest — 09:00 ET. Fires AFTER the 08:00 ET warm
 // scheduler (MLB + NHL always, NFL on game-day DOWs) so every slate
 // the digest reads is a cache hit, not a cold several-second fetch.

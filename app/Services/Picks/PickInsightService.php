@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Picks;
 
+use App\Models\PickFeature;
+use App\Services\Learning\LearnedWeights;
 use App\Models\SlateSnapshot;
 use App\Support\MoneylineMath;
 use Carbon\CarbonImmutable;
@@ -32,6 +34,9 @@ use Throwable;
  */
 final class PickInsightService
 {
+    /** Graded full-slate rows needed before the curve switches to them. */
+    private const MIN_FULL_SLATE = 300;
+
     private const SCORE_KEY = ['nhl' => 'goalScore', 'nfl' => 'tdScore'];
 
     /** Prior weight per bin, in pseudo-picks. */
@@ -169,12 +174,23 @@ final class PickInsightService
             $samples = 0;
             try {
                 $from = CarbonImmutable::now(config('app.timezone'))->subDays(self::LOOKBACK_DAYS)->toDateString();
-                $rows = SlateSnapshot::query()
+                // Prefer the full-slate log (every scored player, scratches
+                // excluded) once it has enough games; slate_snapshots only
+                // holds each night's top 8, which skews the curve.
+                $rows = PickFeature::query()
                     ->where('sport', $sport)
+                    ->where('played', true)
                     ->whereNotNull('hit')
-                    ->whereNotNull('score')
                     ->where('date', '>=', $from)
                     ->get(['score', 'hit']);
+                if ($rows->count() < self::MIN_FULL_SLATE) {
+                    $rows = SlateSnapshot::query()
+                        ->where('sport', $sport)
+                        ->whereNotNull('hit')
+                        ->whereNotNull('score')
+                        ->where('date', '>=', $from)
+                        ->get(['score', 'hit']);
+                }
                 foreach ($rows as $r) {
                     $b = min(9, max(0, intdiv((int) $r->score, 10)));
                     $bins[$b]['n']++;
@@ -291,6 +307,7 @@ final class PickInsightService
             'fair'        => MoneylineMath::probabilityToAmericanOdds($prob),
             'calibrated'  => $curve['calibrated'],
             'calib_n'     => $curve['samples'],
+            'learned_n'   => LearnedWeights::model($sport)['samples'] ?? null,
             'dots'        => $dots,
             'risk'        => $safe ? 'SAFE' : 'SWING',
             'risk_why'    => $safe ? 'Driven by his own role and volume' : ($isDefenseman ? 'Defensemen score rarely, even in good spots' : 'Driven by tonight\'s matchup more than his role'),
@@ -413,6 +430,8 @@ final class PickInsightService
                 'pp'         => str_contains($d, 'promoted') ? 'just promoted to the top power play'
                                   : (str_starts_with($d, 'PP1') ? 'runs the top power play' : 'gets second-unit PP time'),
                 'toi_trend'  => 'his minutes are up ('.$d.')',
+                'chance_trend' => 'getting more chances lately ('.$d.')',
+                'goalie_form'  => 'faces '.$goalie.', who is slumping',
                 'pp_chances' => 'opponent takes a lot of penalties',
                 'pk_quality' => 'faces a leaky penalty kill',
                 'ozs'        => 'deployed for offense ('.$d.')',
@@ -439,6 +458,8 @@ final class PickInsightService
                 'pk_quality' => 'the opposing PK is strong',
                 'injury_dtd' => 'he is listed day-to-day',
                 'toi_trend'  => 'his minutes are down ('.$d.')',
+                'chance_trend' => 'his chances have dried up ('.$d.')',
+                'goalie_form'  => $goalie.' is on a heater',
                 'pp'         => 'he lost his top power-play spot',
                 default      => null,
             };
@@ -511,6 +532,10 @@ final class PickInsightService
                     $r['key'] === 'skater_b2b'                    => 'B2B',
                     $r['key'] === 'injury_dtd'                    => 'DTD',
                     $r['key'] === 'toi_trend' && $good            => 'ROLE UP',
+                    $r['key'] === 'chance_trend' && $good         => 'CHANCES UP',
+                    $r['key'] === 'chance_trend' && $bad          => 'CHANCES DOWN',
+                    $r['key'] === 'goalie_form' && $good          => 'G SLUMP',
+                    $r['key'] === 'goalie_form' && $bad           => 'G HEATER',
                     $r['key'] === 'toi_trend' && $bad             => 'ROLE DOWN',
                     $r['key'] === 'pp' && $bad                    => 'OFF PP1',
                     default                                       => null,

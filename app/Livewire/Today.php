@@ -810,6 +810,54 @@ class Today extends Component
     }
 
     /**
+     * Every game on the slate that hasn't started, each with its best and
+     * runner-up leg, ranked by the strength of the best leg. This is the
+     * whole-slate pool the ready-made parlays are drawn from.
+     *
+     * @return array{games: array<int, array{best: array<string, mixed>, alt: array<string, mixed>|null}>, started: int}
+     */
+    #[Computed]
+    public function parlayPool(): array
+    {
+        if (! $this->parlayReady()) {
+            return ['games' => [], 'started' => 0];
+        }
+
+        $slate   = $this->slate;
+        $now     = CarbonImmutable::now(config('app.timezone'));
+        $games   = [];
+        $started = 0;
+        foreach ($this->parlayRows() as $gi => $rows) {
+            if ($this->gameStarted($slate[$gi] ?? [], $now)) {
+                $started++;
+                continue;
+            }
+            usort($rows, static fn ($a, $b) => $b['_value'] <=> $a['_value']);
+            if ($rows !== []) {
+                $games[] = ['best' => $rows[0], 'alt' => $rows[1] ?? null];
+            }
+        }
+        usort($games, static fn ($a, $b) => $b['best']['_value'] <=> $a['best']['_value']);
+
+        return ['games' => $games, 'started' => $started];
+    }
+
+    /** True once a game's puck drop / kickoff is in the past. */
+    private function gameStarted(array $game, CarbonImmutable $now): bool
+    {
+        $time = (string) ($game['game_time'] ?? '');
+        $date = (string) ($game['game_date'] ?? '');
+        if ($time === '' || $date === '') {
+            return false;
+        }
+        try {
+            return CarbonImmutable::parse("{$date} {$time}", config('app.timezone'))->lte($now);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Ready-made one-leg-per-game parlays: the games whose best leg is
      * strongest, one player each, at 3 and 4 legs. Each leg carries the
      * game's runner-up as a swap. Legs from different games are close to
@@ -820,18 +868,7 @@ class Today extends Component
     #[Computed]
     public function gameParlays(): array
     {
-        if (! $this->parlayReady()) {
-            return [];
-        }
-
-        $games = [];
-        foreach ($this->parlayRows() as $rows) {
-            usort($rows, static fn ($a, $b) => $b['_value'] <=> $a['_value']);
-            if ($rows !== []) {
-                $games[] = ['best' => $rows[0], 'alt' => $rows[1] ?? null];
-            }
-        }
-        usort($games, static fn ($a, $b) => $b['best']['_value'] <=> $a['best']['_value']);
+        $games = $this->parlayPool['games'];
 
         $out = [];
         foreach ([3, 4] as $n) {

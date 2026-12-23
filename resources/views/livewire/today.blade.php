@@ -672,9 +672,11 @@
 
                 {{-- One leg per game: ready-made 3- and 4-leg parlays from
                      each game's best leg, plus the user's own starred slip. --}}
-                @php $gameParlays = $this->gameParlays; $mySlip = $this->mySlip; @endphp
+                @php $gameParlays = $this->gameParlays; $mySlip = $this->mySlip; $parlayPool = $this->parlayPool; @endphp
                 @if (! empty($gameParlays) || $mySlip !== null)
                     @php
+                        $poolGames = $parlayPool['games'];
+                        $watchedSet = array_flip($this->watchedKeys);
                         $slipCount = count($mySlip['legs'] ?? []);
                         $firstTab = $slipCount > 0 ? 'mine' : (string) (array_key_first($gameParlays) ?? 'mine');
                     @endphp
@@ -684,7 +686,12 @@
                         <div class="flex items-center justify-between gap-2 flex-wrap">
                             <div>
                                 <div class="text-nano font-bold uppercase tracking-widest text-green">Parlay · one leg per game</div>
-                                <div class="text-nano text-text-dim mt-0.5">The most reliable pick from each of the strongest games</div>
+                                <div class="text-nano text-text-dim mt-0.5">
+                                    Scanned all {{ count($poolGames) }} {{ count($poolGames) === 1 ? 'game' : 'games' }} still to play, then took the strongest
+                                    @if ($parlayPool['started'] > 0)
+                                        · {{ $parlayPool['started'] }} already started, left out
+                                    @endif
+                                </div>
                             </div>
                             <div class="inline-flex rounded-r7 border border-border-soft overflow-hidden" role="tablist">
                                 @foreach ($gameParlays as $n => $gp)
@@ -692,6 +699,11 @@
                                             :class="tab === '{{ $n }}' ? 'bg-green/15 text-green' : 'text-text-mid hover:text-text'"
                                             class="px-2.5 py-1 text-nano font-semibold uppercase tracking-widest">{{ $n }} legs</button>
                                 @endforeach
+                                @if (count($poolGames) > 0)
+                                    <button type="button" role="tab" @click="tab = 'all'"
+                                            :class="tab === 'all' ? 'bg-green/15 text-green' : 'text-text-mid hover:text-text'"
+                                            class="px-2.5 py-1 text-nano font-semibold uppercase tracking-widest border-l border-border-soft">All games ({{ count($poolGames) }})</button>
+                                @endif
                                 <button type="button" role="tab" @click="tab = 'mine'"
                                         :class="tab === 'mine' ? 'bg-green/15 text-green' : 'text-text-mid hover:text-text'"
                                         class="px-2.5 py-1 text-nano font-semibold uppercase tracking-widest border-l border-border-soft">My slip ({{ $slipCount }})</button>
@@ -736,6 +748,49 @@
                                 </div>
                             </div>
                         @endforeach
+
+                        @if (count($poolGames) > 0)
+                            <div x-show="tab === 'all'" x-cloak class="mt-3">
+                                <div class="text-nano text-text-dim mb-2">Best leg in every game, strongest first. Star any to build your own slip.</div>
+                                <ol class="space-y-1.5">
+                                    @foreach ($poolGames as $rank => $g)
+                                        @php $b = $g['best']; $a = $g['alt']; @endphp
+                                        <li class="rounded-r7 bg-slate-mid/40 px-2.5 py-2">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="flex items-center gap-2 min-w-0">
+                                                    <span class="font-mono text-mono-xs text-text-dim w-5 shrink-0 tabular-nums">{{ $rank + 1 }}</span>
+                                                    <button type="button" wire:click="analyze({{ (int) $b['_flatIndex'] }})" class="min-w-0 text-left">
+                                                        <div class="font-mono text-mono-xs text-text-dim">{{ $b['_matchup'] }}</div>
+                                                        <div class="text-card text-text font-semibold truncate">{{ $b['name'] ?? '' }}
+                                                            <span class="text-nano font-normal uppercase tracking-widest text-text-dim">{{ $b['team'] ?? '' }} · {{ $b['position'] ?? '' }}</span>
+                                                        </div>
+                                                    </button>
+                                                </div>
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <span class="text-nano font-semibold uppercase tracking-widest {{ ($b['insight']['risk'] ?? '') === 'SAFE' ? 'text-green' : 'text-amber' }}">{{ $b['insight']['risk'] ?? '' }}</span>
+                                                    <span class="font-mono text-mono-lg tabular-nums text-text">{{ (int) round($b['insight']['prob'] * 100) }}%</span>
+                                                    @php $starred = isset($watchedSet[$this->sport.'|'.($b['name'] ?? '')]); @endphp
+                                                    <button type="button" wire:click="toggleWatch({{ (int) $b['_gameIndex'] }}, {{ (int) $b['_playerIndex'] }})"
+                                                            class="px-1 text-meta {{ $starred ? 'text-amber' : 'text-text-dim hover:text-amber' }}"
+                                                            aria-label="{{ $starred ? 'Remove' : 'Add' }} {{ $b['name'] ?? '' }} {{ $starred ? 'from' : 'to' }} slip">{{ $starred ? '★' : '☆' }}</button>
+                                                </div>
+                                            </div>
+                                            @if ($a)
+                                                @php $altStarred = isset($watchedSet[$this->sport.'|'.($a['name'] ?? '')]); @endphp
+                                                <div class="mt-1 pl-7 flex items-center gap-2 text-nano text-text-dim">
+                                                    <button type="button" wire:click="analyze({{ (int) $a['_flatIndex'] }})" class="hover:text-text-mid text-left">
+                                                        Swap: {{ $a['name'] ?? '' }} <span class="font-mono">{{ (int) round($a['insight']['prob'] * 100) }}%</span>
+                                                    </button>
+                                                    <button type="button" wire:click="toggleWatch({{ (int) $a['_gameIndex'] }}, {{ (int) $a['_playerIndex'] }})"
+                                                            class="{{ $altStarred ? 'text-amber' : 'hover:text-amber' }}"
+                                                            aria-label="{{ $altStarred ? 'Remove' : 'Add' }} {{ $a['name'] ?? '' }} {{ $altStarred ? 'from' : 'to' }} slip">{{ $altStarred ? '★' : '☆' }}</button>
+                                                </div>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ol>
+                            </div>
+                        @endif
 
                         <div x-show="tab === 'mine'" @if ($firstTab !== 'mine') x-cloak @endif class="mt-3">
                             @if ($slipCount === 0)

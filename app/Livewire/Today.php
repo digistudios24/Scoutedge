@@ -810,11 +810,12 @@ class Today extends Component
     }
 
     /**
-     * Every game on the slate that hasn't started, each with its best and
-     * runner-up leg, ranked by the strength of the best leg. This is the
-     * whole-slate pool the ready-made parlays are drawn from.
+     * Every game on the slate, each with its best and runner-up leg,
+     * ranked by the strength of the best leg. This is the whole-slate pool
+     * the ready-made parlays are drawn from. Games already under way stay
+     * in the pool and are flagged with `started` so the view can label them.
      *
-     * @return array{games: array<int, array{best: array<string, mixed>, alt: array<string, mixed>|null}>, started: int}
+     * @return array{games: array<int, array{best: array<string, mixed>, alt: array<string, mixed>|null, started: bool}>, started: int}
      */
     #[Computed]
     public function parlayPool(): array
@@ -828,13 +829,11 @@ class Today extends Component
         $games   = [];
         $started = 0;
         foreach ($this->parlayRows() as $gi => $rows) {
-            if ($this->gameStarted($slate[$gi] ?? [], $now)) {
-                $started++;
-                continue;
-            }
+            $isStarted = $this->gameStarted($slate[$gi] ?? [], $now);
             usort($rows, static fn ($a, $b) => $b['_value'] <=> $a['_value']);
             if ($rows !== []) {
-                $games[] = ['best' => $rows[0], 'alt' => $rows[1] ?? null];
+                $started += $isStarted ? 1 : 0;
+                $games[] = ['best' => $rows[0], 'alt' => $rows[1] ?? null, 'started' => $isStarted];
             }
         }
         usort($games, static fn ($a, $b) => $b['best']['_value'] <=> $a['best']['_value']);

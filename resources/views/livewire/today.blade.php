@@ -687,10 +687,7 @@
                             <div>
                                 <div class="text-nano font-bold uppercase tracking-widest text-green">Parlay · one leg per game</div>
                                 <div class="text-nano text-text-dim mt-0.5">
-                                    Scanned all {{ count($poolGames) }} {{ count($poolGames) === 1 ? 'game' : 'games' }} still to play, then took the strongest
-                                    @if ($parlayPool['started'] > 0)
-                                        · {{ $parlayPool['started'] }} already started, left out
-                                    @endif
+                                    Scanned all {{ count($poolGames) }} {{ count($poolGames) === 1 ? 'game' : 'games' }} on the slate, then took the strongest
                                 </div>
                             </div>
                             <div class="inline-flex rounded-r7 border border-border-soft overflow-hidden" role="tablist">
@@ -718,7 +715,7 @@
                                         <li class="rounded-r7 bg-slate-mid/40 px-2.5 py-2">
                                             <div class="flex items-center justify-between gap-2">
                                                 <button type="button" wire:click="analyze({{ (int) $b['_flatIndex'] }})" class="min-w-0 text-left">
-                                                    <div class="font-mono text-mono-xs text-text-dim">{{ $b['_matchup'] }}</div>
+                                                    <div class="font-mono text-mono-xs text-text-dim">{{ $b['_matchup'] }}@if ($g['started'] ?? false) <span class="ml-1 font-sans text-nano font-bold uppercase tracking-widest text-amber">Started</span>@endif</div>
                                                     <div class="text-card text-text font-semibold truncate">{{ $b['name'] ?? '' }}
                                                         <span class="text-nano font-normal uppercase tracking-widest text-text-dim">{{ $b['team'] ?? '' }} · {{ $b['position'] ?? '' }}</span>
                                                     </div>
@@ -760,7 +757,7 @@
                                                 <div class="flex items-center gap-2 min-w-0">
                                                     <span class="font-mono text-mono-xs text-text-dim w-5 shrink-0 tabular-nums">{{ $rank + 1 }}</span>
                                                     <button type="button" wire:click="analyze({{ (int) $b['_flatIndex'] }})" class="min-w-0 text-left">
-                                                        <div class="font-mono text-mono-xs text-text-dim">{{ $b['_matchup'] }}</div>
+                                                        <div class="font-mono text-mono-xs text-text-dim">{{ $b['_matchup'] }}@if ($g['started'] ?? false) <span class="ml-1 font-sans text-nano font-bold uppercase tracking-widest text-amber">Started</span>@endif</div>
                                                         <div class="text-card text-text font-semibold truncate">{{ $b['name'] ?? '' }}
                                                             <span class="text-nano font-normal uppercase tracking-widest text-text-dim">{{ $b['team'] ?? '' }} · {{ $b['position'] ?? '' }}</span>
                                                         </div>

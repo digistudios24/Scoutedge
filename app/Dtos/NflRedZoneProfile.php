@@ -46,7 +46,22 @@ final class NflRedZoneProfile implements Wireable
         public readonly ?float $rzTargetsPerGame,
         public readonly ?float $rzCarriesPerGame,
         public readonly float $totalRzTouches,
+        // Play-by-play fields (source 'pbp'); null on the box-score proxy.
+        public readonly ?float $xtdPerGame = null,
+        public readonly ?float $xtdShare = null,
+        public readonly ?float $glPerGame = null,
+        public readonly ?float $glShare = null,
+        public readonly ?float $xtdPerGameRecent = null,
+        public readonly ?float $xtdShareRecent = null,
+        public readonly int $gamesPlayed = 0,
+        public readonly int $goalLineCarries = 0,
+        public readonly string $source = 'proxy',
     ) {
+    }
+
+    public function isPlayByPlay(): bool
+    {
+        return $this->source === 'pbp';
     }
 
     /** @return array<string, mixed> */
@@ -57,6 +72,15 @@ final class NflRedZoneProfile implements Wireable
             'rzTargetsPerGame' => $this->rzTargetsPerGame,
             'rzCarriesPerGame' => $this->rzCarriesPerGame,
             'totalRzTouches'   => $this->totalRzTouches,
+            'xtdPerGame'       => $this->xtdPerGame,
+            'xtdShare'         => $this->xtdShare,
+            'glPerGame'        => $this->glPerGame,
+            'glShare'          => $this->glShare,
+            'xtdPerGameRecent' => $this->xtdPerGameRecent,
+            'xtdShareRecent'   => $this->xtdShareRecent,
+            'gamesPlayed'      => $this->gamesPlayed,
+            'goalLineCarries'  => $this->goalLineCarries,
+            'source'           => $this->source,
         ];
     }
 
@@ -75,6 +99,15 @@ final class NflRedZoneProfile implements Wireable
             rzTargetsPerGame: $tgt === null ? null : (float) $tgt,
             rzCarriesPerGame: $car === null ? null : (float) $car,
             totalRzTouches:   (float) ($v['totalRzTouches'] ?? 0.0),
+            xtdPerGame:       isset($v['xtdPerGame']) ? (float) $v['xtdPerGame'] : null,
+            xtdShare:         isset($v['xtdShare']) ? (float) $v['xtdShare'] : null,
+            glPerGame:        isset($v['glPerGame']) ? (float) $v['glPerGame'] : null,
+            glShare:          isset($v['glShare']) ? (float) $v['glShare'] : null,
+            xtdPerGameRecent: isset($v['xtdPerGameRecent']) ? (float) $v['xtdPerGameRecent'] : null,
+            xtdShareRecent:   isset($v['xtdShareRecent']) ? (float) $v['xtdShareRecent'] : null,
+            gamesPlayed:      (int) ($v['gamesPlayed'] ?? 0),
+            goalLineCarries:  (int) ($v['goalLineCarries'] ?? 0),
+            source:           (string) ($v['source'] ?? 'proxy'),
         );
     }
 }

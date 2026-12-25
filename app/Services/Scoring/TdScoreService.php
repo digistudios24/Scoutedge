@@ -180,7 +180,13 @@ class TdScoreService
         //    carries). Elite red-zone role (>=4/g) is the single biggest
         //    anytime-TD lift we have; a player with no measurable RZ role
         //    contributes nothing here. Null profile → no signal, no row.
-        if ($redZone !== null) {
+        if ($redZone !== null && $redZone->isPlayByPlay()) {
+            foreach ($this->redZoneRows($pos, $redZone) as $row) {
+                $breakdown[] = $row;
+                $score += (int) $row['delta'];
+            }
+        } elseif ($redZone !== null) {
+            // Box-score proxy (play-by-play unavailable): TDs per game x 4.
             $touches = $redZone->totalRzTouches;
             $rzDelta = match (true) {
                 $touches >= 4.0 => 8, // elite red-zone role
@@ -268,6 +274,83 @@ class TdScoreService
             defenseTag:      $defenseTag,
             breakdown:       $breakdown,
         );
+    }
+
+    /**
+     * Red-zone expected TDs per game a player's role implies, blending the
+     * season with his last four games. Null without a sample.
+     */
+    public static function redZoneXtd(NflRedZoneProfile $rz): ?float
+    {
+        if ($rz->xtdPerGame === null || $rz->gamesPlayed < 3) {
+            return null;
+        }
+        $recent = $rz->xtdPerGameRecent;
+
+        return $recent !== null && $rz->gamesPlayed >= 6
+            ? 0.6 * $rz->xtdPerGame + 0.4 * $recent
+            : $rz->xtdPerGame;
+    }
+
+    /**
+     * Red-zone strength band by position: 'elite' (about the top 10% at
+     * the position), 'strong' (top quarter), or null.
+     */
+    public static function redZoneBand(string $pos, NflRedZoneProfile $rz): ?string
+    {
+        $x = self::redZoneXtd($rz);
+        if ($x === null) {
+            return null;
+        }
+        [$elite, $strong] = match (strtoupper($pos)) {
+            'RB', 'FB' => [0.85, 0.55],
+            'QB'       => [0.40, 0.25],
+            default    => [0.26, 0.19],
+        };
+
+        return $x >= $elite ? 'elite' : ($x >= $strong ? 'strong' : null);
+    }
+
+    /**
+     * Red-zone role from play-by-play: every target and carry inside the
+     * 20, weighted by how often a look from that spot scores. Thresholds
+     * are the 2026 season distribution (players with 6+ games): RB median
+     * about 0.33 xTD/g and top 10% 0.85+, WR/TE median about 0.12 and top
+     * 10% 0.26+. A player with real snaps and no red-zone role loses a
+     * little.
+     *
+     * @return array<int, array{key:string, kind:string, label:string, detail:string, delta:float}>
+     */
+    private function redZoneRows(string $pos, NflRedZoneProfile $rz): array
+    {
+        $x = self::redZoneXtd($rz);
+        if ($x === null) {
+            return [];
+        }
+        $delta = match ($pos) {
+            'RB', 'FB' => $x >= 0.85 ? 9 : ($x >= 0.55 ? 6 : ($x >= 0.33 ? 3 : ($x < 0.12 && $rz->gamesPlayed >= 4 ? -3 : 0))),
+            'QB'       => $x >= 0.40 ? 6 : ($x >= 0.25 ? 3 : 0),
+            default    => $x >= 0.26 ? 7 : ($x >= 0.19 ? 4 : ($x >= 0.11 ? 2 : ($x < 0.04 && $rz->gamesPlayed >= 4 ? -2 : 0))),
+        };
+        if ($delta === 0) {
+            return [];
+        }
+
+        $parts = [number_format($x, 2).' RZ xTD/g'];
+        if ($rz->xtdShare !== null && $rz->xtdShare > 0) {
+            $parts[] = (int) round($rz->xtdShare * 100).'% of team RZ looks';
+        }
+        if ($rz->glPerGame !== null && $rz->glPerGame >= 0.3) {
+            $parts[] = number_format($rz->glPerGame, 1).' inside-10/g';
+        }
+
+        return [[
+            'key'    => 'redzone',
+            'kind'   => 'role',
+            'label'  => $delta > 0 ? 'Red-zone role' : 'No red-zone role',
+            'detail' => implode(' · ', $parts),
+            'delta'  => (float) $delta,
+        ]];
     }
 
     /**

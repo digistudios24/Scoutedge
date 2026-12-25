@@ -51,6 +51,9 @@ use Throwable;
  */
 class NflRedZoneService
 {
+    /** @var array<int, array<string, float|int>>|null play-by-play red-zone map, loaded once per instance */
+    private ?array $pbp = null;
+
     /**
      * Reuse the ESPN common/v3 athlete gamelog endpoint — same URL family
      * NflRecentFormService already hits, so the tests / route can share
@@ -95,6 +98,32 @@ class NflRedZoneService
     {
         if ($espnId <= 0) {
             return null;
+        }
+
+        // Real red-zone usage from nflverse play-by-play first. When that
+        // dataset loaded, a player missing from it has no red-zone sample.
+        $this->pbp ??= app(\App\Services\Nfl\NflRedZoneUsageService::class)->dataset();
+        if ($this->pbp !== []) {
+            $u = $this->pbp[$espnId] ?? null;
+            if ($u === null) {
+                return null;
+            }
+
+            return new NflRedZoneProfile(
+                espnId:           $espnId,
+                rzTargetsPerGame: (float) $u['rz_tgt_pg'],
+                rzCarriesPerGame: (float) $u['rz_car_pg'],
+                totalRzTouches:   (float) $u['rz_per_game'],
+                xtdPerGame:       (float) $u['xtd_per_game'],
+                xtdShare:         (float) $u['xtd_share'],
+                glPerGame:        (float) $u['gl_per_game'],
+                glShare:          (float) $u['gl_share'],
+                xtdPerGameRecent: (float) $u['xtd_pg_recent'],
+                xtdShareRecent:   (float) $u['xtd_share_recent'],
+                gamesPlayed:      (int) $u['gp'],
+                goalLineCarries:  (int) $u['g5_carries'],
+                source:           'pbp',
+            );
         }
 
         $year = $this->currentYear();

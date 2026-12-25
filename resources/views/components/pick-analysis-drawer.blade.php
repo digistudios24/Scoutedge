@@ -94,6 +94,9 @@
     $rzTouches  = is_array($item['redzone'] ?? null) ? ($item['redzone']['touches_per_game'] ?? null) : null;
     $rzTargets  = is_array($item['redzone'] ?? null) ? ($item['redzone']['target_share']     ?? null) : null;
     $rzCarries  = is_array($item['redzone'] ?? null) ? ($item['redzone']['carry_share']      ?? null) : null;
+    $rzXtd      = is_array($item['redzone'] ?? null) ? ($item['redzone']['xtd_per_game']     ?? null) : null;
+    $rzXtdShare = is_array($item['redzone'] ?? null) ? ($item['redzone']['xtd_share']        ?? null) : null;
+    $rzInside10 = is_array($item['redzone'] ?? null) ? ($item['redzone']['inside10_per_game'] ?? null) : null;
 
     // Fallback: derive a rough score from probability when Agent 1 hasn't
     // populated hrScore for this row yet.
@@ -1171,6 +1174,22 @@
                     'hint'  => 'Composite grade, position, matchup, role, form',
                 ];
             }
+            if (is_numeric($rzXtd)) {
+                $baselineRows[] = [
+                    'label' => 'RZ Expected TDs',
+                    'value' => number_format((float) $rzXtd, 2).'/g'.(is_numeric($rzXtdShare) ? ' · '.(int) round((float) $rzXtdShare * 100).'% of team' : ''),
+                    'fill'  => max(0.02, min(1.0, (float) $rzXtd / 1.0)),
+                    'hint'  => 'Red-zone targets and carries weighted by how often a look from that spot scores (nflverse play-by-play)',
+                ];
+            }
+            if (is_numeric($rzInside10)) {
+                $baselineRows[] = [
+                    'label' => 'Inside the 10',
+                    'value' => number_format((float) $rzInside10, 1).' looks/g',
+                    'fill'  => max(0.02, min(1.0, (float) $rzInside10 / 3.0)),
+                    'hint'  => 'Targets plus carries inside the opponent 10',
+                ];
+            }
             if (is_numeric($rzTouches)) {
                 $baselineRows[] = [
                     'label' => 'Red-Zone Role',
@@ -1189,7 +1208,7 @@
             }
             if (is_numeric($rzCarries)) {
                 $baselineRows[] = [
-                    'label' => 'Goal Line',
+                    'label' => 'RZ Carries',
                     'value' => number_format((float) $rzCarries, 1).' car/g',
                     'fill'  => max(0.02, min(1.0, (float) $rzCarries / 3.0)),
                     'hint'  => 'Carries inside the 20, TD equity via the ground',

@@ -24,6 +24,9 @@ final class CacheSchema
      *   NflMatchupContext.
      *
      * History:
+     *   v32 — 2026-12-24 · NflRedZoneProfile gains play-by-play fields
+     *                      (red-zone xTD, team share, inside-10); NFL
+     *                      redzone payload and NBA rows (lineup) change.
      *   v24 — 2026-10-04 · NHL early-season career blend in
      *                      NhlTodaySlateService::assembleSkaterProfile.
      *                      When a skater's current-season sample is
@@ -148,7 +151,7 @@ final class CacheSchema
      *   v2 — 2026-09-19 · HrScore + TdScore + slate v2 payload shape.
      *   v1 — original.
      */
-    public const VERSION = 'v31';
+    public const VERSION = 'v32';
 
     /**
      * Build a versioned cache key. Parts are joined with a dot after the

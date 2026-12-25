@@ -172,11 +172,12 @@ Schedule::command('slate:grade --sport=nhl')
 // weights that beat the current ones on a holdout.
 // Pregame log times per sport (ET). NFL logs at 12:30 for Sunday early
 // kickoffs and 19:30 for the night games; MLB at 12:00 and 18:00 for day
-// and night slates; NBA at 18:30. A later run overwrites the earlier one.
+// and night slates; NBA at 18:30 and 21:30 (confirmed lineups for late tips).
+// A later run overwrites the earlier one.
 $featureLogTimes = [
     'nhl' => ['17:30', '18:45'],
     'nfl' => ['12:30', '19:30'],
-    'nba' => ['18:30'],
+    'nba' => ['18:30', '21:30'],
     'mlb' => ['12:00', '18:00'],
 ];
 foreach ($featureLogTimes as $sport => $times) {
@@ -224,6 +225,18 @@ Schedule::command('scoutedge:digest-daily')
 // ~1s so there's no cost.
 Schedule::command('slate:warm --sport=nba')
     ->dailyAt('11:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+// NBA lineup refresh — every 15 minutes through the evening. NBA.com
+// posts expected starters in the afternoon and confirms them ~30 minutes
+// before each tip; the slate rebuilds itself (rescore only, profiles stay
+// cached) whenever the published lineups change.
+Schedule::command('slate:warm --sport=nba')
+    ->everyFifteenMinutes()
+    ->between('16:00', '22:30')
     ->timezone(config('scoutedge.timezone'))
     ->onOneServer()
     ->withoutOverlapping()

@@ -905,8 +905,8 @@ class NflTodaySlateService
             $defenseEpaDto = null;
         }
 
-        // Season-long red-zone usage — cached per player 24h. Null when
-        // the sample is too small or ESPN's gamelog fetch failed; the
+        // Season-long red-zone usage from nflverse play-by-play (box-score
+        // proxy if that download failed). Null without a sample; the
         // score modifier silently no-ops on null so the row still renders.
         $redZoneProfile = null;
         if ($espnId > 0) {
@@ -946,6 +946,11 @@ class NflTodaySlateService
             'touches_per_game' => $redZoneProfile?->totalRzTouches,
             'target_share'     => $redZoneProfile?->rzTargetsPerGame,
             'carry_share'      => $redZoneProfile?->rzCarriesPerGame,
+            'source'           => $redZoneProfile?->source,
+            'xtd_per_game'     => $redZoneProfile instanceof NflRedZoneProfile ? \App\Services\Scoring\TdScoreService::redZoneXtd($redZoneProfile) : null,
+            'xtd_share'        => $redZoneProfile?->xtdShare,
+            'inside10_per_game'=> $redZoneProfile?->glPerGame,
+            'band'             => $redZoneProfile instanceof NflRedZoneProfile ? \App\Services\Scoring\TdScoreService::redZoneBand($position, $redZoneProfile) : null,
         ];
 
         // Season / rolling snap + target share — cached per (player, pos,

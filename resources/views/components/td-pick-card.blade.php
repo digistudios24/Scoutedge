@@ -92,8 +92,13 @@
     $rzTouches = is_array($item['redzone'] ?? null)
         ? ($item['redzone']['touches_per_game'] ?? null)
         : null;
-    $isDue = is_numeric($rzTouches)
-        && (float) $rzTouches >= 2.5
+    // Play-by-play red-zone band (elite / strong for the position) when
+    // present; the box-score proxy keeps the old touches threshold.
+    $rzIsPbp = ($item['redzone']['source'] ?? null) === 'pbp';
+    $rzBand = $item['redzone']['band'] ?? null;
+    $rzStrong = $rzIsPbp ? $rzBand !== null : (is_numeric($rzTouches) && (float) $rzTouches >= 2.5);
+    $rzElite = $rzIsPbp ? $rzBand === 'elite' : (is_numeric($rzTouches) && (float) $rzTouches >= 3.0);
+    $isDue = $rzStrong
         && is_numeric($score)
         && $score >= 40
         && $score < 70;
@@ -107,7 +112,7 @@
     $cheatCode = null;
     if ($tier === 'elite' && $impliedTier === 'hot') {
         $cheatCode = 1;
-        if (is_numeric($rzTouches) && (float) $rzTouches >= 3.0) {
+        if ($rzElite) {
             $cheatCode = 2;
         }
     }
@@ -229,7 +234,7 @@
                                        text-nano font-semibold uppercase tracking-widest
                                        bg-amber/15 text-amber border border-amber/40"
                                 aria-label="High red-zone opportunity, score not yet elite"
-                                title="Red-zone touches ≥ 2.5/g with a target/watch score, opportunity ahead of production"
+                                title="Strong red-zone role for the position with a target/watch score, opportunity ahead of production"
                             >
                                 DUE
                             </span>

@@ -72,6 +72,7 @@ final class NbaScoreService
         string $vacatedFrom = '',
         bool $promotedStarter = false,
         ?string $injuryStatus = null,
+        ?string $lineupStatus = null,
     ): NbaScore {
         $breakdown = [];
 
@@ -82,7 +83,12 @@ final class NbaScoreService
             'kind'   => 'base',
             'label'  => 'Rotation role',
             'detail' => $player->isStarter
-                ? ($promotedStarter && $vacatedFrom !== '' ? 'Starting with '.$vacatedFrom.' out' : 'Starter baseline')
+                ? match (true) {
+                    $promotedStarter && $vacatedFrom !== '' => 'Starting with '.$vacatedFrom.' out',
+                    $lineupStatus === 'Confirmed'           => 'Confirmed starter (NBA.com)',
+                    $lineupStatus === 'Expected'            => 'Expected starter (NBA.com)',
+                    default                                 => 'Starter baseline',
+                }
                 : 'Bench baseline',
             'delta'  => $score,
         ];

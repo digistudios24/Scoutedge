@@ -353,6 +353,16 @@ final class NflverseStatsService
     }
 
     /**
+     * GSIS id → ESPN id map, shared with the play-by-play services.
+     *
+     * @return array<string, int>
+     */
+    public function gsisToEspn(): array
+    {
+        return $this->idMap();
+    }
+
+    /**
      * GSIS id → ESPN id for every player active in the last two seasons.
      *
      * @return array<string, int>

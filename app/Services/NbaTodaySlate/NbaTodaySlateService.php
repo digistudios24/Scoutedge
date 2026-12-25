@@ -8,6 +8,7 @@ use App\Dtos\NbaPlayerProfile;
 use App\Services\Reads\CareerBaselineService;
 use App\Services\Reads\ReadGeneratorService;
 use App\Services\Nba\NbaInjuryService;
+use App\Services\Nba\NbaLineupService;
 use App\Services\Scoring\NbaScoreService;
 use App\Support\CacheSchema;
 use Carbon\CarbonImmutable;
@@ -72,6 +73,7 @@ class NbaTodaySlateService
         private readonly CareerBaselineService $careerBaseline,
         private readonly ReadGeneratorService $readGenerator,
         private readonly NbaInjuryService $injuries,
+        private readonly NbaLineupService $lineups,
     ) {}
 
     /**
@@ -87,6 +89,16 @@ class NbaTodaySlateService
         $dateStr = $target->toDateString();
 
         $cacheKey = CacheSchema::key('nba.today_slate', $dateStr);
+        $sigKey = CacheSchema::key('nba.today_slate.lineups', $dateStr);
+
+        // Rebuild when NBA.com publishes or confirms a lineup the cached
+        // slate was not built with. Rosters and player profiles stay
+        // cached, so a rebuild only rescores.
+        $isToday = $dateStr === CarbonImmutable::now($tz)->toDateString();
+        $sig = $isToday ? $this->lineups->signature($target) : '';
+        if ($sig !== '' && Cache::has($cacheKey) && Cache::get($sigKey) !== $sig) {
+            Cache::forget($cacheKey);
+        }
 
         $slate = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
             try {
@@ -99,13 +111,18 @@ class NbaTodaySlateService
                 return [];
             }
         });
+        if ($sig !== '' && Cache::get($sigKey) !== $sig) {
+            Cache::put($sigKey, $sig, self::CACHE_TTL);
+        }
 
         // The slate is cached for hours but injury news lands all day:
         // drop anyone ruled out since the build on every read.
         foreach ($slate as $gi => $game) {
             $slate[$gi]['players'] = array_values(array_filter(
                 (array) ($game['players'] ?? []),
-                fn ($p) => ! $this->injuries->isOut((int) ($p['nba_id'] ?? 0)),
+                fn ($p) => ($p['lineup'] ?? null) === 'Confirmed'
+                    || (! $this->injuries->isOut((int) ($p['nba_id'] ?? 0))
+                        && ! $this->lineupInactive((string) ($p['team'] ?? ''), (string) ($p['name'] ?? ''), $target)),
             ));
         }
         return $slate;
@@ -123,7 +140,7 @@ class NbaTodaySlateService
 
         $assembled = [];
         foreach ($games as $game) {
-            $built = $this->buildGame($game);
+            $built = $this->buildGame($game, $target);
             if ($built !== null) {
                 $assembled[] = $built;
             }
@@ -322,7 +339,7 @@ class NbaTodaySlateService
      *
      * @return array<string, mixed>|null
      */
-    private function buildGame(array $game): ?array
+    private function buildGame(array $game, CarbonImmutable $target): ?array
     {
         $homeCode = (string) $game['home_team'];
         $awayCode = (string) $game['away_team'];
@@ -344,14 +361,19 @@ class NbaTodaySlateService
         // Opportunity first: drop players ruled out, then pick starters
         // from who is left (next man up), and hand the shots the absent
         // rotation players leave behind to the remaining rotation.
-        $homeCtx = $this->opportunity($homeRoster, $profiles);
-        $awayCtx = $this->opportunity($awayRoster, $profiles);
+        $homeLineup = $this->lineups->forTeam($homeCode, $target);
+        $awayLineup = $this->lineups->forTeam($awayCode, $target);
+        $homeCtx = $this->opportunity($homeRoster, $profiles, $homeLineup);
+        $awayCtx = $this->opportunity($awayRoster, $profiles, $awayLineup);
         $homeRoster = $homeCtx['roster'];
         $awayRoster = $awayCtx['roster'];
 
-        // Mark top-5 by minutes-per-game per team as probable starters.
-        $this->flagStarters($profiles, $homeRoster);
-        $this->flagStarters($profiles, $awayRoster);
+        // Starters: NBA.com's lineup when published, else the top 5 by
+        // minutes per game among who is left.
+        $homeCtx['lineup_starters'] = $this->flagStarters($profiles, $homeRoster, $homeLineup);
+        $awayCtx['lineup_starters'] = $this->flagStarters($profiles, $awayRoster, $awayLineup);
+        $homeCtx['lineup_status'] = $homeLineup['status'] ?? null;
+        $awayCtx['lineup_status'] = $awayLineup['status'] ?? null;
 
         // Team-implied pace proxy from Vegas total.
         //   NBA baseline total ~228, pace ~100. Each 10 points above/
@@ -407,7 +429,7 @@ class NbaTodaySlateService
      * @param  array<int, ?NbaPlayerProfile>     $profiles
      * @return array{roster: array<int, array<string, mixed>>, gains: array<int, float>, out: string, usual_starters: array<int, int>}
      */
-    private function opportunity(array $roster, array $profiles): array
+    private function opportunity(array $roster, array $profiles, ?array $lineup = null): array
     {
         $byMpg = [];
         foreach ($roster as $p) {
@@ -431,7 +453,12 @@ class NbaTodaySlateService
         $out = [];
         foreach ($roster as $p) {
             $id = (int) $p['nba_id'];
-            if (! $this->injuries->isOut($id)) {
+            $norm = NbaLineupService::normalize((string) ($p['name'] ?? ''));
+            // Only a confirmed lineup overrides the injury report; an
+            // afternoon projection can still be wrong.
+            $starting = ($lineup['status'] ?? null) === 'Confirmed' && isset($lineup['starters'][$norm]);
+            $inactive = $lineup !== null && isset($lineup['inactive'][$norm]);
+            if ($starting || (! $inactive && ! $this->injuries->isOut($id))) {
                 $keep[] = $p;
                 continue;
             }
@@ -471,27 +498,43 @@ class NbaTodaySlateService
     }
 
     /**
-     * Mark the top-5 rotation players (by MPG) on this team as starters
-     * in the shared profile map. v1 proxy — ESPN doesn't publish a
-     * confirmed lineup until ~15 min before tip.
+     * Mark this team's starters in the shared profile map: the five on
+     * NBA.com's lineup when it is published and matches the roster,
+     * otherwise the top 5 by minutes per game among available players.
      *
      * @param  array<int, ?NbaPlayerProfile>  $profiles
      * @param  array<int, array<string, mixed>> $roster
+     * @return array<int, int>  ESPN ids taken from the published lineup (empty when guessed)
      */
-    private function flagStarters(array &$profiles, array $roster): void
+    private function flagStarters(array &$profiles, array $roster, ?array $lineup = null): array
     {
-        $withMpg = [];
-        foreach ($roster as $p) {
-            $id = (int) $p['nba_id'];
-            $prof = $profiles[$id] ?? null;
-            if ($prof instanceof NbaPlayerProfile && $prof->minutesPerGame !== null) {
-                $withMpg[$id] = $prof->minutesPerGame;
+        $fromLineup = [];
+        if ($lineup !== null && count($lineup['starters'] ?? []) >= 5) {
+            foreach ($roster as $p) {
+                if (isset($lineup['starters'][NbaLineupService::normalize((string) ($p['name'] ?? ''))])) {
+                    $fromLineup[] = (int) $p['nba_id'];
+                }
             }
         }
-        arsort($withMpg);
-        $top = array_slice(array_keys($withMpg), 0, 5);
+
+        if (count($fromLineup) >= 4) {
+            $top = $fromLineup;
+        } else {
+            $fromLineup = [];
+            $withMpg = [];
+            foreach ($roster as $p) {
+                $id = (int) $p['nba_id'];
+                $prof = $profiles[$id] ?? null;
+                if ($prof instanceof NbaPlayerProfile && $prof->minutesPerGame !== null) {
+                    $withMpg[$id] = $prof->minutesPerGame;
+                }
+            }
+            arsort($withMpg);
+            $top = array_slice(array_keys($withMpg), 0, 5);
+        }
+
         foreach ($top as $id) {
-            $existing = $profiles[$id];
+            $existing = $profiles[$id] ?? null;
             if (! $existing instanceof NbaPlayerProfile) {
                 continue;
             }
@@ -509,6 +552,15 @@ class NbaTodaySlateService
                 gamesPlayed:    $existing->gamesPlayed,
             );
         }
+
+        return $fromLineup;
+    }
+
+    private function lineupInactive(string $team, string $name, CarbonImmutable $date): bool
+    {
+        $lineup = $this->lineups->forTeam($team, $date);
+
+        return $lineup !== null && isset($lineup['inactive'][NbaLineupService::normalize($name)]);
     }
 
     /**
@@ -531,9 +583,13 @@ class NbaTodaySlateService
         // Rotation gate — anyone averaging under 15 mpg almost never
         // scores the opening basket. Skip rather than render a card
         // the user has to mentally cut themselves.
-        if ($profile->minutesPerGame !== null && $profile->minutesPerGame < 15.0) {
+        $lineupStarter = in_array($id, $ctx['lineup_starters'] ?? [], true);
+        $lineupStatus = $lineupStarter ? ($ctx['lineup_status'] ?? null) : null;
+        if (! $lineupStarter && $profile->minutesPerGame !== null && $profile->minutesPerGame < 15.0) {
             return null;
         }
+        // A confirmed starter is playing, whatever the injury report says.
+        $status = $lineupStatus === 'Confirmed' ? null : $this->injuries->statusFor($id);
 
         $score = $this->scoreService->compute(
             player:             $profile,
@@ -543,9 +599,9 @@ class NbaTodaySlateService
             vacatedFga:         (float) ($ctx['gains'][$id] ?? 0.0),
             vacatedFrom:        (string) ($ctx['out'] ?? ''),
             promotedStarter:    $profile->isStarter && ! in_array($id, $ctx['usual_starters'] ?? [], true),
-            injuryStatus:       $this->injuries->statusFor($id),
+            injuryStatus:       $status,
+            lineupStatus:       $lineupStatus,
         );
-        $status = $this->injuries->statusFor($id);
 
         return [
             'name'       => $profile->name,
@@ -560,6 +616,7 @@ class NbaTodaySlateService
             'minutes_per_game' => $profile->minutesPerGame,
             'usage_rate' => $profile->usageRate,
             'is_starter' => $profile->isStarter,
+            'lineup'     => $lineupStatus,
             'injury'     => $status !== null ? ['status' => $status] : null,
             'nbaScore'   => [
                 'score'                  => $score->score,

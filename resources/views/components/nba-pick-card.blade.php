@@ -112,8 +112,12 @@
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                          text-nano font-semibold uppercase tracking-widest
                                          bg-green/15 text-green border border-green/30"
-                                  title="Projected starter: top 5 by minutes per game among players not ruled out">
-                                Starter
+                                  title="{{ match ($item['lineup'] ?? null) {
+                                      'Confirmed' => 'Confirmed in the NBA.com starting lineup',
+                                      'Expected'  => 'Expected starter on NBA.com (not yet confirmed)',
+                                      default     => 'Projected starter: top 5 by minutes per game among players not ruled out',
+                                  } }}">
+                                {{ ($item['lineup'] ?? null) === 'Confirmed' ? 'Confirmed starter' : 'Starter' }}
                             </span>
                         @endif
 

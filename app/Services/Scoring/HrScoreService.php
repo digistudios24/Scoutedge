@@ -2,6 +2,7 @@
 
 namespace App\Services\Scoring;
 
+use App\Services\Learning\LearnedWeights;
 use App\Dtos\BatterSplits;
 use App\Dtos\HrScore;
 use App\Dtos\ProbabilityResult;
@@ -92,7 +93,7 @@ class HrScoreService
 
         /** @var array<int, array{label: string, delta: float}> $breakdown */
         $breakdown = [
-            ['label' => 'Base probability', 'delta' => (float) $base],
+            ['key' => 'base', 'kind' => 'base', 'label' => 'Base probability', 'delta' => (float) $base],
         ];
 
         $score = $base;
@@ -103,6 +104,8 @@ class HrScoreService
         if ($formDelta !== 0) {
             $score += $formDelta;
             $breakdown[] = [
+                'key'   => 'form',
+                'kind'  => 'form',
                 'label' => "Recent form ({$recentHr} HR L10)",
                 'delta' => (float) $formDelta,
             ];
@@ -119,6 +122,8 @@ class HrScoreService
         if ($splitDelta !== 0) {
             $formatted = number_format((float) $splitOps, 3, '.', '');
             $breakdown[] = [
+                'key'   => 'split',
+                'kind'  => 'matchup',
                 'label' => "Split OPS vs {$pitcherHand}HP ({$formatted})",
                 'delta' => (float) $splitDelta,
             ];
@@ -135,9 +140,18 @@ class HrScoreService
         if ($umpireDelta !== 0 && $umpire !== null) {
             $score += $umpireDelta;
             $breakdown[] = [
+                'key'   => 'umpire',
+                'kind'  => 'context',
                 'label' => "Umpire tendency ({$umpire->tendencyTag})",
                 'delta' => (float) $umpireDelta,
             ];
+        }
+
+        // Learned per-signal multipliers (identity until enough graded
+        // games exist); each row keeps its unweighted value in `raw`.
+        $breakdown = LearnedWeights::apply($breakdown, 'mlb');
+        if (LearnedWeights::model('mlb') !== null) {
+            $score = (int) round(array_sum(array_column($breakdown, 'delta')));
         }
 
         // 5. Clamp.

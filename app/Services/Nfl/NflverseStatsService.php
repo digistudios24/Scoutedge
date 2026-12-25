@@ -159,6 +159,7 @@ final class NflverseStatsService
             }
             $rows[] = [
                 'espn' => $espn, 'team' => $team, 'week' => $wk, 'pos' => $pos, 'db' => $isDb,
+                'name' => (string) ($r['player_display_name'] ?? $r['player_name'] ?? ''),
                 'targets' => $targets, 'carries' => $carries,
                 'air_yards' => $num($r, 'receiving_air_yards'),
                 'tds' => $num($r, 'receiving_tds') + $num($r, 'rushing_tds'),
@@ -204,6 +205,7 @@ final class NflverseStatsService
                 'week'        => $wk,
                 'team'        => $team,
                 'pos'         => $r['pos'],
+                'name'        => $r['name'],
                 'targets'     => $r['targets'],
                 'carries'     => $r['carries'],
                 'air_yards'   => $r['air_yards'],
@@ -229,6 +231,8 @@ final class NflverseStatsService
                 'gp'                => $gp,
                 'team'              => $weeks[0]['team'],
                 'pos'               => $weeks[0]['pos'],
+                'name'              => $weeks[0]['name'] ?? '',
+                'last_week'         => $weeks[0]['week'],
                 'targets_per_game'  => round($targets / $gp, 2),
                 'carries_per_game'  => round(array_sum(array_column($weeks, 'carries')) / $gp, 2),
                 'tds_per_game'      => round(array_sum(array_column($weeks, 'tds')) / $gp, 3),
@@ -274,7 +278,78 @@ final class NflverseStatsService
                 'rush_epa_allowed' => $mean(array_column($teams, 'rush_epa_allowed')),
             ], static fn ($v) => $v !== null),
             'key_dbs' => $keyDbs,
+            'latest_week' => $latestWeek,
         ];
+    }
+
+    /**
+     * Opportunity a team's absent players leave behind, and who inherits it.
+     *
+     * A skill player counts as vacating work when he was part of the team's
+     * recent usage (played in one of the last two weeks, with a real L3
+     * target or carry share) and is out for this game. His L3 target share
+     * is split among the remaining recent pass catchers and his L3 carry
+     * share among the remaining backs, each in proportion to their own L3
+     * share. Earlier absences are already baked into everyone's L3 numbers.
+     *
+     * @param  callable(int): bool  $isOut  espn id → out for this game
+     * @return array{gains: array<int, array{targets: float, carries: float}>, out: array<int, string>}
+     */
+    public function vacatedOpportunity(string $team, callable $isOut): array
+    {
+        $data = $this->dataset();
+        $latest = (int) ($data['latest_week'] ?? 0);
+        $team = strtoupper($team);
+        $recent = [];
+        foreach ($data['players'] as $espn => $p) {
+            if (($p['team'] ?? '') === $team && isset($p['last_week']) && (int) $p['last_week'] >= $latest - 1) {
+                $recent[(int) $espn] = $p;
+            }
+        }
+
+        $vacT = $vacC = 0.0;
+        $out = [];
+        $stay = [];
+        foreach ($recent as $espn => $p) {
+            $t = (float) ($p['tgt_share_l3'] ?? 0);
+            $c = (float) ($p['carry_share_l3'] ?? 0);
+            if ($isOut($espn)) {
+                if ($t >= 0.10 || ($c >= 0.15 && ($p['pos'] ?? '') !== 'QB')) {
+                    $vacT += $t;
+                    $vacC += ($p['pos'] ?? '') === 'QB' ? 0.0 : $c;
+                    $out[$espn] = (string) ($p['name'] ?? '');
+                }
+                continue;
+            }
+            $stay[$espn] = $p;
+        }
+
+        $gains = [];
+        if ($out !== []) {
+            $tw = $cw = [];
+            foreach ($stay as $espn => $p) {
+                $pos = (string) ($p['pos'] ?? '');
+                if (in_array($pos, ['WR', 'TE', 'RB', 'FB'], true)) {
+                    $tw[$espn] = max(0.01, (float) ($p['tgt_share_l3'] ?? 0));
+                }
+                if (in_array($pos, ['RB', 'FB'], true)) {
+                    $cw[$espn] = max(0.01, (float) ($p['carry_share_l3'] ?? 0));
+                }
+            }
+            $sumT = array_sum($tw);
+            $sumC = array_sum($cw);
+            foreach ($stay as $espn => $p) {
+                $g = [
+                    'targets' => $sumT > 0 && isset($tw[$espn]) ? round($vacT * $tw[$espn] / $sumT, 3) : 0.0,
+                    'carries' => $sumC > 0 && isset($cw[$espn]) ? round($vacC * $cw[$espn] / $sumC, 3) : 0.0,
+                ];
+                if ($g['targets'] > 0 || $g['carries'] > 0) {
+                    $gains[$espn] = $g;
+                }
+            }
+        }
+
+        return ['gains' => $gains, 'out' => $out];
     }
 
     /**

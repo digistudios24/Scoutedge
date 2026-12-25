@@ -368,6 +368,20 @@ class TdScoreService
             $add('precip', 'context', 'Precipitation', number_format($a->precipMm, 1).' mm/h at kickoff', -2);
         }
 
+        // Vacated opportunity: a teammate who was part of the recent usage
+        // is out, and this player inherits a share of his targets/carries.
+        // Opportunity drives TDs more than any efficiency stat.
+        $gain = $pos === 'RB' ? $a->vacatedCarryShare + 0.5 * $a->vacatedTargetShare : $a->vacatedTargetShare;
+        if ($gain > 0) {
+            $delta = $pos === 'RB'
+                ? ($gain >= 0.20 ? 6 : ($gain >= 0.10 ? 3 : ($gain >= 0.05 ? 1 : 0)))
+                : ($gain >= 0.08 ? 5 : ($gain >= 0.04 ? 2 : ($gain >= 0.02 ? 1 : 0)));
+            $what = $pos === 'RB' && $a->vacatedCarryShare >= $a->vacatedTargetShare
+                ? sprintf('+%d%% of carries', (int) round($a->vacatedCarryShare * 100))
+                : sprintf('+%d%% of targets', (int) round($a->vacatedTargetShare * 100));
+            $add('vacated', 'role', 'Opportunity up', $what.($a->vacatedFrom !== '' ? ' with '.$a->vacatedFrom.' out' : ''), $delta);
+        }
+
         if ($isPassCatcher && $a->oppKeyDbsOut > 0) {
             $add('secondary', 'matchup', 'Secondary banged up', $a->oppKeyDbsOut.' regular DB'.($a->oppKeyDbsOut > 1 ? 's' : '').' out', $a->oppKeyDbsOut >= 2 ? 3 : 1);
         }

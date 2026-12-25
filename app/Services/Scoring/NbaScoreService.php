@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Scoring;
 
+use App\Services\Learning\LearnedWeights;
 use App\Dtos\NbaPlayerProfile;
 use App\Dtos\NbaScore;
 
@@ -72,6 +73,8 @@ final class NbaScoreService
         // ---- base from rotation role ----
         $score = $player->isStarter ? self::BASE_STARTER : self::BASE_BENCH;
         $breakdown[] = [
+            'key'    => 'base',
+            'kind'   => 'base',
             'label'  => 'Rotation role',
             'detail' => $player->isStarter ? 'Starter baseline' : 'Bench baseline',
             'delta'  => $score,
@@ -86,6 +89,8 @@ final class NbaScoreService
             if ($usageDelta !== 0) {
                 $score += $usageDelta;
                 $breakdown[] = [
+                    'key'    => 'usage',
+                    'kind'   => 'role',
                     'label'  => 'Usage rate',
                     'detail' => number_format((float) $player->usageRate, 1).'% usage',
                     'delta'  => $usageDelta,
@@ -100,6 +105,8 @@ final class NbaScoreService
             if ($fgaDelta !== 0) {
                 $score += $fgaDelta;
                 $breakdown[] = [
+                    'key'    => 'volume',
+                    'kind'   => 'role',
                     'label'  => 'Shots per game',
                     'detail' => number_format((float) $player->fgaPerGame, 1).' FGA/g',
                     'delta'  => $fgaDelta,
@@ -110,7 +117,7 @@ final class NbaScoreService
         // ---- home-court edge ----
         if ($isHome) {
             $score += 2;
-            $breakdown[] = ['label' => 'Home court', 'detail' => 'Home game', 'delta' => 2];
+            $breakdown[] = ['key' => 'home', 'kind' => 'context', 'label' => 'Home court', 'detail' => 'Home game', 'delta' => 2];
         }
 
         // ---- pace boost ----
@@ -121,6 +128,8 @@ final class NbaScoreService
             if ($paceDelta !== 0) {
                 $score += $paceDelta;
                 $breakdown[] = [
+                    'key'    => 'pace',
+                    'kind'   => 'context',
                     'label'  => 'Team pace',
                     'detail' => number_format((float) $teamImpliedPace, 1).' pos/48',
                     'delta'  => $paceDelta,
@@ -133,6 +142,8 @@ final class NbaScoreService
             $recentDelta = min(6, $recentFirstBaskets * 2);
             $score += $recentDelta;
             $breakdown[] = [
+                'key'    => 'recent_fb',
+                'kind'   => 'form',
                 'label'  => 'Recent first baskets',
                 'detail' => $recentFirstBaskets.' in L5',
                 'delta'  => $recentDelta,
@@ -140,11 +151,20 @@ final class NbaScoreService
         }
 
         // ---- clamp + score-cap reconciliation row ----
+        // Learned per-signal multipliers (identity until enough graded
+        // games exist); each row keeps its unweighted value in `raw`.
+        $breakdown = LearnedWeights::apply($breakdown, 'nba');
+        if (LearnedWeights::model('nba') !== null) {
+            $score = (int) round(array_sum(array_column($breakdown, 'delta')));
+        }
+
         $rawScore = $score;
         $score = max(0, min(100, $score));
         $clampDelta = $score - $rawScore;
         if ($clampDelta !== 0) {
             $breakdown[] = [
+                'key'    => 'cap',
+                'kind'   => 'base',
                 'label'  => 'Score cap',
                 'detail' => $clampDelta > 0 ? 'Floored at 0' : 'Capped at 100',
                 'delta'  => $clampDelta,

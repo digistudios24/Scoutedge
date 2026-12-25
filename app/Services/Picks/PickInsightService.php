@@ -466,6 +466,7 @@ final class PickInsightService
         }
 
         return $positive ? match ($r['key']) {
+            'vacated'      => 'opportunity up: '.$d,
             'role'         => $pos === 'RB' ? 'bell-cow workload ('.$d.')' : 'a top target in this offense ('.$d.')',
             'rb_targets'   => 'involved in the passing game',
             'adot'         => 'gets downfield looks ('.$d.')',
@@ -541,6 +542,7 @@ final class PickInsightService
                     default                                       => null,
                 }
                 : match (true) {
+                    $r['key'] === 'vacated' && $good              => 'OPP UP',
                     $r['key'] === 'role' && $good                 => $pos === 'RB' ? 'BELL COW' : 'ALPHA',
                     $r['key'] === 'role' && $bad                  => 'LOW ROLE',
                     $r['key'] === 'trend' && $good                => 'ROLE UP',

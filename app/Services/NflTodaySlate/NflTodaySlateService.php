@@ -696,15 +696,16 @@ class NflTodaySlateService
         $inactivesConfirmed = $inactivesMap !== [];
 
         $homeSpread = $vegas?->spread_home;
-        $envFor = fn (string $team, string $opp, bool $home, ?float $implied, array $oppInjuries, array $oppInactives) => [
+        $envFor = fn (string $team, string $opp, bool $home, ?float $implied, array $oppInjuries, array $oppInactives, array $ownInjuries, array $ownInactives) => [
+            'vacated'   => $this->vacatedFor($team, $ownInjuries, $ownInactives),
             'implied'   => $implied,
             'spread'    => $homeSpread === null ? null : ($home ? $homeSpread : -$homeSpread),
             'wind'      => $weather['wind'] ?? null,
             'precip'    => $weather['precip'] ?? null,
             'dbs_out'   => $this->keyDbsOut($opp, $oppInjuries, $oppInactives),
         ];
-        $homeEnv = $envFor($homeCode, $awayCode, true, $homeImplied, $awayInjuries, $awayInactives);
-        $awayEnv = $envFor($awayCode, $homeCode, false, $awayImplied, $homeInjuries, $homeInactives);
+        $homeEnv = $envFor($homeCode, $awayCode, true, $homeImplied, $awayInjuries, $awayInactives, $homeInjuries, $homeInactives);
+        $awayEnv = $envFor($awayCode, $homeCode, false, $awayImplied, $homeInjuries, $homeInactives, $awayInjuries, $awayInactives);
 
         // Score every surviving skill player on both teams; keep top-N combined.
         $scored = [];
@@ -1025,7 +1026,30 @@ class NflTodaySlateService
             precipMm:          $env['precip'] ?? null,
             oppKeyDbsOut:      (int) ($env['dbs_out'] ?? 0),
             league:            $this->nflverse->league(),
+            vacatedTargetShare: (float) ($env['vacated']['gains'][$espnId]['targets'] ?? 0.0),
+            vacatedCarryShare:  (float) ($env['vacated']['gains'][$espnId]['carries'] ?? 0.0),
+            vacatedFrom:        implode(', ', array_filter($env['vacated']['out'] ?? [])),
         );
+    }
+
+    /**
+     * Work this team's absent skill players leave behind and who inherits
+     * it (see NflverseStatsService::vacatedOpportunity). Out = game-day
+     * inactive or listed Out / Doubtful / IR / PUP / Suspended.
+     *
+     * @param  array<int, \App\Dtos\NflInjuryStatus>  $injuries
+     * @param  array<int, int>  $inactives  array_flip'd espn ids
+     * @return array{gains: array<int, array{targets: float, carries: float}>, out: array<int, string>}
+     */
+    private function vacatedFor(string $team, array $injuries, array $inactives): array
+    {
+        try {
+            return $this->nflverse->vacatedOpportunity($team, static fn (int $id): bool => isset($inactives[$id])
+                || in_array($injuries[$id]->designation ?? null, ['Out', 'Doubtful', 'IR', 'PUP', 'Suspended'], true));
+        } catch (Throwable $e) {
+            Log::info('NflTodaySlate: vacated opportunity failed', ['team' => $team, 'error' => $e->getMessage()]);
+            return ['gains' => [], 'out' => []];
+        }
     }
 
     /**

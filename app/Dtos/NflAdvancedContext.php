@@ -32,6 +32,9 @@ final class NflAdvancedContext
         public readonly ?float $windMph = null,
         public readonly ?float $precipMm = null,
         public readonly int $oppKeyDbsOut = 0,
+        public readonly float $vacatedTargetShare = 0.0,
+        public readonly float $vacatedCarryShare = 0.0,
+        public readonly string $vacatedFrom = '',
         /** @var array<string, float> */
         public readonly array $league = [],
     ) {}

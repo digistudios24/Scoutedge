@@ -165,28 +165,43 @@ Schedule::command('slate:grade --sport=nhl')
     ->withoutOverlapping();
 
 // NHL learning loop. Log every slate skater with raw signal values twice
-// before puck drop (17:30 after morning skates and injury updates, 18:45
+// before game time (NHL 17:30 after morning skates and injury updates, 18:45
 // for late scratches; reruns overwrite), grade them from box scores the
 // next morning, and refit the per-signal weights every Monday. The fit
 // stays a no-op until 2,000 graded player-games exist and only saves
 // weights that beat the current ones on a holdout.
-foreach (['17:30', '18:45'] as $time) {
-    Schedule::command('picks:log-features --sport=nhl')
+// Pregame log times per sport (ET). NFL logs at 12:30 for Sunday early
+// kickoffs and 19:30 for the night games; MLB at 12:00 and 18:00 for day
+// and night slates; NBA at 18:30. A later run overwrites the earlier one.
+$featureLogTimes = [
+    'nhl' => ['17:30', '18:45'],
+    'nfl' => ['12:30', '19:30'],
+    'nba' => ['18:30'],
+    'mlb' => ['12:00', '18:00'],
+];
+foreach ($featureLogTimes as $sport => $times) {
+    foreach ($times as $time) {
+        Schedule::command("picks:log-features --sport={$sport}")
+            ->dailyAt($time)
+            ->timezone(config('scoutedge.timezone'))
+            ->onOneServer()
+            ->withoutOverlapping();
+    }
+}
+foreach (['nhl' => '07:15', 'nfl' => '07:25', 'nba' => '07:35', 'mlb' => '07:45'] as $sport => $time) {
+    Schedule::command("picks:grade-features --sport={$sport}")
         ->dailyAt($time)
         ->timezone(config('scoutedge.timezone'))
         ->onOneServer()
         ->withoutOverlapping();
 }
-Schedule::command('picks:grade-features --sport=nhl')
-    ->dailyAt('07:15')
-    ->timezone(config('scoutedge.timezone'))
-    ->onOneServer()
-    ->withoutOverlapping();
-Schedule::command('picks:learn-weights --sport=nhl')
-    ->weeklyOn(1, '08:30')
-    ->timezone(config('scoutedge.timezone'))
-    ->onOneServer()
-    ->withoutOverlapping();
+foreach (['nhl' => '08:30', 'nfl' => '08:40', 'nba' => '08:50', 'mlb' => '09:00'] as $sport => $time) {
+    Schedule::command("picks:learn-weights --sport={$sport}")
+        ->weeklyOn(1, $time)
+        ->timezone(config('scoutedge.timezone'))
+        ->onOneServer()
+        ->withoutOverlapping();
+}
 
 // Daily morning digest — 09:00 ET. Fires AFTER the 08:00 ET warm
 // scheduler (MLB + NHL always, NFL on game-day DOWs) so every slate

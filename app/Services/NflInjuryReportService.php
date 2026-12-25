@@ -52,12 +52,14 @@ use Throwable;
  */
 class NflInjuryReportService
 {
+    private const LEAGUE_ENDPOINT = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/injuries';
+
     private const INJURY_ENDPOINT = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/teams';
 
     private const TIMEOUT_SECONDS = 8;
 
     /** 6 hours — matches ESPN's Wed/Thu/Fri + Sunday-morning update cycle. */
-    private const CACHE_TTL_SECONDS = 21_600;
+    private const CACHE_TTL_SECONDS = 1_800;
 
     /**
      * Return the current injury status for one ESPN athlete id, given the
@@ -107,37 +109,63 @@ class NflInjuryReportService
      */
     private function fetchTeam(string $teamCode): array
     {
-        $url = self::INJURY_ENDPOINT.'/'.strtolower($teamCode).'/injuries';
+        // ESPN's per-team injuries endpoint now returns an empty body, so
+        // read the league-wide report (one request, shared by all teams)
+        // and take this team's rows.
+        $league = Cache::remember(CacheSchema::key('nfl.injuries.league'), 1800, fn () => $this->fetchLeague());
 
+        return $this->parseInjuryPayload(['injuries' => $league[$teamCode] ?? []]);
+    }
+
+    /**
+     * League-wide injury rows grouped by team abbreviation, each with the
+     * athlete id backfilled (the feed's row id is the injury id; the
+     * athlete id lives in the athlete's links).
+     *
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function fetchLeague(): array
+    {
         try {
             /** @var Response $resp */
             $resp = Http::timeout(self::TIMEOUT_SECONDS)
+                ->withHeaders(['User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'])
                 ->acceptJson()
-                ->get($url);
+                ->get(self::LEAGUE_ENDPOINT);
         } catch (Throwable $e) {
-            Log::warning('NflInjuryReportService: HTTP failed', [
-                'team'  => $teamCode,
-                'error' => $e->getMessage(),
-            ]);
-
+            Log::warning('NflInjuryReportService: league HTTP failed', ['error' => $e->getMessage()]);
+            return [];
+        }
+        if (! $resp->successful() || ! is_array($resp->json('injuries'))) {
+            Log::warning('NflInjuryReportService: league non-2xx response', ['status' => $resp->status()]);
             return [];
         }
 
-        if (! $resp->successful()) {
-            Log::warning('NflInjuryReportService: non-2xx response', [
-                'team'   => $teamCode,
-                'status' => $resp->status(),
-            ]);
-
-            return [];
+        $out = [];
+        foreach ($resp->json('injuries') as $team) {
+            foreach ((array) ($team['injuries'] ?? []) as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $abbr = strtoupper((string) data_get($row, 'athlete.team.abbreviation', ''));
+                $id = 0;
+                foreach ((array) data_get($row, 'athlete.links', []) as $link) {
+                    if (preg_match('#/id/(\d+)#', (string) ($link['href'] ?? ''), $m)) {
+                        $id = (int) $m[1];
+                        break;
+                    }
+                }
+                if ($id === 0 && preg_match('#/athletes/(\d+)/#', (string) data_get($row, 'athlete.notes.items.0.injury.$ref', ''), $m)) {
+                    $id = (int) $m[1];
+                }
+                if ($abbr === '' || $id <= 0) {
+                    continue;
+                }
+                $row['athlete'] = ['id' => $id];
+                $out[$abbr][] = $row;
+            }
         }
-
-        $body = $resp->json();
-        if (! is_array($body)) {
-            return [];
-        }
-
-        return $this->parseInjuryPayload($body);
+        return $out;
     }
 
     /**

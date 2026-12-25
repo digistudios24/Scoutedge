@@ -38,9 +38,11 @@ class GradeSlateCommand extends Command
 
     private const MLB_STATS_URL = 'https://statsapi.mlb.com/api/v1/stats';
 
-    private const NFL_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+    private const NFL_SCOREBOARD_URL = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 
-    private const NFL_SUMMARY_URL = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary';
+    private const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+    private const NFL_SUMMARY_URL = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/summary';
 
     private const NBA_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
 
@@ -324,6 +326,7 @@ class GradeSlateCommand extends Command
     private function fetchNflTdSet(CarbonImmutable $date): array
     {
         $scoreboard = Http::timeout(self::TIMEOUT_SECONDS)
+            ->withHeaders(['User-Agent' => self::BROWSER_UA])
             ->acceptJson()
             ->get(self::NFL_SCOREBOARD_URL, [
                 'dates' => $date->format('Ymd'),
@@ -347,6 +350,7 @@ class GradeSlateCommand extends Command
 
             try {
                 $summary = Http::timeout(self::TIMEOUT_SECONDS)
+                    ->withHeaders(['User-Agent' => self::BROWSER_UA])
                     ->acceptJson()
                     ->get(self::NFL_SUMMARY_URL, ['event' => (int) $eventId]);
             } catch (Throwable $e) {
@@ -357,41 +361,32 @@ class GradeSlateCommand extends Command
                 continue;
             }
 
-            $plays = $summary->json('scoringPlays');
-            if (! is_array($plays)) {
-                continue;
-            }
-
-            foreach ($plays as $play) {
-                $type = strtolower((string) ($play['type']['abbreviation'] ?? $play['type']['text'] ?? ''));
-                if (! str_contains($type, 'td') && ! str_contains($type, 'touchdown')) {
-                    continue;
-                }
-
-                $athletes = $play['participants'] ?? $play['athletesInvolved'] ?? [];
-                if (! is_array($athletes)) {
-                    continue;
-                }
-
-                foreach ($athletes as $a) {
-                    $athlete = is_array($a['athlete'] ?? null) ? $a['athlete'] : (is_array($a) ? $a : []);
-                    $aid = (int) ($athlete['id'] ?? 0);
-                    if ($aid <= 0) {
+            // ESPN's scoringPlays no longer carries participants, so credit
+            // TDs from the box score: rushing, receiving and return TDs per
+            // athlete (the plays that settle an anytime-TD prop).
+            foreach ((array) $summary->json('boxscore.players') as $team) {
+                foreach ((array) ($team['statistics'] ?? []) as $group) {
+                    $keys = (array) ($group['keys'] ?? []);
+                    $col = null;
+                    foreach (['rushingTouchdowns', 'receivingTouchdowns', 'kickReturnTouchdowns', 'puntReturnTouchdowns'] as $k) {
+                        $i = array_search($k, $keys, true);
+                        if ($i !== false) {
+                            $col = $i;
+                            break;
+                        }
+                    }
+                    if ($col === null) {
                         continue;
                     }
-                    // Only credit the SCORER (first athlete in participants),
-                    // not the passer or blocker. ESPN puts them in order.
-                    if (isset($out[$aid])) {
-                        $out[$aid]['tds']++;
-                    } else {
-                        $out[$aid] = [
-                            'tds'  => 1,
-                            'name' => (string) ($athlete['displayName'] ?? ''),
-                        ];
+                    foreach ((array) ($group['athletes'] ?? []) as $row) {
+                        $aid = (int) ($row['athlete']['id'] ?? 0);
+                        $tds = (int) ($row['stats'][$col] ?? 0);
+                        if ($aid <= 0 || $tds <= 0) {
+                            continue;
+                        }
+                        $out[$aid] ??= ['tds' => 0, 'name' => (string) ($row['athlete']['displayName'] ?? '')];
+                        $out[$aid]['tds'] += $tds;
                     }
-                    // Break after the primary scorer to avoid double-counting
-                    // support athletes (blocker, passer).
-                    break;
                 }
             }
         }

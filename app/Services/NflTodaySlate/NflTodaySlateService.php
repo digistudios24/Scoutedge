@@ -316,6 +316,7 @@ class NflTodaySlateService
     /**
      * Day-of-week routing.
      *
+     *   Any day with games other than Sun / Mon / Thu → today
      *   Thu           → TNF only (today)
      *   Fri / Sat     → next Sunday (preview)
      *   Sun           → Sunday games
@@ -326,6 +327,12 @@ class NflTodaySlateService
     {
         $dow = (int) $now->dayOfWeek; // 0 = Sun, 1 = Mon, ..., 6 = Sat
 
+        // Off-pattern game days (Christmas, Black Friday, late-season
+        // Saturdays, international Fridays) are today's slate.
+        if (in_array($dow, [2, 3, 5, 6], true) && $this->hasGamesOn($now)) {
+            return $now;
+        }
+
         return match ($dow) {
             0 => $now,                                // Sunday
             1 => $now,                                // Monday
@@ -334,6 +341,23 @@ class NflTodaySlateService
             5, 6 => $now->next(CarbonImmutable::SUNDAY),
             default => $now,
         };
+    }
+
+    /**
+     * Whether ESPN lists any NFL game on a date. Cached 6 hours (an empty
+     * answer 1 hour) so routing costs one scoreboard call per day.
+     */
+    private function hasGamesOn(CarbonImmutable $day): bool
+    {
+        $key = \App\Support\CacheSchema::key('nfl.has_games', $day->format('Ymd'));
+        $cached = Cache::get($key);
+        if (is_bool($cached)) {
+            return $cached;
+        }
+        $has = $this->fetchScheduleFor($day->startOfDay()) !== [];
+        Cache::put($key, $has, $has ? 21600 : 3600);
+
+        return $has;
     }
 
     /**

@@ -20,6 +20,12 @@ use Illuminate\Support\Facades\Route;
 // ============================================================
 Route::view('/', 'welcome')->name('home');
 
+// Public verified track record. Picks stay hidden until graded.
+Route::get('/record', [\App\Http\Controllers\TrackRecordController::class, 'index'])->name('record');
+Route::get('/record/{sport}/{date}.json', [\App\Http\Controllers\TrackRecordController::class, 'json'])
+    ->where(['sport' => 'nhl|nfl', 'date' => '\d{4}-\d{2}-\d{2}'])
+    ->name('record.json');
+
 // ARCHITECTURE.md §5 — process-level health endpoint.
 Route::get('/health', HealthController::class)->name('health');
 

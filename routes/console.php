@@ -277,3 +277,23 @@ Schedule::command('watchlist:cleanup')
 // made the free tier unsustainable. Picks Board now renders as a cross-sport
 // model-probability ranking without edge calculation. See LineShoppingService
 // ::bestPriceFor() docblock for re-wiring notes if a free odds source lands.
+
+// Public verified track record (/record). Lock each game date's top 8 and
+// 3-leg parlay 45 minutes before its first game (a date locks once and is
+// never rewritten), then grade from final box scores the next morning.
+// Hourly grading through midday catches late finals and Monday Night
+// Football.
+Schedule::command('record:lock')
+    ->everyFiveMinutes()
+    ->between('8:00', '23:55')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+Schedule::command('record:grade')
+    ->hourlyAt(55)
+    ->between('6:00', '14:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();

@@ -148,6 +148,15 @@ Rules are numbered `BR-nnn` and are testable (input → condition → outcome).
   the whole-slate pool, their own starred slip, and the 90-day model record.
   Owner tooling (flag filing, the analysis drawer, raw score breakdowns,
   owner flags beyond BR-012) stays owner-only. Reads are cache-only.
+- **BR-012b — Public verified track record (founder decision 2026-12-25).**
+  `/record` is public. For NHL and NFL, each game date's top 8 picks by
+  model chance and the 3-leg one-per-game parlay lock 45 minutes before that
+  date's first game (games already started are excluded) and are never
+  rewritten. At lock only the time and a SHA-256 fingerprint of the
+  canonical pick list are public; picks and results are revealed after
+  grading from the box score (hit = scored at least once, void = did not
+  play, parlay misses on any missed leg). The canonical list for a graded
+  day is served at `/record/{sport}/{date}.json`. No ROI is shown.
 - **BR-012 — Pick Card composition (Phase 2).** Today's Pick Card lists at most
   three flags, chosen from the owner's flags whose `filed_date` is today and
   whose `confidence = high`, ordered by filing time ascending — **earliest

@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
-use App\Services\Picks\PickInsightService;
+use App\Services\Picks\SlateParlayBuilder;
 use App\Support\MoneylineMath;
 use Carbon\CarbonImmutable;
 use Livewire\Attributes\Computed;
@@ -39,21 +39,7 @@ trait BuildsGameParlays
             return ['games' => [], 'started' => 0];
         }
 
-        $slate   = $this->parlaySourceSlate();
-        $now     = CarbonImmutable::now(config('app.timezone'));
-        $games   = [];
-        $started = 0;
-        foreach ($this->parlayRows() as $gi => $rows) {
-            $isStarted = $this->gameStarted($slate[$gi] ?? [], $now);
-            usort($rows, static fn ($a, $b) => $b['_value'] <=> $a['_value']);
-            if ($rows !== []) {
-                $started += $isStarted ? 1 : 0;
-                $games[] = ['best' => $rows[0], 'alt' => $rows[1] ?? null, 'started' => $isStarted];
-            }
-        }
-        usort($games, static fn ($a, $b) => $b['best']['_value'] <=> $a['best']['_value']);
-
-        return ['games' => $games, 'started' => $started];
+        return SlateParlayBuilder::pool($this->parlaySourceSlate(), CarbonImmutable::now(config('app.timezone')));
     }
 
     /**
@@ -67,18 +53,7 @@ trait BuildsGameParlays
     #[Computed]
     public function gameParlays(): array
     {
-        $games = $this->parlayPool['games'];
-
-        $out = [];
-        foreach ([3, 4] as $n) {
-            if (count($games) < $n) {
-                continue;
-            }
-            $pick = array_slice($games, 0, $n);
-            $prob = array_product(array_map(static fn ($g) => (float) $g['best']['insight']['prob'], $pick));
-            $out[$n] = ['games' => $pick, 'prob' => $prob, 'fair' => MoneylineMath::probabilityToAmericanOdds(max(0.001, $prob))];
-        }
-        return $out;
+        return SlateParlayBuilder::parlays($this->parlayPool['games']);
     }
 
     /**
@@ -122,38 +97,12 @@ trait BuildsGameParlays
      */
     protected function parlayRows(): array
     {
-        $out = [];
-        $flat = 0;
-        foreach ($this->parlaySourceSlate() as $gi => $game) {
-            foreach (is_array($game['players'] ?? null) ? $game['players'] : [] as $pi => $p) {
-                if (is_array($p) && is_array($p['insight'] ?? null)) {
-                    $out[$gi][] = $p + [
-                        '_flatIndex'   => $flat,
-                        '_gameIndex'   => $gi,
-                        '_playerIndex' => $pi,
-                        '_matchup'     => ($game['away_team'] ?? '').' @ '.($game['home_team'] ?? ''),
-                        '_gameTime'    => (string) ($game['game_time'] ?? ''),
-                        '_value'       => PickInsightService::legValue($p),
-                    ];
-                }
-                $flat++;
-            }
-        }
-        return $out;
+        return SlateParlayBuilder::rows($this->parlaySourceSlate());
     }
 
     /** True once a game's puck drop / kickoff is in the past. */
     protected function gameStarted(array $game, CarbonImmutable $now): bool
     {
-        $time = (string) ($game['game_time'] ?? '');
-        $date = (string) ($game['game_date'] ?? '');
-        if ($time === '' || $date === '') {
-            return false;
-        }
-        try {
-            return CarbonImmutable::parse("{$date} {$time}", config('app.timezone'))->lte($now);
-        } catch (\Throwable) {
-            return false;
-        }
+        return SlateParlayBuilder::gameStarted($game, $now);
     }
 }

@@ -424,6 +424,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
     <nav class="nav-links">
       <a href="#how">Filing</a>
       <a href="#record">The record</a>
+      <a href="{{ route('record') }}">Verified picks</a>
       <a href="#reads">Reads that paid</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
@@ -584,6 +585,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
         <span class="idx"><b>CH.02</b> The record <s>· sample view</s></span>
         <div class="rate"><span id="rateNum">0.0</span><small>%</small></div>
         <p class="rate-sub">Doesn't sound like much. But at an average price of <b>+310</b>, break-even is 24.4%. <b>Everything above that line is the edge.</b></p>
+        <p class="rate-sub" style="margin-top:10px"><a href="{{ route('record') }}">See the model's live, verified pick record &rarr;</a></p>
         <div class="edge">
           <div class="edge-legend" style="margin:0"><span class="lbl">Hit rate vs. break-even</span><span class="mono" style="color:var(--green);font-size:12px">+3.0 pts</span></div>
           <div class="edge-track"><div class="bg"></div><div class="fill"></div><div class="be"><span>24.4% break-even</span></div></div>
@@ -896,6 +898,7 @@ footer{padding:48px 0 40px;border-top:1px solid var(--line)}
       <div class="foot-links">
         <a href="#how">How it works</a>
         <a href="#record">The record</a>
+        <a href="{{ route('record') }}">Verified picks</a>
         <a href="#reads">Reads</a>
         <a href="#pricing">Pricing</a>
         <a href="#faq">FAQ</a>

@@ -138,8 +138,16 @@ Rules are numbered `BR-nnn` and are testable (input → condition → outcome).
   is either flipped OFF or a distinct signed-invite path is opened. See
   FOUNDER-DECISIONS-LOG.md #S1.
 - **BR-011 — Role scope.** `owner` can create, edit, verdict, and delete flags,
-  and see all stats. `subscriber` can read the current day's Pick Card and the
-  public hit-rate figures only. No other role exists in v1 or v2.
+  and see all stats. `subscriber` can read the current day's Pick Card, the
+  model picks below it (BR-012a), and the public hit-rate figures only. No
+  other role exists in v1 or v2.
+- **BR-012a — Model picks for subscribers (founder decision 2026-12-24).**
+  Below the Pick Card, subscribers see the model's NHL anytime-goal and NFL
+  anytime-TD output for today's slate: the calibrated chance, confidence,
+  risk and reason chips per player, the one-leg-per-game 3/4-leg parlays,
+  the whole-slate pool, their own starred slip, and the 90-day model record.
+  Owner tooling (flag filing, the analysis drawer, raw score breakdowns,
+  owner flags beyond BR-012) stays owner-only. Reads are cache-only.
 - **BR-012 — Pick Card composition (Phase 2).** Today's Pick Card lists at most
   three flags, chosen from the owner's flags whose `filed_date` is today and
   whose `confidence = high`, ordered by filing time ascending — **earliest

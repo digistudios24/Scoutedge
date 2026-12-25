@@ -197,9 +197,26 @@ class NflTodaySlateService
 
         if ($slate !== []) {
             Cache::put($cacheKey, $slate, self::CACHE_TTL_SECONDS);
+            Cache::put(\App\Support\CacheSchema::key('nfl.slate.last', $target->format('Ymd')), $slate, 86400 * 2);
         }
 
         return $slate;
+    }
+
+    /**
+     * Cache-only read for subscriber surfaces: the current slate if warm
+     * (or the last good build for that slate date), never a rebuild.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function peek(?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now(config('app.timezone'));
+        $ymd = $this->targetDateFor($now)->format('Ymd');
+        $slate = Cache::get(\App\Support\CacheSchema::key('nfl.slate', $ymd))
+            ?? Cache::get(\App\Support\CacheSchema::key('nfl.slate.last', $ymd));
+
+        return is_array($slate) ? $slate : [];
     }
 
     /**

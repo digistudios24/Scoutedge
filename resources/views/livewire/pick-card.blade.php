@@ -60,8 +60,8 @@
             </div>
             <x-eyebrow color="dim">No card today</x-eyebrow>
             <p class="text-body text-text-mid leading-normal mt-2 max-w-sm mx-auto">
-                The owner hasn't filed a high-confidence read today.
-                Check back after the game slate.
+                No hand-picked read filed yet today.
+                The model's picks for every game are below.
             </p>
         </section>
     @else
@@ -134,6 +134,8 @@
             @endforeach
         </section>
     @endif
+
+    <livewire:subscriber-slate />
 
     <p class="text-nano font-mono uppercase tracking-widest text-text-dim mt-6 text-center">
         Card composed {{ $this->today() }} · ET. Refreshes each morning.

@@ -126,6 +126,25 @@ Schedule::command('slate:warm --sport=nhl')
     ->withoutOverlapping()
     ->runInBackground();
 
+// Hourly top-up warms so the subscriber /pick slate (cache-only reads via
+// peek()) stays fresh all day. A warm cache makes these near no-ops; an
+// expired one rebuilds in the background instead of in a page request.
+Schedule::command('slate:warm --sport=nhl')
+    ->hourlyAt(5)
+    ->between('9:00', '22:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+Schedule::command('slate:warm --sport=nfl')
+    ->hourlyAt(20)
+    ->between('9:00', '21:00')
+    ->timezone(config('scoutedge.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
 // NHL nightly snapshot — 00:30 ET so the previous day's late West
 // Coast games (first puck ~22:30 ET + 2.5h) have fully finalized
 // before we freeze the podium.

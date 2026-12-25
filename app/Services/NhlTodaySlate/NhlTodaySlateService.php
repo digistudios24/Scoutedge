@@ -110,9 +110,15 @@ class NhlTodaySlateService
 
         $cacheKey = CacheSchema::key('nhl.today_slate', $dateStr);
 
-        $slate = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
+        $slate = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target, $dateStr) {
             try {
-                return $this->buildSlate($target);
+                $built = $this->buildSlate($target);
+                if ($built !== []) {
+                    // Last good slate for the day, read by peek() so the
+                    // subscriber page never waits on a rebuild.
+                    Cache::put(CacheSchema::key('nhl.today_slate.last', $dateStr), $built, 86400);
+                }
+                return $built;
             } catch (Throwable $e) {
                 Log::warning('NhlTodaySlateService: buildSlate failed', [
                     'date'  => $target->toDateString(),
@@ -123,6 +129,22 @@ class NhlTodaySlateService
         });
 
         return $this->dropNewlyOut($slate);
+    }
+
+    /**
+     * Cache-only read for subscriber surfaces: today's slate if it is warm
+     * (or the last good build from earlier today), never a rebuild. Returns
+     * [] when nothing has been built yet; the scheduler keeps it warm.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function peek(?CarbonImmutable $now = null): array
+    {
+        $dateStr = ($now ?? CarbonImmutable::now(config('app.timezone')))->toDateString();
+        $slate = Cache::get(CacheSchema::key('nhl.today_slate', $dateStr))
+            ?? Cache::get(CacheSchema::key('nhl.today_slate.last', $dateStr));
+
+        return is_array($slate) && $slate !== [] ? $this->dropNewlyOut($slate) : [];
     }
 
     /**

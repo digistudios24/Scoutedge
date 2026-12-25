@@ -47,6 +47,7 @@ final class NbaPlayerProfile implements Wireable
         public readonly ?float $usageRate,
         public readonly bool $isStarter = false,
         public readonly ?string $headshot = null,
+        public readonly ?int $gamesPlayed = null,
     ) {}
 
     public function toLivewire(): array
@@ -62,6 +63,7 @@ final class NbaPlayerProfile implements Wireable
             'usageRate'      => $this->usageRate,
             'isStarter'      => $this->isStarter,
             'headshot'       => $this->headshot,
+            'gamesPlayed'    => $this->gamesPlayed,
         ];
     }
 
@@ -78,6 +80,7 @@ final class NbaPlayerProfile implements Wireable
             usageRate:      isset($value['usageRate']) ? (float) $value['usageRate'] : null,
             isStarter:      (bool) ($value['isStarter'] ?? false),
             headshot:       $value['headshot'] ?? null,
+            gamesPlayed:    isset($value['gamesPlayed']) ? (int) $value['gamesPlayed'] : null,
         );
     }
 }

@@ -7,6 +7,7 @@ namespace App\Services\NbaTodaySlate;
 use App\Dtos\NbaPlayerProfile;
 use App\Services\Reads\CareerBaselineService;
 use App\Services\Reads\ReadGeneratorService;
+use App\Services\Nba\NbaInjuryService;
 use App\Services\Scoring\NbaScoreService;
 use App\Support\CacheSchema;
 use Carbon\CarbonImmutable;
@@ -70,6 +71,7 @@ class NbaTodaySlateService
         private readonly NbaScoreService $scoreService,
         private readonly CareerBaselineService $careerBaseline,
         private readonly ReadGeneratorService $readGenerator,
+        private readonly NbaInjuryService $injuries,
     ) {}
 
     /**
@@ -86,7 +88,7 @@ class NbaTodaySlateService
 
         $cacheKey = CacheSchema::key('nba.today_slate', $dateStr);
 
-        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
+        $slate = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($target) {
             try {
                 return $this->buildSlate($target);
             } catch (Throwable $e) {
@@ -97,6 +99,16 @@ class NbaTodaySlateService
                 return [];
             }
         });
+
+        // The slate is cached for hours but injury news lands all day:
+        // drop anyone ruled out since the build on every read.
+        foreach ($slate as $gi => $game) {
+            $slate[$gi]['players'] = array_values(array_filter(
+                (array) ($game['players'] ?? []),
+                fn ($p) => ! $this->injuries->isOut((int) ($p['nba_id'] ?? 0)),
+            ));
+        }
+        return $slate;
     }
 
     /**
@@ -329,6 +341,14 @@ class NbaTodaySlateService
         foreach ($awayRoster as $p) { $allIds[] = (int) $p['nba_id']; }
         $profiles = $this->fetchPlayerProfilesBatch($allIds, $homeRoster, $awayRoster);
 
+        // Opportunity first: drop players ruled out, then pick starters
+        // from who is left (next man up), and hand the shots the absent
+        // rotation players leave behind to the remaining rotation.
+        $homeCtx = $this->opportunity($homeRoster, $profiles);
+        $awayCtx = $this->opportunity($awayRoster, $profiles);
+        $homeRoster = $homeCtx['roster'];
+        $awayRoster = $awayCtx['roster'];
+
         // Mark top-5 by minutes-per-game per team as probable starters.
         $this->flagStarters($profiles, $homeRoster);
         $this->flagStarters($profiles, $awayRoster);
@@ -347,11 +367,11 @@ class NbaTodaySlateService
 
         $scored = [];
         foreach ($homeRoster as $p) {
-            $row = $this->scoreOne($p, $profiles, true, $awayCode, $pace);
+            $row = $this->scoreOne($p, $profiles, true, $awayCode, $pace, $homeCtx);
             if ($row !== null) { $scored[] = $row; }
         }
         foreach ($awayRoster as $p) {
-            $row = $this->scoreOne($p, $profiles, false, $homeCode, $pace);
+            $row = $this->scoreOne($p, $profiles, false, $homeCode, $pace, $awayCtx);
             if ($row !== null) { $scored[] = $row; }
         }
 
@@ -373,6 +393,81 @@ class NbaTodaySlateService
             'implied_pace'       => $pace,
             'players'            => $players,
         ];
+    }
+
+    /**
+     * Remove players ruled out tonight and measure the opportunity they
+     * leave: their combined points per game (rotation players only, 15+
+     * mpg) goes to the remaining rotation in proportion to each player's
+     * own scoring (ESPN's public feed has no FGA or usage).
+     * Season averages already include games with the absent player, so
+     * the inherited volume is measured against them.
+     *
+     * @param  array<int, array<string, mixed>>  $roster
+     * @param  array<int, ?NbaPlayerProfile>     $profiles
+     * @return array{roster: array<int, array<string, mixed>>, gains: array<int, float>, out: string, usual_starters: array<int, int>}
+     */
+    private function opportunity(array $roster, array $profiles): array
+    {
+        $byMpg = [];
+        foreach ($roster as $p) {
+            $prof = $profiles[(int) $p['nba_id']] ?? null;
+            if ($prof instanceof NbaPlayerProfile && $prof->minutesPerGame !== null) {
+                $byMpg[(int) $p['nba_id']] = $prof->minutesPerGame;
+            }
+        }
+        arsort($byMpg);
+        $usualStarters = array_slice(array_keys($byMpg), 0, 5);
+
+        // Team games so far ≈ the most games any rostered player has logged.
+        $teamGp = 0;
+        foreach ($roster as $p) {
+            $prof = $profiles[(int) $p['nba_id']] ?? null;
+            $teamGp = max($teamGp, (int) ($prof?->gamesPlayed ?? 0));
+        }
+
+        $keep = [];
+        $vacFga = 0.0;
+        $out = [];
+        foreach ($roster as $p) {
+            $id = (int) $p['nba_id'];
+            if (! $this->injuries->isOut($id)) {
+                $keep[] = $p;
+                continue;
+            }
+            $prof = $profiles[$id] ?? null;
+            if ($prof instanceof NbaPlayerProfile && ($prof->minutesPerGame ?? 0) >= 15.0 && ($prof->ppg ?? 0) > 0) {
+                // Weight by the share of team games he played: teammates'
+                // season averages already reflect the games he missed.
+                // 60% of it reaches the rotation; the rest goes to the end
+                // of the bench and to lost efficiency.
+                $share = $teamGp > 0 && $prof->gamesPlayed !== null ? min(1.0, $prof->gamesPlayed / $teamGp) : 1.0;
+                $contrib = 0.6 * $share * (float) $prof->ppg;
+                $vacFga += $contrib;
+                $out[$prof->name] = $contrib;
+            }
+        }
+
+        $gains = [];
+        if ($vacFga > 0) {
+            $weights = [];
+            foreach ($keep as $p) {
+                $prof = $profiles[(int) $p['nba_id']] ?? null;
+                if ($prof instanceof NbaPlayerProfile && ($prof->minutesPerGame ?? 0) >= 15.0) {
+                    $weights[(int) $p['nba_id']] = max(1.0, (float) ($prof->ppg ?? 0));
+                }
+            }
+            $sum = array_sum($weights);
+            foreach ($weights as $id => $w) {
+                $gains[$id] = round($vacFga * $w / $sum, 2);
+            }
+        }
+
+        arsort($out);
+        $names = array_keys($out);
+        $label = implode(', ', array_slice($names, 0, 2)).(count($names) > 2 ? ' and '.(count($names) - 2).' more' : '');
+
+        return ['roster' => $keep, 'gains' => $gains, 'out' => $label, 'usual_starters' => $usualStarters];
     }
 
     /**
@@ -411,6 +506,7 @@ class NbaTodaySlateService
                 usageRate:      $existing->usageRate,
                 isStarter:      true,
                 headshot:       $existing->headshot,
+                gamesPlayed:    $existing->gamesPlayed,
             );
         }
     }
@@ -424,6 +520,7 @@ class NbaTodaySlateService
         bool $isHome,
         string $opponentCode,
         ?float $pace,
+        array $ctx = [],
     ): ?array {
         $id = (int) $row['nba_id'];
         $profile = $profiles[$id] ?? null;
@@ -443,7 +540,12 @@ class NbaTodaySlateService
             isHome:             $isHome,
             teamImpliedPace:    $pace,
             recentFirstBaskets: null, // v2 — needs per-game first-basket mining
+            vacatedFga:         (float) ($ctx['gains'][$id] ?? 0.0),
+            vacatedFrom:        (string) ($ctx['out'] ?? ''),
+            promotedStarter:    $profile->isStarter && ! in_array($id, $ctx['usual_starters'] ?? [], true),
+            injuryStatus:       $this->injuries->statusFor($id),
         );
+        $status = $this->injuries->statusFor($id);
 
         return [
             'name'       => $profile->name,
@@ -458,6 +560,7 @@ class NbaTodaySlateService
             'minutes_per_game' => $profile->minutesPerGame,
             'usage_rate' => $profile->usageRate,
             'is_starter' => $profile->isStarter,
+            'injury'     => $status !== null ? ['status' => $status] : null,
             'nbaScore'   => [
                 'score'                  => $score->score,
                 'tier'                   => $score->tier,
@@ -637,6 +740,7 @@ class NbaTodaySlateService
         $fga = $pluck('FGA');
         $mpg = $pluck('MIN');
         $usage = $pluck('USG%') ?? $pluck('USG');
+        $gp = $pluck('GP');
 
         return new NbaPlayerProfile(
             nbaId:          $id,
@@ -649,6 +753,7 @@ class NbaTodaySlateService
             usageRate:      $usage,
             isStarter:      false, // flipped later by flagStarters()
             headshot:       'https://a.espncdn.com/i/headshots/nba/players/full/'.$id.'.png',
+            gamesPlayed:    $gp !== null ? (int) $gp : null,
         );
     }
 

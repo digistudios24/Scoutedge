@@ -60,6 +60,7 @@ final class NbaScoreService
 
     private const LEAGUE_AVG_USAGE = 26.0; // percentage points
     private const LEAGUE_AVG_FGA   = 15.0; // per game
+    private const LEAGUE_AVG_PPG   = 14.0; // rotation-player points per game
     private const PACE_BASELINE    = 110.0;
 
     public function compute(
@@ -67,6 +68,10 @@ final class NbaScoreService
         bool $isHome,
         ?float $teamImpliedPace = null,
         ?int $recentFirstBaskets = null,
+        float $vacatedFga = 0.0,
+        string $vacatedFrom = '',
+        bool $promotedStarter = false,
+        ?string $injuryStatus = null,
     ): NbaScore {
         $breakdown = [];
 
@@ -76,7 +81,9 @@ final class NbaScoreService
             'key'    => 'base',
             'kind'   => 'base',
             'label'  => 'Rotation role',
-            'detail' => $player->isStarter ? 'Starter baseline' : 'Bench baseline',
+            'detail' => $player->isStarter
+                ? ($promotedStarter && $vacatedFrom !== '' ? 'Starting with '.$vacatedFrom.' out' : 'Starter baseline')
+                : 'Bench baseline',
             'delta'  => $score,
         ];
 
@@ -100,21 +107,62 @@ final class NbaScoreService
 
         // ---- shot volume lift ----
         // 15 FGA/g = league starter average. 18+ is a shot creator.
+        // Scoring volume. ESPN's public overview ships no FGA or usage, so
+        // points per game is the volume signal unless FGA is present.
         if ($player->fgaPerGame !== null) {
             $fgaDelta = max(0, min(10, (int) round(($player->fgaPerGame - self::LEAGUE_AVG_FGA) * 2.0)));
-            if ($fgaDelta !== 0) {
-                $score += $fgaDelta;
+            $volumeDetail = number_format((float) $player->fgaPerGame, 1).' FGA/g';
+        } elseif ($player->ppg !== null) {
+            $fgaDelta = max(0, min(10, (int) round(($player->ppg - self::LEAGUE_AVG_PPG) * 0.6)));
+            $volumeDetail = number_format((float) $player->ppg, 1).' PPG';
+        } else {
+            $fgaDelta = 0;
+            $volumeDetail = '';
+        }
+        if ($fgaDelta !== 0) {
+            $score += $fgaDelta;
+            $breakdown[] = [
+                'key'    => 'volume',
+                'kind'   => 'role',
+                'label'  => 'Scoring volume',
+                'detail' => $volumeDetail,
+                'delta'  => $fgaDelta,
+            ];
+        }
+
+        // Opportunity first: scoring left behind by teammates ruled out,
+        // in points per game inherited.
+        if ($vacatedFga > 0) {
+            $vacDelta = match (true) {
+                $vacatedFga >= 8.0 => 6,
+                $vacatedFga >= 5.0 => 4,
+                $vacatedFga >= 2.5 => 2,
+                $vacatedFga >= 1.2 => 1,
+                default            => 0,
+            };
+            if ($vacDelta !== 0) {
+                $score += $vacDelta;
                 $breakdown[] = [
-                    'key'    => 'volume',
+                    'key'    => 'vacated',
                     'kind'   => 'role',
-                    'label'  => 'Shots per game',
-                    'detail' => number_format((float) $player->fgaPerGame, 1).' FGA/g',
-                    'delta'  => $fgaDelta,
+                    'label'  => 'Usage up',
+                    'detail' => '+'.number_format($vacatedFga, 1).' PPG with '.$vacatedFrom.' out',
+                    'delta'  => $vacDelta,
                 ];
             }
         }
 
-        // ---- home-court edge ----
+        if ($injuryStatus === 'Day-To-Day') {
+            $score -= 3;
+            $breakdown[] = [
+                'key'    => 'injury_dtd',
+                'kind'   => 'context',
+                'label'  => 'Day-to-day',
+                'detail' => 'Listed day-to-day; may sit or be limited',
+                'delta'  => -3,
+            ];
+        }
+
         if ($isHome) {
             $score += 2;
             $breakdown[] = ['key' => 'home', 'kind' => 'context', 'label' => 'Home court', 'detail' => 'Home game', 'delta' => 2];

@@ -112,8 +112,17 @@
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
                                          text-nano font-semibold uppercase tracking-widest
                                          bg-green/15 text-green border border-green/30"
-                                  title="Projected starter, top-5 by minutes-per-game on team">
+                                  title="Projected starter: top 5 by minutes per game among players not ruled out">
                                 Starter
+                            </span>
+                        @endif
+
+                        @if(($item['injury']['status'] ?? null) === 'Day-To-Day')
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-r7
+                                         text-nano font-semibold uppercase tracking-widest
+                                         bg-amber/15 text-amber border border-amber/40"
+                                  title="Listed day-to-day on the injury report">
+                                DTD
                             </span>
                         @endif
 
